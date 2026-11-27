@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { EquipmentSlot, InventoryEquipmentInstance } from '@pet-desktop/contracts/inventory';
 import {
   availableEquipmentDefinition, declaredEffectText, equipmentName, equipmentSlots, equippedPetName,
@@ -9,6 +9,7 @@ import {
 import PetPortrait from '../../shared/PetPortrait.vue';
 import Icon from '../components/Icon.vue';
 import InventoryConfirmDialog from '../components/InventoryConfirmDialog.vue';
+import PetSkillsPanel from '../components/PetSkillsPanel.vue';
 import { useInventoryProjection } from '../useInventoryProjection';
 
 const {
@@ -16,9 +17,17 @@ const {
   attempted, executing, confirmable, quoteFor, beginQuote, confirmQuote, closeQuote, onModalError,
 } = useInventoryProjection();
 const selectedPetId = ref('');
+const route = useRoute();
 watch(generation, () => { selectedPetId.value = ''; }, { flush: 'sync' });
-watch(page, current => {
-  if (!current || current.pets.some(pet => pet.petId === selectedPetId.value)) return;
+watch([page, () => route.query.pet], ([current, requested], previous) => {
+  if (!current) return;
+  const existing = current.pets.some(pet => pet.petId === selectedPetId.value);
+  if (typeof requested === 'string' && (!existing || requested !== previous?.[1])
+    && current.pets.some(pet => pet.petId === requested)) {
+    selectedPetId.value = requested;
+    return;
+  }
+  if (existing) return;
   selectedPetId.value = current.pets.find(pet => pet.petId === store.snapshot?.primaryPetId)?.petId ?? current.pets[0]?.petId ?? '';
 }, { immediate: true });
 const selectedPet = computed(() => page.value?.pets.find(pet => pet.petId === selectedPetId.value));
@@ -119,7 +128,7 @@ function navigateLegacy(direction: -1 | 1): void {
     </div>
 
     <section class="panel loadout-panel">
-      <div class="section-heading"><div><span class="eyebrow">Companion equipment</span><h2>角色属性和装备</h2></div>
+      <div class="section-heading"><div><h2>角色属性、装备和技能</h2></div>
         <label class="pet-select"><span>选择角色</span><select v-model="selectedPetId" :disabled="pending || store.busy">
           <option v-if="page.pets.length === 0" value="">暂无角色</option>
           <option v-for="pet in page.pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }} · Lv.{{ pet.progression.level }}</option>
@@ -155,6 +164,7 @@ function navigateLegacy(direction: -1 | 1): void {
             <p v-else class="muted small">空槽位</p>
           </article>
         </div>
+        <PetSkillsPanel :pet="actualPet" />
       </template>
       <p v-else class="side-empty">请选择已有角色，或先在宠物馆领取角色。</p>
     </section>

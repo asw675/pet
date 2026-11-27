@@ -40,7 +40,8 @@ export function useInventoryProjection() {
     }
     pending.value = true;
     try {
-      const parsed = inventoryIpcResultSchema.safeParse(await bridge.listInventory(ownOffset === 0 ? undefined : ownOffset));
+      const result = ownOffset === 0 ? await bridge.listInventory() : await bridge.listInventory(ownOffset);
+      const parsed = inventoryIpcResultSchema.safeParse(result);
       if (!current()) return;
       if (!parsed.success || !parsed.data.ok) {
         stamp.value = null;

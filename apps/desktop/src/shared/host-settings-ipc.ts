@@ -108,7 +108,10 @@ export const hostPreferenceSaveSchema = preferenceEditSchema.extend({ expectedRe
 export type HostPreferenceSave = z.infer<typeof hostPreferenceSaveSchema>;
 export type HostPreferencesViewResult = z.infer<typeof hostPreferencesViewResultSchema>;
 export type BackupViewResult = z.infer<typeof backupViewResultSchema>;
-export const hostRenderPreferencesSchema = z.strictObject({ reducedMotion: z.boolean(), scalePercent: hostScaleSchema });
+// A live window can sit between its preset sizes after a corner resize.
+export const hostRenderPreferencesSchema = z.strictObject({
+  reducedMotion: z.boolean(), scalePercent: z.number().int().min(1).max(Math.max(...hostScalePercents)),
+});
 export type HostRenderPreferences = z.infer<typeof hostRenderPreferencesSchema>;
 
 const coordinate = z.number().int().min(-1_000_000).max(1_000_000);

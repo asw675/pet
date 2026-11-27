@@ -151,9 +151,13 @@ describe('role-specific preload bridges', () => {
     expect(await pet.dragPetWindow({ ...request, x: 100 } as never)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     expect(await pet.dragPetWindow({ ...request, gestureId: 'other' })).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     expect(await pet.dragPetWindow({ ...request, phase: 'position' } as never)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
+    expect(await pet.dragPetWindow({ ...request, resizeGrip: 'east' } as never)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
+    expect(await pet.dragPetWindow({ ...request, resizeGrip: 'nw', phase: 'move' } as never)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     expect(ipc.calls).toEqual([]);
     expect(await pet.dragPetWindow(request)).toEqual({ ok: true });
-    expect(ipc.calls).toEqual([[DESKTOP_IPC.petDrag, request]]);
+    const resize = { ...request, resizeGrip: 'nw' } as const;
+    expect(await pet.dragPetWindow(resize)).toEqual({ ok: true });
+    expect(ipc.calls).toEqual([[DESKTOP_IPC.petDrag, request], [DESKTOP_IPC.petDrag, resize]]);
   });
 
   it('exports diagnostics without sharing paths or records with either renderer', async () => {
@@ -335,13 +339,14 @@ describe('role-specific preload bridges', () => {
     const listener = vi.fn();
     const unsubscribe = pet.subscribeHostRenderPreferences(listener);
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 125 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 117 });
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 999 });
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true });
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 150, hotkeysEnabled: true });
-    expect(listener).toHaveBeenCalledExactlyOnceWith({ reducedMotion: true, scalePercent: 125 });
+    expect(listener.mock.calls).toEqual([[{ reducedMotion: true, scalePercent: 125 }], [{ reducedMotion: true, scalePercent: 117 }]]);
     unsubscribe();
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 75 });
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 
   it.each([

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   battleStatsSchema, equipmentDefinitionSchema, equipmentEquipPayloadSchema, equipmentSalvagePayloadSchema,
   equipmentUnequipPayloadSchema, equipmentUpgradePayloadSchema, inventoryEquipmentInstanceSchema,
-  inventoryLimits, inventoryPageSchema, itemDefinitionSchema, itemUsePayloadSchema, levelProgressionSchema,
+  inventoryLimits, inventoryPageSchema, inventoryPetSchema, itemDefinitionSchema, itemUsePayloadSchema, levelProgressionSchema,
   shopOfferSchema, shopPurchasePayloadSchema,
 } from '../src/inventory.js';
 import type { InventoryEquipmentInstance, InventoryPage, InventoryPet, ItemDefinition } from '../src/inventory.js';
@@ -204,6 +204,17 @@ describe('rejects malformed or contradictory inventory views', () => {
 });
 
 describe('strict scalar and definition validation', () => {
+  it('checks new RPG attribute values and keeps historical projections readable', () => {
+    const attributes = { strength: 14, intelligence: 27, technique: 17, speed: pet.stats!.spd };
+    expect(inventoryPetSchema.parse(pet)).toEqual(pet);
+    expect(inventoryPetSchema.parse({ ...pet, attributes }).attributes).toEqual(attributes);
+    for (const invalid of [{ ...attributes, speed: attributes.speed + 1 }, { ...attributes, strength: -1 },
+      { ...attributes, intelligence: 1.5 }, { ...attributes, luck: 99 }, null]) {
+      expect(inventoryPetSchema.safeParse({ ...pet, attributes: invalid }).success).toBe(false);
+    }
+    expect(inventoryPetSchema.safeParse({ ...pet, stats: null, attributes: null }).success).toBe(true);
+  });
+
   it.each([
     { ...ore, storage: 'INSTANCE' }, { ...ration, effect: { kind: 'RESTORE_ENERGY', amount10: 0 } },
     { ...ration, effect: { kind: 'RESTORE_HEALTH', amount10: 1001 } }, { ...ration, effect: { kind: 'EVAL', data: 'x' } },

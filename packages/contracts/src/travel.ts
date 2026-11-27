@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { battleSkillLoadoutSchema, skillIdSchema } from '#skills';
 import { battleStatsSchema, equipmentSlotSchema, enhancementSchema } from '@pet-desktop/contracts/inventory';
 
 const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
@@ -91,7 +92,7 @@ export const tripDepartureLoadoutSchema = z.strictObject({
 export type TripDepartureLoadout = z.infer<typeof tripDepartureLoadoutSchema>;
 
 const returnReason = z.enum(['COMPLETED', 'RECALLED', 'DEFEATED']);
-const tripRulesVersion = z.enum(['trip-v1', 'trip-v2', 'trip-v3']);
+const tripRulesVersion = z.enum(['trip-v1', 'trip-v2', 'trip-v3', 'trip-v4']);
 const factFields = { eventId: z.string().min(1).max(140), tripId: id, petId: id, sequence: positive.max(14), scheduledAt: integer };
 const itemReward = z.strictObject({ itemId: id, quantity: positive });
 const battleSide = z.enum(['PET', 'ENEMY']);
@@ -102,8 +103,7 @@ const battleRound = z.strictObject({
   round: positive.max(20), first: battleSide, petHp: battleHp, enemyHp: battleHp,
   actions: z.array(battleAction).min(1).max(2),
 });
-const petBattleSkill = z.enum(['STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD']);
-const actionBattleSkill = z.enum([...petBattleSkill.options, 'GUARDIAN_FRENZY']);
+const actionBattleSkill = z.enum([...skillIdSchema.options, 'GUARDIAN_FRENZY']);
 const skilledBattleRound = battleRound.extend({ actions: z.array(battleAction.extend({ skills: z.array(actionBattleSkill).max(2) })).min(1).max(2) });
 const combatantStats = battleStatsSchema.refine(stats => stats.hp > 0, 'Combatant HP must be positive');
 const battleReportFields = {
@@ -115,13 +115,17 @@ const battleReportFields = {
 const battleReport = z.discriminatedUnion('rulesVersion', [
   z.strictObject({ ...battleReportFields, rulesVersion: z.literal('battle-v2'), rounds: z.array(battleRound).min(1).max(20) }),
   z.strictObject({ ...battleReportFields, rulesVersion: z.literal('battle-v3'), rounds: z.array(skilledBattleRound).min(1).max(20),
-    petSkill: petBattleSkill, boss: z.literal('RUINS_GUARDIAN').nullable() }),
+    petSkill: skillIdSchema, boss: z.literal('RUINS_GUARDIAN').nullable() }),
+  z.strictObject({ ...battleReportFields, rulesVersion: z.literal('battle-v4'), rounds: z.array(skilledBattleRound).min(1).max(20),
+    petSkills: battleSkillLoadoutSchema, boss: z.literal('RUINS_GUARDIAN').nullable() }),
 ]).superRefine((report, ctx) => {
   let petHp = report.petStartHp, enemyHp = report.enemy.stats.hp;
   const first = report.petStats.spd >= report.enemy.stats.spd ? 'PET' : 'ENEMY';
   const reject = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (petHp > report.petStats.hp) reject('Battle started above the pet maximum HP');
-  if (report.rulesVersion === 'battle-v3' && report.boss !== null && report.enemy.enemyId !== 'ruins-core-guardian') reject('Boss identity differs from enemy');
+  if (report.rulesVersion !== 'battle-v2' && report.boss !== null && report.enemy.enemyId !== 'ruins-core-guardian') reject('Boss identity differs from enemy');
+  const petSkills = report.rulesVersion === 'battle-v2' ? []
+    : report.rulesVersion === 'battle-v3' ? [report.petSkill] : report.petSkills;
   for (const [index, round] of report.rounds.entries()) {
     if (petHp === 0 || enemyHp === 0 || round.round !== index + 1 || round.first !== first) reject('Invalid battle round order');
     for (const [position, action] of round.actions.entries()) {
@@ -129,14 +133,14 @@ const battleReport = z.discriminatedUnion('rulesVersion', [
       if ((position === 0) !== (action.actor === first) || petHp === 0 || enemyHp === 0
         || action.targetHpBefore !== targetHp || action.targetHpAfter !== targetHp - action.damage
         || action.hit !== (action.damage > 0) || (action.critical && !action.hit)) reject('Battle action contradicts turn order or damage');
-      if (report.rulesVersion === 'battle-v3') {
+      if (report.rulesVersion !== 'battle-v2') {
         const { skills } = report.rounds[index]!.actions[position]!;
         const applied: z.infer<typeof actionBattleSkill>[] = [];
         if (action.actor === 'PET') {
-          if (report.petSkill === 'STARFLARE' && round.round % 3 === 0) applied.push('STARFLARE');
-          if (report.petSkill === 'KEEN_SHOT' && round.round === 1) applied.push('KEEN_SHOT');
+          if (petSkills.includes('STARFLARE') && round.round % 3 === 0) applied.push('STARFLARE');
+          if (petSkills.includes('KEEN_SHOT') && round.round === 1) applied.push('KEEN_SHOT');
         } else {
-          if (report.petSkill === 'MECHANICAL_GUARD' && (round.round - 1) % 3 === 0) applied.push('MECHANICAL_GUARD');
+          if (petSkills.includes('MECHANICAL_GUARD') && (round.round - 1) % 3 === 0) applied.push('MECHANICAL_GUARD');
           if (report.boss === 'RUINS_GUARDIAN' && enemyHp * 2 <= report.enemy.stats.hp) applied.push('GUARDIAN_FRENZY');
         }
         if (skills.length !== applied.length || skills.some((skill, i) => skill !== applied[i])) {
@@ -175,7 +179,7 @@ function matchingBattleHistory(version: z.infer<typeof tripRulesVersion>, routeI
   petStats?: z.infer<typeof combatantStats>): boolean {
   let expectedHp = petStats?.hp;
   let expectedStats = petStats;
-  let expectedSkill: z.infer<typeof petBattleSkill> | undefined;
+  let expectedSkills: z.infer<typeof skillIdSchema>[] | undefined;
   for (const fact of facts) {
     if (fact.type !== 'BATTLE_RESOLVED') continue;
     const { payload } = fact;
@@ -184,12 +188,15 @@ function matchingBattleHistory(version: z.infer<typeof tripRulesVersion>, routeI
       continue;
     }
     const { battle } = payload;
-    if ((version === 'trip-v2' && battle.rulesVersion !== 'battle-v2') || (version === 'trip-v3' && battle.rulesVersion !== 'battle-v3')
-      || version === 'trip-v1') return false;
-    if (battle.rulesVersion === 'battle-v3') {
+    const expectedVersion = { 'trip-v1': null, 'trip-v2': 'battle-v2', 'trip-v3': 'battle-v3', 'trip-v4': 'battle-v4' }[version];
+    if (battle.rulesVersion !== expectedVersion) return false;
+    if (battle.rulesVersion !== 'battle-v2') {
       const isBoss = routeId === 'starfall-ruins' && payload.nodeId === 'ruins-core-guardian' && payload.enemyId === 'ruins-core-guardian';
-      expectedSkill ??= battle.petSkill;
-      if ((battle.boss !== null) !== isBoss || battle.petSkill !== expectedSkill) return false;
+      const petSkills = battle.rulesVersion === 'battle-v3' ? [battle.petSkill] : battle.petSkills;
+      expectedSkills ??= petSkills;
+      const frozenSkills = expectedSkills;
+      if ((battle.boss !== null) !== isBoss || petSkills.length !== expectedSkills.length
+        || petSkills.some((skill, index) => skill !== frozenSkills[index])) return false;
     }
     const stats = expectedStats ??= battle.petStats;
     expectedHp ??= stats.hp;

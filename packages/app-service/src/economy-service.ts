@@ -11,7 +11,7 @@ import { computeEquipmentBonuses, equipmentBonus, EQUIPMENT_SLOTS, evaluateSalva
 import type { EquippedInstance, EquipmentDefinition, MaterialAmount } from '@pet-desktop/domain/equipment-rules';
 import { advanceHomeState, HOME_RULES } from '@pet-desktop/domain/home-simulation';
 import { findItemDefinition, ITEM_CATALOG, ITEM_CATALOG_VERSION } from '@pet-desktop/domain/item-catalog';
-import { bondStageForScore10, computeBattlePower, computeBattleStats, progressionForXp } from '@pet-desktop/domain/progression';
+import { bondStageForScore10, computeBattlePower, computeBattleStats, computePetAttributes, progressionForXp } from '@pet-desktop/domain/progression';
 import type { AppTransaction, CommerceOperationRecord, ItemInstanceRecord, PetEquipmentRecord, PetRecord } from './ports.js';
 import { applyHomeState, readHomeState, scheduleFromHome } from '#home-state-service';
 
@@ -62,8 +62,9 @@ export function battleProjection(tx: AppTransaction, pet: PetRecord): InventoryP
   }
   const bonus = computeEquipmentBonuses(loadout);
   const profile = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
+  const stats = profile ? computeBattleStats(profile, progression.level, bonus) : null;
   return { petId: pet.petId, characterId: pet.characterId, nickname: pet.nickname, progression,
-    stats: profile ? computeBattleStats(profile, progression.level, bonus) : null,
+    stats, attributes: profile && stats ? computePetAttributes(profile.profession, progression.level, stats, bonus) : null,
     battlePower: profile ? computeBattlePower(profile, progression.level, bonus) : pet.power,
     bondStage: bondStageForScore10(pet.bond10), equipped: bindings.map(({ slot, instanceId }) => ({ slot, instanceId })) };
 }

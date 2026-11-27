@@ -1,8 +1,8 @@
 import { BATTLE_DRAWS_PER_ROUND_V2, MAX_BATTLE_ROUNDS_V2, findBattleEnemyV2, freezeBattleEnemyV2,
   freezeBattleStatsV2, simulateBattleV2 } from '#battle-v2';
 import type { BattleEnemyV2, BattleReportV2 } from '#battle-v2';
-import { BATTLE_BOSS_V3, BATTLE_SKILLS_V3, battleSkillForProfession, simulateBattleV3 } from '#battle-v3';
-import type { BattleReportV3, BattleSkillV3 } from '#battle-v3';
+import { BATTLE_BOSS_V3, BATTLE_SKILLS_V3, battleSkillForProfession, freezeBattleSkills, simulateBattleV3, simulateLoadoutBattle } from '#battle-v3';
+import type { BattleReportV3, BattleSkillV3, LoadoutBattleReport } from '#battle-v3';
 import type { CharacterProfession } from './character-catalog.js';
 import type { BattleStats } from '#progression';
 import { drawRandomInt, nextRandomUint32 } from '#trip-random';
@@ -96,7 +96,12 @@ export interface TripSnapshotV3 extends TripSnapshotBase {
   readonly battle: FrozenTripBattles & { readonly petSkill: BattleSkillV3; readonly bossNodeId: string | null };
 }
 
-type RoundTripSnapshot = TripSnapshotV2 | TripSnapshotV3;
+export interface LoadoutTripSnapshot extends TripSnapshotBase {
+  readonly rulesVersion: typeof TRIP_LOADOUT_RULES_VERSION;
+  readonly battle: FrozenTripBattles & { readonly petSkills: readonly BattleSkillV3[]; readonly bossNodeId: string | null };
+}
+
+type RoundTripSnapshot = TripSnapshotV2 | TripSnapshotV3 | LoadoutTripSnapshot;
 
 /** JSON-only departure inputs with no live equipment, enemy or route references. */
 export type TripSnapshot = TripSnapshotV1 | RoundTripSnapshot;
@@ -158,7 +163,7 @@ type TripFactDetails = (
       readonly xp: number;
       readonly coins: number;
       readonly drop: ItemReward | null;
-    } & ({ readonly winChanceBps: number } | { readonly battle: BattleReportV2 | BattleReportV3 });
+    } & ({ readonly winChanceBps: number } | { readonly battle: BattleReportV2 | BattleReportV3 | LoadoutBattleReport });
   }
   | {
     readonly type: 'EVENT_RESOLVED';
@@ -202,6 +207,7 @@ const UINT32_MAX = 0xffff_ffff;
 export const TRIP_RULES_VERSION = 'trip-v1';
 export const TRIP_ROUND_RULES_VERSION = 'trip-v2';
 export const TRIP_SKILL_RULES_VERSION = 'trip-v3';
+export const TRIP_LOADOUT_RULES_VERSION = 'trip-v4';
 export const TRIP_ROUND_DEFEAT_HEALTH_COST10 = 100;
 export const MAX_TRIP_NODES = 12;
 /** Both versions emit one fact per node plus entering return and arriving home. */
@@ -382,14 +388,30 @@ export function createSkilledTripSnapshot(input: CreateTripSnapshotInput & { rea
   return Object.freeze({ ...base, rulesVersion: TRIP_SKILL_RULES_VERSION, battle, contentHash: skillTripContentHash(base, battle) });
 }
 
+function loadoutTripContentHash(route: RouteDefinition, battle: LoadoutTripSnapshot['battle']): string {
+  return fingerprint([TRIP_LOADOUT_RULES_VERSION, roundTripContentHash(route, battle), battle.petSkills, battle.bossNodeId]);
+}
+
+export function createLoadoutTripSnapshot(input: CreateTripSnapshotInput & { readonly petStats: BattleStats;
+  readonly petSkills: readonly BattleSkillV3[] }): LoadoutTripSnapshot {
+  const base = createRoundTripSnapshot(input);
+  const battle = Object.freeze({ ...base.battle, petSkills: freezeBattleSkills(input.petSkills), bossNodeId: ruinsBossNode(base) });
+  return Object.freeze({ ...base, rulesVersion: TRIP_LOADOUT_RULES_VERSION, battle, contentHash: loadoutTripContentHash(base, battle) });
+}
+
 function validateFrozenBattles(snapshot: RoundTripSnapshot): void {
   const { battle } = snapshot;
-  const skilled = snapshot.rulesVersion === TRIP_SKILL_RULES_VERSION;
-  if (!battle || typeof battle !== 'object' || Object.keys(battle).length !== (skilled ? 4 : 2) || !Array.isArray(battle.encounters)) {
+  const version = snapshot.rulesVersion;
+  if (!battle || typeof battle !== 'object' || Object.keys(battle).length !== (version === TRIP_ROUND_RULES_VERSION ? 2 : 4)
+    || !Array.isArray(battle.encounters)) {
     throw new RangeError('Invalid round battle snapshot shape');
   }
-  if (skilled && (!BATTLE_SKILLS_V3.includes(snapshot.battle.petSkill) || snapshot.battle.bossNodeId !== ruinsBossNode(snapshot))) {
+  if (version === TRIP_SKILL_RULES_VERSION && !BATTLE_SKILLS_V3.includes(snapshot.battle.petSkill)) {
     throw new RangeError('Invalid frozen profession skill or Boss node');
+  }
+  if (version === TRIP_LOADOUT_RULES_VERSION) freezeBattleSkills(snapshot.battle.petSkills);
+  if (version !== TRIP_ROUND_RULES_VERSION && snapshot.battle.bossNodeId !== ruinsBossNode(snapshot)) {
+    throw new RangeError('Invalid frozen Boss node');
   }
   freezeBattleStatsV2(battle.petStats);
   const nodes = snapshot.nodes.filter(node => node.kind === 'BATTLE');
@@ -405,7 +427,7 @@ function validateFrozenBattles(snapshot: RoundTripSnapshot): void {
 
 function validateSnapshot(snapshot: TripSnapshot): void {
   if (snapshot.rulesVersion !== TRIP_RULES_VERSION && snapshot.rulesVersion !== TRIP_ROUND_RULES_VERSION
-    && snapshot.rulesVersion !== TRIP_SKILL_RULES_VERSION) {
+    && snapshot.rulesVersion !== TRIP_SKILL_RULES_VERSION && snapshot.rulesVersion !== TRIP_LOADOUT_RULES_VERSION) {
     throw new RangeError('Unsupported trip rules version; do not re-simulate with newer rules');
   }
   assertId(snapshot.tripId, 'tripId', 125);
@@ -418,8 +440,11 @@ function validateSnapshot(snapshot: TripSnapshot): void {
   if (snapshot.rulesVersion === TRIP_RULES_VERSION) contentHash = routeContentHash(snapshot);
   else {
     validateFrozenBattles(snapshot);
-    contentHash = snapshot.rulesVersion === TRIP_SKILL_RULES_VERSION ? skillTripContentHash(snapshot, snapshot.battle)
-      : roundTripContentHash(snapshot, snapshot.battle);
+    switch (snapshot.rulesVersion) {
+      case TRIP_ROUND_RULES_VERSION: contentHash = roundTripContentHash(snapshot, snapshot.battle); break;
+      case TRIP_SKILL_RULES_VERSION: contentHash = skillTripContentHash(snapshot, snapshot.battle); break;
+      case TRIP_LOADOUT_RULES_VERSION: contentHash = loadoutTripContentHash(snapshot, snapshot.battle); break;
+    }
   }
   if (snapshot.expectedReturnAt !== snapshot.startAt + duration || snapshot.contentHash !== contentHash) {
     throw new RangeError('Trip snapshot content or timing does not match its frozen version');
@@ -456,8 +481,10 @@ function resolveRoundEncounter(snapshot: RoundTripSnapshot, node: BattleNode, pe
   const encounter = snapshot.battle.encounters.find(candidate => candidate.nodeId === node.nodeId);
   if (!encounter) throw new RangeError('Missing frozen battle encounter');
   const input = { petStats: snapshot.battle.petStats, petHp, enemy: encounter.enemy, rngState };
-  const battle = snapshot.rulesVersion === TRIP_SKILL_RULES_VERSION ? simulateBattleV3({ ...input,
-    petSkill: snapshot.battle.petSkill, boss: snapshot.battle.bossNodeId === node.nodeId ? BATTLE_BOSS_V3 : null }) : simulateBattleV2(input);
+  const boss = snapshot.rulesVersion !== TRIP_ROUND_RULES_VERSION && snapshot.battle.bossNodeId === node.nodeId ? BATTLE_BOSS_V3 : null;
+  const battle = snapshot.rulesVersion === TRIP_LOADOUT_RULES_VERSION ? simulateLoadoutBattle({ ...input, petSkills: snapshot.battle.petSkills, boss })
+    : snapshot.rulesVersion === TRIP_SKILL_RULES_VERSION ? simulateBattleV3({ ...input, petSkill: snapshot.battle.petSkill, boss })
+      : simulateBattleV2(input);
   // Reserve a drop draw for every resolved encounter, including losses.
   const drop = drawRandomInt(battle.rngState, BASIS_POINTS);
   return { ...battle, rngState: drop.state, drawCount: battle.drawCount + 1, dropRoll: drop.value };
@@ -664,7 +691,7 @@ function advance(snapshot: TripSnapshot, checkpoint: TripCheckpoint, targetTime:
         break;
       }
       case 'BATTLE': {
-        let won: boolean, dropRoll: number, detail: { winChanceBps: number } | { battle: BattleReportV2 | BattleReportV3 };
+        let won: boolean, dropRoll: number, detail: { winChanceBps: number } | { battle: BattleReportV2 | BattleReportV3 | LoadoutBattleReport };
         if (snapshot.rulesVersion !== TRIP_RULES_VERSION) {
           const battle = resolveRoundEncounter(snapshot, node, progress.battleHp!, progress.rngState);
           progress = { ...progress, battleHp: battle.report.petEndHp, rngState: battle.rngState,

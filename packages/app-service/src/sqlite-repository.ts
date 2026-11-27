@@ -1,8 +1,8 @@
 import {
   activitySchema, appSnapshotSchema, cgAssetRefSchema, domainCommandSchema, domainEventSchema, healthStatusSchema,
-  idSchema, ipcErrorCodeSchema, moodSchema, presenceSchema, visibilitySchema,
+  idSchema, ipcErrorCodeSchema, moodSchema, petSkillSlotsSchema, presenceSchema, visibilitySchema,
 } from '@pet-desktop/contracts';
-import type { CgAssetRef, DomainEvent } from '@pet-desktop/contracts';
+import type { CgAssetRef, DomainEvent, PetSkillSlots } from '@pet-desktop/contracts';
 import type { EquipmentSlot } from '@pet-desktop/contracts/inventory';
 import { battleFactPayloadSchema, travelReportsQuerySchema } from '@pet-desktop/contracts/travel';
 import type { TripDepartureLoadout, TravelReportsQuery } from '@pet-desktop/contracts/travel';
@@ -16,7 +16,7 @@ import { AI_PROACTIVE_MIGRATION_SQL, AiProactiveStorage } from '#ai-proactive-st
 import { WORKSPACE_MIGRATION_SQL, WorkspaceStorage } from '#workspace-storage';
 import { VOICE_PROFILE_MIGRATION_SQL, VoiceProfileStorage } from '#voice-profile-storage';
 import { HOST_PREFERENCES_MIGRATION_SQL, HOST_SHORTCUT_BINDINGS_MIGRATION_SQL, HostPreferenceStorage } from '#host-preference-storage';
-import { advanceTrip, MAX_TRIP_DRAWS, MAX_TRIP_FACTS, MAX_TRIP_NODES, TRIP_ROUND_RULES_VERSION, TRIP_RULES_VERSION,
+import { advanceTrip, MAX_TRIP_DRAWS, MAX_TRIP_FACTS, MAX_TRIP_NODES, TRIP_LOADOUT_RULES_VERSION, TRIP_ROUND_RULES_VERSION, TRIP_RULES_VERSION,
   TRIP_SKILL_RULES_VERSION } from '@pet-desktop/domain';
 import type { RewardDraft, TripCheckpoint, TripFact, TripSnapshot } from '@pet-desktop/domain';
 import type {
@@ -28,7 +28,7 @@ import type {
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const UINT32_MAX = 0xffff_ffff;
 const BUSY_TIMEOUT_MS = 5_000;
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 const JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_MAX_TRIP_FACTS = 14;
@@ -961,6 +961,16 @@ CREATE TRIGGER preserve_pet_character_origin BEFORE DELETE ON pet_character_orig
 BEGIN SELECT RAISE(ABORT, 'legacy character origin is immutable'); END;
 `;
 
+const MIGRATION_016 = `
+CREATE TABLE pet_skill_loadouts (
+  pet_id TEXT PRIMARY KEY NOT NULL REFERENCES pets(pet_id),
+  slot_one TEXT CHECK (slot_one IN ('STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD')),
+  slot_two TEXT CHECK (slot_two IN ('STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD')),
+  slot_three TEXT CHECK (slot_three IN ('STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD')),
+  CHECK (slot_one <> slot_two AND slot_one <> slot_three AND slot_two <> slot_three)
+) STRICT;
+`;
+
 const MIGRATIONS = Object.freeze([
   { version: 1, sql: MIGRATION_001 },
   { version: 2, sql: MIGRATION_002 },
@@ -977,6 +987,7 @@ const MIGRATIONS = Object.freeze([
   { version: 13, sql: AI_MEMORY_FTS_MIGRATION_SQL },
   { version: 14, sql: HOST_SHORTCUT_BINDINGS_MIGRATION_SQL },
   { version: 15, sql: MIGRATION_015 },
+  { version: 16, sql: MIGRATION_016 },
 ]);
 
 /** FNV-1a is a migration-change detector, not a security signature. */
@@ -1185,7 +1196,9 @@ function validateRewardDraft(value: unknown): RewardDraft {
 
 function validateSnapshot(value: unknown): TripSnapshot {
   const data = object(value, 'trip snapshot');
-  const rules = enumeration(data.rulesVersion, 'rules version', [TRIP_RULES_VERSION, TRIP_ROUND_RULES_VERSION, TRIP_SKILL_RULES_VERSION]);
+  const rules = enumeration(data.rulesVersion, 'rules version', [
+    TRIP_RULES_VERSION, TRIP_ROUND_RULES_VERSION, TRIP_SKILL_RULES_VERSION, TRIP_LOADOUT_RULES_VERSION,
+  ]);
   const snapshot = closed(data, 'trip snapshot', [
     'tripId', 'petId', 'routeId', 'contentVersion', 'nodes', 'returnDurationMs', 'startAt',
     'expectedReturnAt', 'seed', 'power', 'rulesVersion', 'contentHash',
@@ -1711,6 +1724,19 @@ class SQLiteTransaction implements AppTransaction {
     return value === undefined || value === null ? null : petFromRow(value);
   }
 
+  getPetSkillSlots(petId: string): PetSkillSlots | null {
+    const value = this.db.prepare('SELECT slot_one, slot_two, slot_three FROM pet_skill_loadouts WHERE pet_id = ?').get(id(petId));
+    if (value == null) return null;
+    const row = object(value, 'pet skill loadout');
+    return petSkillSlotsSchema.parse([row.slot_one, row.slot_two, row.slot_three]);
+  }
+
+  savePetSkillSlots(petId: string, slots: PetSkillSlots): void {
+    this.db.prepare(`INSERT INTO pet_skill_loadouts VALUES (?, ?, ?, ?)
+      ON CONFLICT(pet_id) DO UPDATE SET slot_one=excluded.slot_one, slot_two=excluded.slot_two, slot_three=excluded.slot_three`)
+      .run(id(petId), ...petSkillSlotsSchema.parse(slots));
+  }
+
   savePet(pet: PetRecord): void {
     const db = this.db;
     const p = validatePet(pet);
@@ -1783,7 +1809,7 @@ class SQLiteTransaction implements AppTransaction {
       FROM trips t
       JOIN settlements s ON s.trip_id=t.trip_id
       JOIN trip_events e ON e.trip_id=t.trip_id AND e.pet_id=t.pet_id
-      WHERE t.pet_id=? AND t.status='SETTLED' AND t.route_id='starfall-ruins' AND t.rules_version='trip-v3'
+      WHERE t.pet_id=? AND t.status='SETTLED' AND t.route_id='starfall-ruins' AND t.rules_version IN ('trip-v3', 'trip-v4')
         AND e.type='BATTLE_RESOLVED'
         AND json_extract(e.payload_json, '$.enemyId')='ruins-core-guardian'
         AND json_extract(e.payload_json, '$.outcome')='WIN'
@@ -1904,7 +1930,7 @@ class SQLiteTransaction implements AppTransaction {
       const fact = validateFact(raw);
       if (fact.tripId !== tripId || fact.petId !== trip.snapshot.petId) throw new Error('Trip fact belongs to another trip or pet');
       if (fact.type === 'BATTLE_RESOLVED') {
-        const expectedVersion = { 'trip-v1': null, 'trip-v2': 'battle-v2', 'trip-v3': 'battle-v3' }[trip.snapshot.rulesVersion];
+        const expectedVersion = { 'trip-v1': null, 'trip-v2': 'battle-v2', 'trip-v3': 'battle-v3', 'trip-v4': 'battle-v4' }[trip.snapshot.rulesVersion];
         const actualVersion = 'battle' in fact.payload ? fact.payload.battle.rulesVersion : null;
         if (actualVersion !== expectedVersion) throw new Error('Battle fact contradicts its trip rules version');
       }

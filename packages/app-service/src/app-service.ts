@@ -2,15 +2,17 @@ import {
   appSnapshotSchema, CONTRACT_SCHEMA_VERSION, domainCommandSchema, domainEventSchema,
   idSchema, ipcRequestSchema, timestampSchema,
 } from '@pet-desktop/contracts';
-import type { AppSnapshot, CharacterCatalogPage, DomainCommand, DomainEvent, GalleryPage, GalleryQuery, InventoryPage, IpcErrorCode, IpcResult, PetSnapshot } from '@pet-desktop/contracts';
+import type { AppSnapshot, CharacterCatalogPage, DomainCommand, DomainEvent, GalleryPage, GalleryQuery, InventoryPage, IpcErrorCode, IpcResult,
+  PetSkillSlots, PetSnapshot, SkillId } from '@pet-desktop/contracts';
 import type { TravelCatalog, TravelPreview, TravelReportsPage, TravelReportsQuery, TripPreparationPayload } from '@pet-desktop/contracts/travel';
 import type { EventListQuery, EventPage } from '@pet-desktop/contracts/events';
 import {
-  advanceTrip, createSkilledTripSnapshot, createTripCheckpoint, createTripSnapshot, DEMO_ROUTE, recallTrip,
+  advanceTrip, createLoadoutTripSnapshot, createTripCheckpoint, createTripSnapshot, DEMO_ROUTE, recallTrip,
   TRIP_ROUND_DEFEAT_HEALTH_COST10, TRIP_RULES_VERSION,
 } from '@pet-desktop/domain';
 import type { RewardDraft, TripAdvanceResult, TripFact } from '@pet-desktop/domain';
 import { CHARACTER_CATALOG_VERSION, evaluateCharacterAcquisition, findCharacterBattleProfile, normalizeCharacterNickname } from '@pet-desktop/domain/character-catalog';
+import { BATTLE_SKILLS_V3, BATTLE_SKILL_DETAILS, battleSkillForProfession } from '@pet-desktop/domain/battle-v3';
 import { advanceHomeState, interactHome } from '@pet-desktop/domain/home-simulation';
 import type { HomeSimulationState } from '@pet-desktop/domain/home-simulation';
 import { ROUTE_CATALOG_VERSION } from '@pet-desktop/domain/route-catalog';
@@ -85,6 +87,16 @@ function levelForXp(xp: number): number {
     level += 1;
   }
   return level;
+}
+
+function petSkillSetup(tx: AppTransaction, pet: PetRecord, level: number): { skillSlots: PetSkillSlots; availableSkills: SkillId[] } | undefined {
+  const profile = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
+  if (!profile) return undefined;
+  const native = battleSkillForProfession(profile.profession);
+  const skillSlots = tx.getPetSkillSlots(pet.petId) ?? [native, null, null];
+  const availableSkills = BATTLE_SKILLS_V3.filter(skill =>
+    skill === native || level >= BATTLE_SKILL_DETAILS[skill].learnLevel || skillSlots.includes(skill));
+  return { skillSlots, availableSkills };
 }
 
 /** A recall is a frozen input too. Its logical departure for return can be
@@ -259,6 +271,7 @@ export class AppService {
         visibility: pet.visibility, moodScore: pet.moodScore10 / 10, healthPoints: pet.healthPoints10 / 10,
         energy: pet.energy10 / 10, bond: pet.bond10 / 10, level: levelForXp(pet.xp), xp: pet.xp,
         revision: pet.revision,
+        ...petSkillSetup(state.tx, pet, levelForXp(pet.xp)),
         ...(trip === undefined ? {} : { trip: {
           tripId: trip.snapshot.tripId, routeId: trip.snapshot.routeId, status: trip.status,
           // The historical projection retains the actual arrival rather than
@@ -529,6 +542,22 @@ export class AppService {
       this.revise(state);
     };
     switch (command.type) {
+      case 'PET_SET_SKILL': {
+        const setup = petSkillSetup(tx, pet, levelForXp(pet.xp));
+        if (!setup) return failure('BUSINESS_RULE', 'Skills are unavailable for this pet.');
+        const { slot, skillId } = command.payload;
+        const target = slot - 1;
+        const { skillSlots, availableSkills } = setup;
+        if (skillSlots[target] === skillId) return;
+        if (skillId !== null && (!availableSkills.includes(skillId) || skillSlots.includes(skillId))) {
+          return failure('BUSINESS_RULE', 'This skill is locked or is already equipped in another slot.');
+        }
+        skillSlots[target] = skillId;
+        tx.savePetSkillSlots(pet.petId, skillSlots);
+        updatePet({});
+        this.event(state, 'PetSkillChanged', pet.petId, command.commandId, at, { petId: pet.petId, slot, skillId });
+        return;
+      }
       case 'PET_RENAME': {
         let nickname: string;
         try { nickname = normalizeCharacterNickname(command.payload.nickname); }
@@ -574,30 +603,40 @@ export class AppService {
         return;
       }
       case 'PET_SET_VISIBILITY':
-        // V1.1 section 17.2: the initial product has one visible companion
-        // slot. The choice is independent of primary pet and travel presence.
-        // Replace the slot in the same transaction rather than temporarily
-        // exposing two visible pets or making the renderer hide one itself.
-        {
-          const changes: Array<{ record: PetRecord; visibility: PetRecord['visibility'] }> = [];
-          if (command.payload.visibility === 'VISIBLE') {
-            for (const other of tx.listPets()) {
-              if (other.petId !== pet.petId && other.visibility === 'VISIBLE') {
-                changes.push({ record: other, visibility: 'HIDDEN' });
-              }
+      case 'PET_RANDOM_VISIBLE': {
+        let target = pet;
+        let visibility: PetRecord['visibility'];
+        if (command.type === 'PET_RANDOM_VISIBLE') {
+          if (pet.presence !== 'HOME' || pet.visibility !== 'VISIBLE' || preferences.doNotDisturb) {
+            return failure('BUSINESS_RULE', 'The current desktop pet must be visible and at home.');
+          }
+          const candidates = tx.listPets().filter(other => other.petId !== pet.petId && other.presence === 'HOME')
+            .sort((left, right) => compareIds(left.petId, right.petId));
+          if (candidates.length === 0) return;
+          target = candidates[(this.runtime.seed() >>> 0) % candidates.length]!;
+          visibility = 'VISIBLE';
+        } else visibility = command.payload.visibility;
+
+        // There is a single desktop visibility slot, independent of the primary pet.
+        const changes: Array<{ record: PetRecord; visibility: PetRecord['visibility'] }> = [];
+        if (visibility === 'VISIBLE') {
+          for (const other of tx.listPets()) {
+            if (other.petId !== target.petId && other.visibility === 'VISIBLE') {
+              changes.push({ record: other, visibility: 'HIDDEN' });
             }
           }
-          if (command.payload.visibility !== pet.visibility) changes.push({ record: pet, visibility: command.payload.visibility });
-          for (const change of changes) {
-            tx.savePet({ ...change.record, visibility: change.visibility, revision: addNonnegative(change.record.revision, 1) });
-          }
-          if (changes.length > 0) this.revise(state);
-          for (const change of changes) {
-            this.event(state, 'PetStateChanged', change.record.petId, command.commandId, at,
-              { petId: change.record.petId, visibility: change.visibility });
-          }
+        }
+        if (visibility !== target.visibility) changes.push({ record: target, visibility });
+        for (const change of changes) {
+          tx.savePet({ ...change.record, visibility: change.visibility, revision: addNonnegative(change.record.revision, 1) });
+        }
+        if (changes.length > 0) this.revise(state);
+        for (const change of changes) {
+          this.event(state, 'PetStateChanged', change.record.petId, command.commandId, at,
+            { petId: change.record.petId, visibility: change.visibility });
         }
         return;
+      }
       case 'TRIP_START':
       case 'TRIP_START_PREPARED': {
         // Legacy command receipts still use the original shape and the
@@ -625,9 +664,10 @@ export class AppService {
           power: loadout.battlePower, seed: this.runtime.seed(), startAt: at, route: route.route };
         // Known fighters on the prepared path freeze actual stats, skills and enemies.
         // The legacy intent and unavailable historical templates keep the V1 power rules.
-        const character = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
-        const snapshot = command.type === 'TRIP_START_PREPARED' && character && loadout.stats !== null
-          ? createSkilledTripSnapshot({ ...departure, petStats: loadout.stats, profession: character.profession }) : createTripSnapshot(departure);
+        const skillSlots = petSkillSetup(tx, pet, loadout.level)?.skillSlots;
+        const snapshot = command.type === 'TRIP_START_PREPARED' && skillSlots && loadout.stats !== null
+          ? createLoadoutTripSnapshot({ ...departure, petStats: loadout.stats, petSkills: skillSlots.filter(skill => skill !== null) })
+          : createTripSnapshot(departure);
         tx.insertTrip({ snapshot, checkpoint: createTripCheckpoint(snapshot), status: 'TRAVELING', reportReadAt: null }, true);
         for (const supply of loadout.supplies) tx.addInventory(supply.itemId, -supply.quantity);
         tx.insertTripDepartureLoadout({ tripId: snapshot.tripId, commandId: command.commandId, loadout });

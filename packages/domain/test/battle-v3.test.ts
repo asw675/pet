@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findBattleEnemyV2, simulateBattleV2 } from '../src/battle-v2.js';
-import { BATTLE_BOSS_V3, battleSkillForProfession, simulateBattleV3 } from '../src/battle-v3.js';
-import { advanceTrip, createRoundTripSnapshot, createSkilledTripSnapshot, createTripCheckpoint, recallTrip } from '../src/index.js';
+import { BATTLE_BOSS_V3, battleSkillForProfession, simulateBattleV3, simulateLoadoutBattle } from '../src/battle-v3.js';
+import { advanceTrip, createLoadoutTripSnapshot, createRoundTripSnapshot, createSkilledTripSnapshot, createTripCheckpoint, recallTrip } from '../src/index.js';
 import { STARFALL_RUINS_ROUTE } from '../src/route-catalog.js';
 
 const boss = findBattleEnemyV2('ruins-core-guardian')!;
@@ -51,5 +51,29 @@ describe('versioned class skills and ruins guardian', () => {
     const historicalBattle = previous.facts.find(fact => fact.type === 'BATTLE_RESOLVED')!;
     expect(historicalBattle.payload).toMatchObject({ battle: { rulesVersion: 'battle-v2' } });
     expect(historicalBattle.payload).not.toHaveProperty('battle.petSkill');
+  });
+});
+
+describe('versioned skill loadouts', () => {
+  it('runs all equipped skills without consuming extra draws per round', () => {
+    const input = { petStats: stats, petHp: stats.hp, enemy: boss, rngState: 8, boss: BATTLE_BOSS_V3 } as const;
+    const petSkills = ['MECHANICAL_GUARD', 'KEEN_SHOT', 'STARFLARE'] as const;
+    const result = simulateLoadoutBattle({ ...input, petSkills });
+    expect(result.report.petSkills).toEqual(petSkills);
+    expect(result.report.rounds.flatMap(round => round.actions.flatMap(action => action.skills)))
+      .toEqual(expect.arrayContaining([...petSkills]));
+    expect(result.drawCount).toBe(result.report.rounds.length * 6);
+    const empty = simulateLoadoutBattle({ ...input, petSkills: [] });
+    expect(empty.report.rounds.flatMap(round => round.actions.flatMap(action => action.skills)))
+      .not.toEqual(expect.arrayContaining([...petSkills]));
+  });
+
+  it('pins the ordered skills and rejects a duplicate or tampered loadout', () => {
+    const selected = ['MECHANICAL_GUARD', 'STARFLARE'] as const;
+    const frozen = createLoadoutTripSnapshot({ ...departure, petSkills: selected });
+    expect(frozen.battle.petSkills).toEqual(selected);
+    expect(() => createLoadoutTripSnapshot({ ...departure, petSkills: ['STARFLARE', 'STARFLARE'] })).toThrow(/skill loadout/);
+    expect(() => createTripCheckpoint({ ...frozen, battle: { ...frozen.battle, petSkills: ['STARFLARE', 'MECHANICAL_GUARD'] } }))
+      .toThrow(/frozen version/);
   });
 });

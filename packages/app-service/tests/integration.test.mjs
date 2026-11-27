@@ -1293,6 +1293,45 @@ describe.skipIf(!supported)('prepared travel and historical reports in actual SQ
   const version = ROUTE_CATALOG_VERSION;
   const payload = (petId, routeId, selectedSupplies = []) => ({ petId, routeId, routeCatalogVersion: version, selectedSupplies });
 
+  it('learns and saves separate skill slots and pins the exact loadout until a trip returns', () => {
+    const f = fixture();
+    let instance = f.open();
+    const petId = 'pet-2';
+    const profile = () => instance.service.getSnapshot().pets.find(pet => pet.petId === petId);
+    const setSkill = (slot, skillId) => f.request(instance.service,
+      f.command('PET_SET_SKILL', { petId, slot, skillId }, undefined, instance.service.getSnapshot().revision));
+
+    expect(profile()).toMatchObject({ skillSlots: ['KEEN_SHOT', null, null], availableSkills: ['KEEN_SHOT'] });
+    expect(setSkill(2, 'MECHANICAL_GUARD')).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    expect(setSkill(2, 'KEEN_SHOT')).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    instance.repo.transaction(tx => tx.savePet({ ...tx.getPet(petId), xp: cumulativeXpAtLevel(3) }));
+    expect(profile().availableSkills).toEqual(['STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD']);
+    expect(expectSuccess(setSkill(2, 'MECHANICAL_GUARD')).pets.find(pet => pet.petId === petId).skillSlots)
+      .toEqual(['KEEN_SHOT', 'MECHANICAL_GUARD', null]);
+
+    const intent = payload(petId, DEMO_ROUTE.routeId);
+    const quote = readTravelPreview(instance.service, intent);
+    const departed = expectSuccess(f.request(instance.service,
+      f.command('TRIP_START_PREPARED', intent, undefined, quote.snapshot.revision)));
+    const tripId = departed.pets.find(pet => pet.petId === petId).trip.tripId;
+    const frozen = instance.repo.transaction(tx => tx.getTrip(tripId).snapshot);
+    expect(frozen).toMatchObject({ rulesVersion: 'trip-v4', battle: { petSkills: ['KEEN_SHOT', 'MECHANICAL_GUARD'] } });
+    expectSuccess(setSkill(2, null));
+    expectSuccess(setSkill(3, 'STARFLARE'));
+    instance.close();
+
+    instance = f.open();
+    expect(profile().skillSlots).toEqual(['KEEN_SHOT', null, 'STARFLARE']);
+    expect(instance.service.getSnapshot().pets.find(pet => pet.petId !== petId).skillSlots).toEqual(['STARFLARE', null, null]);
+    expect(instance.repo.transaction(tx => tx.getTrip(tripId).snapshot)).toEqual(frozen);
+    f.advance(frozen.expectedReturnAt);
+    const report = readTravelReports(instance.service).travelReports.rows.find(row => row.tripId === tripId);
+    expect(report.facts.find(fact => fact.type === 'BATTLE_RESOLVED').payload.battle).toMatchObject({
+      rulesVersion: 'battle-v4', petSkills: ['KEEN_SHOT', 'MECHANICAL_GUARD'],
+    });
+    expect(profile().skillSlots).toEqual(['KEEN_SHOT', null, 'STARFLARE']);
+  });
+
   it('settles concurrent skilled and legacy trips after a SQLite restart with their original rule and report shapes', () => {
     const f = fixture();
     let instance = f.open();
@@ -1304,7 +1343,7 @@ describe.skipIf(!supported)('prepared travel and historical reports in actual SQ
     const prepared = expectSuccess(f.request(instance.service, depart));
     const roundId = prepared.pets.find(pet => pet.petId === intent.petId).trip.tripId;
     const snapshot = instance.repo.transaction(tx => tx.getTrip(roundId).snapshot);
-    expect(snapshot).toMatchObject({ rulesVersion: 'trip-v3', battle: { petSkill: 'KEEN_SHOT', bossNodeId: null,
+    expect(snapshot).toMatchObject({ rulesVersion: 'trip-v4', battle: { petSkills: ['KEEN_SHOT'], bossNodeId: null,
       encounters: [{ nodeId: 'meadow-slime', enemy: { enemyId: 'slime' } }] } });
     f.advance(initialTime + minutes(8));
     const active = () => activeTravelIpcResultSchema.parse(instance.service.handleRequest({
@@ -1312,7 +1351,7 @@ describe.skipIf(!supported)('prepared travel and historical reports in actual SQ
     })).activeTravel;
     const before = active();
     const battle = before.rows.find(row => row.tripId === roundId).facts.find(fact => fact.type === 'BATTLE_RESOLVED');
-    expect(battle.payload.battle).toMatchObject({ rulesVersion: 'battle-v3', petSkill: 'KEEN_SHOT', boss: null,
+    expect(battle.payload.battle).toMatchObject({ rulesVersion: 'battle-v4', petSkills: ['KEEN_SHOT'], boss: null,
       enemy: { enemyId: 'slime' }, petStats: snapshot.battle.petStats });
     expect(battle.payload.battle.rounds[0].actions).toEqual(expect.arrayContaining([expect.objectContaining({ actor: 'PET', skills: ['KEEN_SHOT'] })]));
     expect(battle.payload.battle.rounds.length).toBeGreaterThan(0);
@@ -1325,7 +1364,7 @@ describe.skipIf(!supported)('prepared travel and historical reports in actual SQ
     const settled = () => readTravelReports(instance.service).travelReports.rows;
     const reports = settled();
     expect(reports).toHaveLength(2);
-    expect(reports.find(row => row.tripId === roundId)).toMatchObject({ rulesVersion: 'trip-v3', facts: expect.arrayContaining([battle]) });
+    expect(reports.find(row => row.tripId === roundId)).toMatchObject({ rulesVersion: 'trip-v4', facts: expect.arrayContaining([battle]) });
     expect(reports.find(row => row.tripId === legacyId)).toMatchObject({ rulesVersion: 'trip-v1' });
     const wallet = instance.service.getSnapshot().walletCoins;
     instance.close();
@@ -1420,7 +1459,7 @@ describe.skipIf(!supported)('prepared travel and historical reports in actual SQ
     });
     expect(catalogInstance('pet-2')).not.toHaveProperty('ruinsTitle');
     const boss = history.facts.find(fact => fact.payload.enemyId === frozen.battle.bossNodeId);
-    expect(boss).toMatchObject({ type: 'BATTLE_RESOLVED', payload: { outcome: 'WIN', battle: { rulesVersion: 'battle-v3', boss: 'RUINS_GUARDIAN', petSkill: 'STARFLARE' } } });
+    expect(boss).toMatchObject({ type: 'BATTLE_RESOLVED', payload: { outcome: 'WIN', battle: { rulesVersion: 'battle-v4', boss: 'RUINS_GUARDIAN', petSkills: ['STARFLARE'] } } });
     const skills = boss.payload.battle.rounds.flatMap(round => round.actions.flatMap(action => action.skills));
     expect(skills).toEqual(expect.arrayContaining(['STARFLARE', 'GUARDIAN_FRENZY']));
     const walletCoins = instance.service.getSnapshot().walletCoins;

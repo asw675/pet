@@ -1,5 +1,5 @@
 import type {
-  Activity, AppSnapshot, CgAssetRef, DomainEvent, HealthStatus, IpcErrorCode, Mood, Presence, Visibility, PinnedCgAssetRef,
+  Activity, AppSnapshot, CgAssetRef, DomainEvent, HealthStatus, IpcErrorCode, Mood, PetSkillSlots, Presence, Visibility, PinnedCgAssetRef,
 } from '@pet-desktop/contracts';
 import type { EventListQuery, EventReward } from '@pet-desktop/contracts/events';
 import type { EventHistoryEntry, EventSelectionResult, EventTrigger, FrozenEventOccurrence } from '@pet-desktop/domain/event-engine';
@@ -211,6 +211,8 @@ export interface AppTransaction {
   listPets(): PetRecord[];
   getPet(petId: string): PetRecord | null;
   savePet(pet: PetRecord): void;
+  getPetSkillSlots(petId: string): PetSkillSlots | null;
+  savePetSkillSlots(petId: string, slots: PetSkillSlots): void;
   getPetAcquisition(petId: string): PetAcquisitionRecord | null;
   insertPetAcquisition(record: PetAcquisitionRecord): void;
   getHomeSchedule(petId: string): HomeScheduleRecord | null;

@@ -5,6 +5,9 @@ import { equipmentEquipPayloadSchema, equipmentUnequipPayloadSchema, equipmentUp
   equipmentSalvagePayloadSchema, inventoryPageSchema, inventoryQuerySchema, itemUsePayloadSchema, shopPurchasePayloadSchema } from '#inventory';
 import { activeTravelMatchesSnapshot, activeTravelPageSchema, tripPreparationPayloadSchema, travelCatalogSchema, travelPreviewSchema, travelReportsPageSchema, travelReportsQuerySchema } from '#travel';
 import { eventChoosePayloadSchema, eventPageSchema, eventListQuerySchema } from '#events';
+import { battleSkillLoadoutSchema, petSkillSlotsSchema, skillIdSchema, skillSlotNumberSchema } from '#skills';
+export { petSkillSlotsSchema, skillIdSchema, skillSlotNumberSchema } from '#skills';
+export type { PetSkillSlots, SkillId, SkillSlotNumber } from '#skills';
 
 /** Independent from the application, database and game-rule versions. */
 export const CONTRACT_SCHEMA_VERSION = 1 as const;
@@ -58,7 +61,13 @@ export const petSnapshotSchema = z.strictObject({
   xp: nonnegativeIntegerSchema,
   revision: revisionSchema,
   trip: tripSnapshotSchema.optional(),
+  skillSlots: petSkillSlotsSchema.optional(),
+  availableSkills: battleSkillLoadoutSchema.optional(),
 }).superRefine((pet, context) => {
+  if ((pet.skillSlots === undefined) !== (pet.availableSkills === undefined)
+    || (pet.skillSlots?.some(skill => skill !== null && !pet.availableSkills?.includes(skill)) ?? false)) {
+    context.addIssue({ code: 'custom', path: ['skillSlots'], message: 'Invalid learned skill loadout' });
+  }
   if (pet.presence === 'HOME') {
     if (pet.activity === null) {
       context.addIssue({ code: 'custom', path: ['activity'], message: 'A home pet requires a home activity' });
@@ -123,6 +132,11 @@ export const domainCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...commerceCommandFields, type: z.literal('TRIP_START_PREPARED'), payload: tripPreparationPayloadSchema }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('EVENT_CHOOSE'), payload: eventChoosePayloadSchema }),
   z.strictObject({
+    ...commerceCommandFields,
+    type: z.literal('PET_SET_SKILL'),
+    payload: z.strictObject({ petId: idSchema, slot: skillSlotNumberSchema, skillId: skillIdSchema.nullable() }),
+  }),
+  z.strictObject({
     ...commandFields,
     type: z.literal('PET_SELECT'),
     payload: z.strictObject({ petId: idSchema }),
@@ -136,6 +150,11 @@ export const domainCommandSchema = z.discriminatedUnion('type', [
     ...commandFields,
     type: z.literal('PET_SET_VISIBILITY'),
     payload: z.strictObject({ petId: idSchema, visibility: visibilitySchema }),
+  }),
+  z.strictObject({
+    ...commerceCommandFields,
+    type: z.literal('PET_RANDOM_VISIBLE'),
+    payload: z.strictObject({ petId: idSchema }),
   }),
   z.strictObject({
     ...commandFields,

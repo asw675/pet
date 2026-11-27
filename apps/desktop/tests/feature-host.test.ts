@@ -270,7 +270,42 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     expect(drag('end')).toEqual({ ok: false, code: 'FORBIDDEN' });
   });
 
-  it('restores a saved pet placement when startup stages its window during anchor loading', async () => {
+  it('resizes from a leased corner, projects live size and saves the exact shape for later positioning', async () => {
+    expect(await f.call(DESKTOP_IPC.hostRequest, { kind: 'preferences' })).toMatchObject({ ok: true });
+    const initial = f.pet.getBounds();
+    const gestureId = '3065c68a-860d-4359-a8cf-c3dd57ee9221';
+    const resize = { phase: 'begin', gestureId, resizeGrip: 'nw' };
+    electronMock.cursor = { x: initial.x + 50, y: initial.y + 50 };
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petInteractive, true)).toEqual({ ok: true });
+    expect(f.call(DESKTOP_IPC.petDrag, resize)).toEqual({ ok: false, code: 'FORBIDDEN' });
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, resize)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
+
+    const start = { x: initial.x + 8, y: initial.y + 8 };
+    electronMock.cursor = start;
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, resize)).toEqual({ ok: true });
+    electronMock.cursor = { x: start.x - 104, y: start.y - 118 };
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'move', gestureId })).toEqual({ ok: true });
+    const resized = { x: initial.x - 104, y: initial.y - 118, width: 364, height: 413 };
+    expect(f.pet.getBounds()).toEqual(resized);
+    expect(f.pet.webContents.sent).toContainEqual({
+      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: false, scalePercent: 140 },
+    });
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'end', gestureId })).toEqual({ ok: true });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(f.service.requestHost).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'save-window-anchor', anchor: expect.objectContaining({ petId: 'pet-a', ...resized }),
+    }));
+
+    electronMock.cursor = { x: resized.x + 30, y: resized.y + 30 };
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petInteractive, true)).toEqual({ ok: true });
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'begin', gestureId })).toEqual({ ok: true });
+    electronMock.cursor = { x: resized.x, y: resized.y };
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'move', gestureId })).toEqual({ ok: true });
+    expect(f.pet.getBounds()).toEqual({ ...resized, x: resized.x - 30, y: resized.y - 30 });
+    expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'end', gestureId })).toEqual({ ok: true });
+  });
+
+  it.each(['anchors-first', 'preferences-first'])('restores a dragged pet size when startup reads %s', async (order) => {
     let answerAnchors = (_reply: HostAuthorityResult) => {};
     let answerPreferences = (_reply: HostAuthorityResult) => {};
     f.service.requestHost.mockImplementation(async (request) => {
@@ -283,17 +318,26 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     f.snapshot(snapshot('pet-b'));
     const staged = electronMock.windows.at(-1);
     expect(staged.webContents.getURL()).toContain('petId=pet-b');
-    const savedBounds = { x: -130, y: 932, width: 130, height: 148 };
+    const savedBounds = { x: -210, y: 842, width: 210, height: 238 };
     expect(staged.getBounds()).not.toMatchObject(savedBounds);
-    answerAnchors({ kind: 'window-anchors', result: { ok: true, anchors: [{
-      role: 'pet', petId: 'pet-b', displayId: 2, offsetX: 1790, offsetY: 932,
+    const anchors: HostAuthorityResult = { kind: 'window-anchors', result: { ok: true, anchors: [{
+      role: 'pet', petId: 'pet-b', displayId: 2, offsetX: 1710, offsetY: 842,
       ...savedBounds, displayScale1000: 1000, observedAt: 1,
-    }] } });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(staged.getBounds()).toEqual(savedBounds);
-    answerPreferences({ kind: 'preferences', result: { ok: true, preferences: {
+    }] } };
+    const preferences: HostAuthorityResult = { kind: 'preferences', result: { ok: true, preferences: {
       revision: 1, updatedAt: null, values: { scalePercent: 50, hotkeysEnabled: true, reducedMotion: false },
-    } } });
+    } } };
+    if (order === 'anchors-first') {
+      answerAnchors(anchors);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(staged.getBounds()).toEqual(savedBounds);
+      answerPreferences(preferences);
+    } else {
+      answerPreferences(preferences);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(staged.getBounds()).toMatchObject({ width: 130, height: 148 });
+      answerAnchors(anchors);
+    }
     await vi.advanceTimersByTimeAsync(0);
     expect(staged.getBounds()).toEqual(savedBounds);
   });

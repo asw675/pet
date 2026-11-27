@@ -21,6 +21,7 @@
     "#inventory": "./src/inventory.ts",
     "#travel": "./src/travel.ts",
     "#events": "./src/events.ts",
+    "#skills": "./src/skills.ts",
     "#workspace": "./src/workspace.ts",
     "#proactive": "./src/proactive.ts"
   },

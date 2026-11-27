@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTRACT_SCHEMA_VERSION, ipcResultSchema } from '@pet-desktop/contracts';
-import type { AppSnapshot, CharacterCatalogPage, DomainCommand, DomainEvent, GalleryPage, GalleryQuery, InventoryPage } from '@pet-desktop/contracts';
+import type { AppSnapshot, CharacterCatalogPage, DomainCommand, DomainEvent, GalleryPage, GalleryQuery, InventoryPage, PetSkillSlots } from '@pet-desktop/contracts';
 import type { EquipmentSlot } from '@pet-desktop/contracts/inventory';
 import type { TravelCatalog, TravelPreview, TravelReportsPage, TravelReportsQuery, TripDepartureLoadout, TripPreparationPayload } from '@pet-desktop/contracts/travel';
 import { createTripCheckpoint, createTripSnapshot, DEMO_ROUTE } from '@pet-desktop/domain';
@@ -35,6 +35,7 @@ function copy<T>(value: T): T {
 interface MemoryState {
   preferences: PreferencesRecord | null;
   pets: PetRecord[];
+  skillLoadouts: { petId: string; slots: PetSkillSlots }[];
   acquisitions: PetAcquisitionRecord[];
   homeSchedules: HomeScheduleRecord[];
   trips: TripRecord[];
@@ -59,7 +60,7 @@ interface MemoryState {
 }
 
 function emptyState(): MemoryState {
-  return { preferences: null, pets: [], acquisitions: [], homeSchedules: [], trips: [], requiredDepartureLoadouts: [], departureLoadouts: [], facts: [], settlements: [], rewards: [],
+  return { preferences: null, pets: [], skillLoadouts: [], acquisitions: [], homeSchedules: [], trips: [], requiredDepartureLoadouts: [], departureLoadouts: [], facts: [], settlements: [], rewards: [],
     wallet: 0, inventory: [], itemInstances: [], retiredItemIds: [], equipment: [], commerceOperations: [],
     cgs: [], cgPins: [], eventTriggers: [], occurrences: [], eventCgs: [], receipts: [], outbox: [] };
 }
@@ -93,6 +94,12 @@ class MemoryRepository implements AppRepository, AppTransaction {
   savePreferences(record: PreferencesRecord): void { this.state.preferences = copy(record); }
   listPets(): PetRecord[] { return copy(this.state.pets); }
   getPet(petId: string): PetRecord | null { return copy(this.state.pets.find((pet) => pet.petId === petId) ?? null); }
+  getPetSkillSlots(petId: string): PetSkillSlots | null {
+    return copy(this.state.skillLoadouts.find(loadout => loadout.petId === petId)?.slots ?? null);
+  }
+  savePetSkillSlots(petId: string, slots: PetSkillSlots): void {
+    this.state.skillLoadouts = [...this.state.skillLoadouts.filter(loadout => loadout.petId !== petId), { petId, slots: copy(slots) }];
+  }
   savePet(pet: PetRecord): void {
     const index = this.state.pets.findIndex((entry) => entry.petId === pet.petId);
     if (index === -1) this.state.pets.push(copy(pet));
@@ -444,6 +451,25 @@ describe('application service request boundary', () => {
     expect(visible.pets[1]).toMatchObject({ petId: 'pet-2', presence: 'HOME', visibility: 'VISIBLE' });
     expect(visible.pets.filter((pet) => pet.visibility === 'VISIBLE')).toHaveLength(1);
     expect(success(service.dispatch(command('slot-swap', 'PET_SET_VISIBILITY', { petId: 'pet-2', visibility: 'VISIBLE' })))).toEqual(visible);
+  });
+
+  it('draws another at-home desktop pet without changing the primary and does not reroll a receipt', () => {
+    const { service } = fixture();
+    const first = command('random-companion', 'PET_RANDOM_VISIBLE', { petId: 'pet-1' },
+      { expectedRevision: service.getSnapshot().revision });
+    const selected = success(service.dispatch(first));
+    expect(selected.primaryPetId).toBe('pet-1');
+    expect(selected.pets.filter(pet => pet.visibility === 'VISIBLE').map(pet => pet.petId)).toEqual(['pet-2']);
+    const second = command('random-again', 'PET_RANDOM_VISIBLE', { petId: 'pet-2' }, { expectedRevision: selected.revision });
+    const back = success(service.dispatch(second));
+    expect(back.pets.filter(pet => pet.visibility === 'VISIBLE').map(pet => pet.petId)).toEqual(['pet-1']);
+    expect(success(service.dispatch(first))).toEqual(selected);
+    expect(service.getSnapshot()).toEqual(back);
+
+    depart(service, 'pet-2', 'hidden-pet-travel');
+    const away = service.getSnapshot();
+    const noCandidate = command('random-no-home', 'PET_RANDOM_VISIBLE', { petId: 'pet-1' }, { expectedRevision: away.revision });
+    expect(success(service.dispatch(noCandidate))).toEqual(away);
   });
 
   it('initializes both demo pets and validates envelopes, preserving valid request IDs', () => {
@@ -1104,8 +1130,9 @@ describe('authoritative shared inventory and independent equipment', () => {
     expect(inventory.offers.some(offer => offer.offerId === 'shop-apprentice-staff')).toBe(true);
     expect(inventory.instances).toEqual([expect.objectContaining({ instanceId: 'old-equipment', definitionState: 'UNAVAILABLE', bonus: null,
       upgrade: { ok: false, reason: 'UNAVAILABLE' }, salvage: { canSalvage: false, materials: [], reason: 'UNAVAILABLE' }, equipped: { petId: 'pet-1', slot: 'WEAPON' } })]);
-    expect(inventory.pets[0]).toMatchObject({ battlePower: 30, stats: { atk: 22 }, progression: { level: 1, cumulativeXp: 0 } });
-    expect(inventory.pets[1]).toMatchObject({ battlePower: 37, stats: null, progression: { level: 2, cumulativeXp: 100 } });
+    expect(inventory.pets[0]).toMatchObject({ battlePower: 30, stats: { atk: 22 }, progression: { level: 1, cumulativeXp: 0 },
+      attributes: { strength: 12, intelligence: 23, technique: 15, speed: 14 } });
+    expect(inventory.pets[1]).toMatchObject({ battlePower: 37, stats: null, attributes: null, progression: { level: 2, cumulativeXp: 100 } });
     expect(snapshot.pets[1]!.level).toBe(2);
     deny(service, 'legacy-upgrade', 'EQUIPMENT_UPGRADE', { instanceId: 'old-equipment', expectedEnhancement: 0, catalogVersion });
     execute(service, 'legacy-unbind', 'EQUIPMENT_UNEQUIP', { petId: 'pet-1', slot: 'WEAPON', catalogVersion });
@@ -1156,6 +1183,7 @@ describe('authoritative shared inventory and independent equipment', () => {
     execute(service, 'equip-first', 'EQUIPMENT_EQUIP', { petId: 'pet-1', slot: 'WEAPON', instanceId: first!.instanceId, catalogVersion });
     const equipped = requestInventory(service);
     expect(equipped.inventory.pets[0]!.battlePower).toBeGreaterThan(base.inventory.pets[0]!.battlePower);
+    expect(equipped.inventory.pets[0]!.attributes).toEqual({ strength: 14, intelligence: 27, technique: 16, speed: 14 });
     expect(equipped.snapshot.pets[0]!.revision).toBe(base.snapshot.pets[0]!.revision + 1);
     expect(equipped.inventory.pets[1]).toEqual(base.inventory.pets[1]);
     deny(service, 'steal-other-pet', 'EQUIPMENT_EQUIP', { petId: 'pet-2', slot: 'WEAPON', instanceId: first!.instanceId, catalogVersion });

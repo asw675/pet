@@ -6,6 +6,7 @@ import type { BattleStats } from '#progression';
 import { drawRandomInt } from '#trip-random';
 
 export const SKILLED_BATTLE_RULES_VERSION = 'battle-v3';
+export const LOADOUT_BATTLE_RULES_VERSION = 'battle-v4';
 export const BATTLE_BOSS_V3 = 'RUINS_GUARDIAN';
 export const BATTLE_SKILLS_V3 = ['STARFLARE', 'KEEN_SHOT', 'MECHANICAL_GUARD'] as const;
 export type BattleSkillV3 = typeof BATTLE_SKILLS_V3[number];
@@ -15,6 +16,12 @@ const BPS = 10_000;
 const skillByProfession = {
   MAGE: 'STARFLARE', RANGER: 'KEEN_SHOT', MECHANICAL_SUPPORT: 'MECHANICAL_GUARD',
 } as const satisfies Record<CharacterProfession, BattleSkillV3>;
+
+export const BATTLE_SKILL_DETAILS = {
+  STARFLARE: { label: '星辉爆发', learnLevel: 2, description: '每 3 回合，攻击伤害提高 40%。' },
+  KEEN_SHOT: { label: '先机精射', learnLevel: 2, description: '第 1 回合攻击的命中率最多提高 15 个百分点，暴击率提高 10 个百分点。' },
+  MECHANICAL_GUARD: { label: '机巧护防', learnLevel: 3, description: '第 1、4、7 等回合，承受的伤害减少 35%。' },
+} as const satisfies Record<BattleSkillV3, { label: string; learnLevel: number; description: string }>;
 
 export function battleSkillForProfession(profession: CharacterProfession): BattleSkillV3 {
   return skillByProfession[profession];
@@ -39,16 +46,27 @@ export interface BattleReportV3 extends Omit<BattleReportV2, 'rulesVersion' | 'r
   readonly rounds: readonly BattleRoundV3[];
 }
 
+export interface LoadoutBattleReport extends Omit<BattleReportV3, 'rulesVersion' | 'petSkill'> {
+  readonly rulesVersion: typeof LOADOUT_BATTLE_RULES_VERSION;
+  readonly petSkills: readonly BattleSkillV3[];
+}
+
 interface AttackRolls { readonly hit: number; readonly critical: number; readonly variance: number }
 
-/** Six draws per executed round as in the previous system. Skill triggering
- * depends on frozen rules, round and health, never on additional randomness. */
-export function simulateBattleV3(raw: SimulateBattleV2Input & { petSkill: BattleSkillV3; boss: BattleBossV3 | null }): {
-  readonly report: BattleReportV3; readonly rngState: number; readonly drawCount: number;
-} {
+export function freezeBattleSkills(skills: readonly BattleSkillV3[]): readonly BattleSkillV3[] {
+  if (!Array.isArray(skills) || skills.length > BATTLE_SKILLS_V3.length
+    || new Set(skills).size !== skills.length || Array.from(skills).some(skill => !BATTLE_SKILLS_V3.includes(skill))) {
+    throw new RangeError('Invalid battle skill loadout');
+  }
+  return Object.freeze([...skills]);
+}
+
+/** Both frozen versions use six draws per executed round. The active skills
+ * trigger from the round and health without consuming additional randomness. */
+function skilledRounds(raw: SimulateBattleV2Input & { boss: BattleBossV3 | null }, petSkills: readonly BattleSkillV3[]) {
   const petStats = freezeBattleStatsV2(raw.petStats), enemy = freezeBattleEnemyV2(raw.enemy);
-  const { petSkill, boss } = raw;
-  if (!BATTLE_SKILLS_V3.includes(petSkill) || (boss !== null && (boss !== BATTLE_BOSS_V3 || enemy.enemyId !== 'ruins-core-guardian'))
+  const { boss } = raw;
+  if ((boss !== null && (boss !== BATTLE_BOSS_V3 || enemy.enemyId !== 'ruins-core-guardian'))
     || !Number.isInteger(raw.petHp) || raw.petHp < 1 || raw.petHp > petStats.hp
     || !Number.isInteger(raw.rngState) || raw.rngState < 1 || raw.rngState > 0xffff_ffff) {
     throw new RangeError('Invalid skill battle input');
@@ -71,9 +89,9 @@ export function simulateBattleV3(raw: SimulateBattleV2Input & { petSkill: Battle
     const attacker: BattleStats = petAttack ? petStats : enemy.stats;
     const defender: BattleStats = petAttack ? enemy.stats : petStats;
     const targetHp = petAttack ? enemyHp : petHp;
-    const starflare = petAttack && petSkill === 'STARFLARE' && round % 3 === 0;
-    const keen = petAttack && petSkill === 'KEEN_SHOT' && round === 1;
-    const guard = !petAttack && petSkill === 'MECHANICAL_GUARD' && (round - 1) % 3 === 0;
+    const starflare = petAttack && petSkills.includes('STARFLARE') && round % 3 === 0;
+    const keen = petAttack && petSkills.includes('KEEN_SHOT') && round === 1;
+    const guard = !petAttack && petSkills.includes('MECHANICAL_GUARD') && (round - 1) % 3 === 0;
     const frenzy = !petAttack && boss === BATTLE_BOSS_V3 && enemyHp * 2 <= enemy.stats.hp;
     const skills: BattleActionSkillV3[] = [];
     if (starflare) skills.push('STARFLARE');
@@ -105,8 +123,22 @@ export function simulateBattleV3(raw: SimulateBattleV2Input & { petSkill: Battle
     rounds.push(Object.freeze({ round, first, actions: Object.freeze(actions), petHp, enemyHp }));
   }
   const termination = enemyHp === 0 ? 'ENEMY_KO' : petHp === 0 ? 'PET_KO' : 'ROUND_LIMIT';
-  const report: BattleReportV3 = Object.freeze({ rulesVersion: SKILLED_BATTLE_RULES_VERSION, petStats, petStartHp: raw.petHp,
+  const report: Omit<BattleReportV3, 'rulesVersion' | 'petSkill'> = { petStats, petStartHp: raw.petHp,
     petEndHp: petHp, enemy, enemyEndHp: enemyHp, outcome: termination === 'ENEMY_KO' ? 'WIN' : 'LOSS', termination,
-    petSkill, boss, rounds: Object.freeze(rounds) });
-  return Object.freeze({ report, rngState, drawCount: rounds.length * BATTLE_DRAWS_PER_ROUND_V2 });
+    boss, rounds: Object.freeze(rounds) };
+  return { report, rngState, drawCount: rounds.length * BATTLE_DRAWS_PER_ROUND_V2 };
+}
+
+export function simulateBattleV3(raw: SimulateBattleV2Input & { petSkill: BattleSkillV3; boss: BattleBossV3 | null }) {
+  if (!BATTLE_SKILLS_V3.includes(raw.petSkill)) throw new RangeError('Invalid skill battle input');
+  const result = skilledRounds(raw, [raw.petSkill]);
+  const report: BattleReportV3 = Object.freeze({ ...result.report, rulesVersion: SKILLED_BATTLE_RULES_VERSION, petSkill: raw.petSkill });
+  return Object.freeze({ ...result, report });
+}
+
+export function simulateLoadoutBattle(raw: SimulateBattleV2Input & { petSkills: readonly BattleSkillV3[]; boss: BattleBossV3 | null }) {
+  const petSkills = freezeBattleSkills(raw.petSkills);
+  const result = skilledRounds(raw, petSkills);
+  const report: LoadoutBattleReport = Object.freeze({ ...result.report, rulesVersion: LOADOUT_BATTLE_RULES_VERSION, petSkills });
+  return Object.freeze({ ...result, report });
 }

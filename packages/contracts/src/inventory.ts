@@ -22,6 +22,8 @@ export const enhancementSchema = nonnegative.max(inventoryLimits.equipmentEnhanc
 const stat = nonnegative.max(inventoryLimits.battleStat);
 export const battleStatsSchema = z.strictObject({ hp: stat, atk: stat, def: stat, spd: stat, luk: stat });
 export type BattleStats = z.infer<typeof battleStatsSchema>;
+export const petAttributesSchema = z.strictObject({ strength: stat, intelligence: stat, technique: stat, speed: stat });
+export type PetAttributes = z.infer<typeof petAttributesSchema>;
 const statKeys = ['hp', 'atk', 'def', 'spd', 'luk'] as const;
 
 export const equipmentDefinitionSchema = z.strictObject({
@@ -170,7 +172,11 @@ export const inventoryPetSchema = z.strictObject({
   stats: battleStatsSchema.refine(stats => stats.hp > 0, 'Pet battle HP must be positive').nullable(),
   battlePower: positive.max(inventoryLimits.battlePower), bondStage: nonnegative.max(3),
   equipped: z.array(inventoryLoadoutEntrySchema).max(3),
+  attributes: petAttributesSchema.nullable().optional(),
 }).superRefine((pet, ctx) => {
+  if (pet.attributes !== undefined && (pet.attributes?.speed ?? null) !== (pet.stats?.spd ?? null)) {
+    ctx.addIssue({ code: 'custom', path: ['attributes', 'speed'], message: 'Primary speed must agree with battle stats' });
+  }
   if (new Set(pet.equipped.map(entry => entry.slot)).size !== pet.equipped.length
     || new Set(pet.equipped.map(entry => entry.instanceId)).size !== pet.equipped.length) {
     ctx.addIssue({ code: 'custom', path: ['equipped'], message: 'Duplicate equipped slot or instance' });

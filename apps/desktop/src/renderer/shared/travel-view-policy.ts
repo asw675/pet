@@ -216,7 +216,7 @@ export function reportFactText(fact: TripReportFact): { title: string; text: str
     case 'GATHER_RESOLVED': return { title: '完成采集', text: `节点 ${fact.payload.nodeId} · ${travelItemLabel(fact.payload.itemId)} × ${fact.payload.quantity} · 经验 +${fact.payload.xp}` };
     case 'BATTLE_RESOLVED': {
       const { payload } = fact;
-      const boss = 'battle' in payload && payload.battle.rulesVersion === 'battle-v3' && payload.battle.boss !== null;
+      const boss = 'battle' in payload && payload.battle.rulesVersion !== 'battle-v2' && payload.battle.boss !== null;
       const encounter = 'battle' in payload
         ? `敌人 ${payload.battle.enemy.displayName} · ${payload.battle.rounds.length} 回合 · 宠物生命 ${payload.battle.petStartHp} → ${payload.battle.petEndHp}`
         : `敌人 ${payload.enemyId} · 记录胜率 ${payload.winChanceBps / 100}%`;

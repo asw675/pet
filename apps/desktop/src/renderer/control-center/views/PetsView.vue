@@ -7,7 +7,10 @@ import { catalogMatchesSnapshot, confirmCharacterQuote, createCharacterQuote, pr
 import type { CharacterAcquisitionQuote, NicknameDecision, NicknameDraft, StampedCharacterCatalog } from '../../shared/character-view-policy';
 import CharacterCatalogCard from '../components/CharacterCatalogCard.vue';
 import Icon from '../components/Icon.vue';
+import PetBuildProfile from '../components/PetBuildProfile.vue';
 import PetCard from '../components/PetCard.vue';
+import PetSkillsPanel from '../components/PetSkillsPanel.vue';
+import { useInventoryProjection } from '../useInventoryProjection';
 
 const store = useAppStore();
 const bridge = window.petDesktop?.role === 'control-center' ? window.petDesktop : undefined;
@@ -17,6 +20,7 @@ const generation = computed(() => store.ready && store.serviceStatus?.stage === 
 const revision = computed(() => generation.value === null ? null : store.snapshot?.revision ?? null);
 const canAct = computed(() => generation.value !== null && !store.busy && !store.loading);
 const paused = computed(() => !store.ready || !!store.snapshot?.pausedRender || !!store.snapshot?.doNotDisturb);
+const { page: buildInventory, queryError: buildError, reload: reloadBuild } = useInventoryProjection();
 
 // The owned cards continue to display the actual AppSnapshot. Draft inputs
 // never modify the projected nickname, and belong to one pet and generation.
@@ -169,6 +173,8 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
   <div v-if="store.snapshot && pets.length" class="pet-grid owned-grid">
     <div v-for="pet in pets" :key="pet.petId" class="owned-instance">
       <PetCard :pet="pet" />
+      <PetBuildProfile :pet-id="pet.petId" :inventory="buildInventory" :error="buildError" @retry="reloadBuild" />
+      <div v-if="pet.skillSlots" class="panel build-skills"><PetSkillsPanel :pet="pet" /></div>
       <form class="panel nickname-form" :aria-label="`修改${pet.nickname}的昵称`" @submit.prevent="submitNickname(pet)">
         <label :for="`nickname-${pet.petId}`">改名 · 实例独立</label>
         <div class="nickname-controls">
@@ -225,6 +231,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 
 <style scoped>
 .owned-instance { min-width: 0; display: grid; gap: 8px; }
+.build-skills { padding: 13px 15px; }
 .nickname-form { padding: 11px; display: grid; gap: 7px; }
 .nickname-form label { font-size: 11px; color: var(--gold); letter-spacing: .04em; }
 .nickname-controls { display: flex; gap: 8px; align-items: center; }

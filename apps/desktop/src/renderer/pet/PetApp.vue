@@ -6,8 +6,8 @@ import { petStatus, serviceStatusLabel } from '../shared/presentation';
 import PetCanvas from './PetCanvas.vue';
 import { createInteractionLease } from '../shared/interaction-lease';
 import { hostScalePercents } from '../../shared/host-settings-ipc';
-import type { HostScale } from '../../shared/host-settings-ipc';
-import type { PetVisualReady } from '../../shared/protocol';
+import { petResizeGrips, petResizeGripSchema } from '../../shared/protocol';
+import type { PetResizeGrip, PetVisualReady } from '../../shared/protocol';
 import type { VoiceMouthNotification } from '../../shared/voice-ipc';
 import type { ProactiveDesktopBubble } from '../../shared/proactive-ipc';
 import { MOUTH_STALE_MS, VoiceMouthProjection } from '../rendering/voice-mouth-projection';
@@ -20,6 +20,7 @@ const pet = computed(() => store.snapshot?.pets.find((entry) => entry.petId === 
 const canAct = computed(() => store.ready && !store.busy && !store.loading && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
 const petCanvas = ref<InstanceType<typeof PetCanvas> | null>(null);
 const portraitSurface = ref<HTMLDivElement | null>(null);
+const resizeGrips = ref<HTMLSpanElement[]>([]);
 const quietMotion = computed(() => !store.ready || !store.snapshot || store.snapshot.pausedRender || store.snapshot.doNotDisturb || pet.value?.visibility !== 'VISIBLE');
 const reducedMotion = ref(false);
 const hostError = ref<string | null>(null);
@@ -27,9 +28,12 @@ const openingCenter = ref(false);
 const canHit = computed(() => !quietMotion.value && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
 const canUseMenu = computed(() => store.ready && !store.snapshot?.doNotDisturb
   && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
+const canChooseRandomPet = computed(() => canUseMenu.value && canAct.value
+  && !!store.snapshot?.pets.some(candidate => candidate.petId !== petId && candidate.presence === 'HOME'));
 const menuVisible = ref(false);
 const dragging = ref(false);
-const scalePercent = ref<HostScale | null>(null);
+const resizing = ref(false);
+const scalePercent = ref<number | null>(null);
 const changingScale = ref(false);
 const canChangeScale = computed(() => !!bridge && canUseMenu.value && scalePercent.value !== null && !changingScale.value);
 const minScale = hostScalePercents[0];
@@ -150,6 +154,7 @@ interface PointerDrag {
   readonly target: Element;
   readonly originX: number;
   readonly originY: number;
+  readonly resizeGrip?: PetResizeGrip;
   moved: boolean;
   began: boolean;
   sending: boolean;
@@ -172,7 +177,9 @@ async function sendDrag(drag: PointerDrag): Promise<void> {
       if (phase === 'move') drag.pendingMove = false;
       let ok = false;
       try {
-        ok = (await bridge.dragPetWindow({ phase, gestureId: drag.gestureId })).ok;
+        const gestureId = drag.gestureId;
+        ok = (await bridge.dragPetWindow(phase === 'begin' && drag.resizeGrip
+          ? { phase, gestureId, resizeGrip: drag.resizeGrip } : { phase, gestureId })).ok;
       } catch { /* Retire a gesture with a lost host response. */ }
       if (phase === 'end' || phase === 'cancel') {
         if (pointerDrag === drag) {
@@ -183,7 +190,7 @@ async function sendDrag(drag: PointerDrag): Promise<void> {
       }
       drag.began = true;
       if (!ok) {
-        if (drag.moved && !drag.finish) hostError.value = '暂时无法拖动桌宠';
+        if (drag.moved && !drag.finish) hostError.value = drag.resizeGrip ? '暂时无法调整桌宠大小' : '暂时无法拖动桌宠';
         finishPointerDrag('cancel');
         drag.finish = 'cancel';
       }
@@ -196,6 +203,7 @@ function finishPointerDrag(phase: DragFinish): void {
   if (!drag || drag.finish) return;
   drag.finish = phase;
   dragging.value = false;
+  resizing.value = false;
   if (drag.moved) suppressDragClick = true;
   try {
     if (drag.target.hasPointerCapture(drag.pointerId)) drag.target.releasePointerCapture(drag.pointerId);
@@ -211,15 +219,18 @@ function beginPointerDrag(event: PointerEvent): void {
   if (!bridge || pointerDrag || !canUseMenu.value || document.visibilityState !== 'visible'
     || !(event.target instanceof Element)) return;
   const target = event.target;
+  const grip = petResizeGripSchema.safeParse(target.closest('[data-resize-grip]')?.getAttribute('data-resize-grip'));
+  const resizeGrip = grip.success && canChangeScale.value && menuVisible.value ? grip.data : undefined;
   const onHandle = menuVisible.value && Boolean(target.closest('[data-drag]'));
   const onModel = portraitSurface.value?.contains(target) && petCanvas.value?.hitTestClient(event.clientX, event.clientY);
-  if (!onHandle && !onModel) return;
+  if (!resizeGrip && !onHandle && !onModel) return;
   try { target.setPointerCapture(event.pointerId); }
   catch { return; }
   clearMenuTimer();
   pointerDrag = {
     gestureId: crypto.randomUUID(), pointerId: event.pointerId, target,
     originX: event.screenX, originY: event.screenY,
+    ...(resizeGrip ? { resizeGrip } : {}),
     moved: false, began: false, sending: false, pendingMove: false,
   };
   void sendDrag(pointerDrag);
@@ -228,7 +239,9 @@ function beginPointerDrag(event: PointerEvent): void {
 function queueDragMove(drag: PointerDrag, event: PointerEvent): void {
   if (!drag.moved && Math.hypot(event.screenX - drag.originX, event.screenY - drag.originY) < 5) return;
   if (!drag.moved) {
-    dragging.value = drag.moved = true;
+    drag.moved = true;
+    if (drag.resizeGrip) resizing.value = true;
+    else dragging.value = true;
     clearProactive();
     hostError.value = null;
   }
@@ -302,12 +315,13 @@ function hitTest(renew = false): void {
   const element = document.elementFromPoint(x, y);
   const dragHandle = menuVisible.value ? document.querySelector('[data-drag]')?.getBoundingClientRect() : undefined;
   const onDragHandle = contains(dragHandle, x, y);
+  const onResizeGrip = canChangeScale.value && resizeGrips.value.some(grip => contains(grip.getBoundingClientRect(), x, y));
   const overMenu = menuVisible.value && (onDragHandle || !!element?.closest('[data-menu-hit]'));
   const overPortrait = contains(portraitSurface.value?.getBoundingClientRect(), x, y);
-  updateMenu(overPortrait || overMenu);
+  updateMenu(overPortrait || overMenu || onResizeGrip);
   // The portrait box only reveals the menu. A native input lease still requires
   // a model hit or a visible control so transparent space stays click-through.
-  const interactive = Boolean(element?.closest('[data-hit]') || onDragHandle || petCanvas.value?.hitTestClient(x, y));
+  const interactive = Boolean(element?.closest('[data-hit]') || onDragHandle || onResizeGrip || petCanvas.value?.hitTestClient(x, y));
   lease?.set(interactive, renew);
 }
 
@@ -402,6 +416,13 @@ async function changeScale(direction: 'decrease' | 'increase'): Promise<void> {
   }
 }
 
+async function chooseRandomPet(): Promise<void> {
+  if (!pet.value || !canChooseRandomPet.value || !menuVisible.value) return;
+  clearProactive();
+  hostError.value = null;
+  await store.dispatch({ type: 'PET_RANDOM_VISIBLE', payload: { petId: pet.value.petId } }, '已随机切换桌宠');
+}
+
 async function openControlCenter(): Promise<void> {
   if (openingCenter.value) return;
   hostError.value = null;
@@ -443,6 +464,7 @@ function onModelTouch(region: string): void {
 
 <template>
   <main class="pet-shell" :data-pet-menu="menuVisible ? 'visible' : 'hidden'" :data-pet-drag="dragging ? 'active' : 'idle'"
+    :data-pet-resize="resizing ? 'active' : 'idle'"
     @pointerdown.capture="beginPointerDrag" @click.capture="suppressClickAfterDrag" @contextmenu.prevent="openControlCenter">
     <template v-if="pet">
       <div v-show="menuVisible" class="plate" data-hit data-menu-hit>
@@ -450,7 +472,7 @@ function onModelTouch(region: string): void {
         <span class="level">Lv.{{ pet.level }}</span>
         <div class="scale-controls" role="group" aria-label="桌宠大小">
           <button class="scale-button" type="button" data-pet-scale="decrease" aria-label="缩小桌宠" title="缩小桌宠"
-            :disabled="!canChangeScale || scalePercent === minScale" @click="changeScale('decrease')">−</button>
+            :disabled="!canChangeScale || (scalePercent !== null && scalePercent <= minScale)" @click="changeScale('decrease')">−</button>
           <span v-if="scalePercent !== null" class="scale-value">{{ scalePercent }}%</span>
           <button class="scale-button" type="button" data-pet-scale="increase" aria-label="放大桌宠" title="放大桌宠"
             :disabled="!canChangeScale || scalePercent === maxScale" @click="changeScale('increase')">+</button>
@@ -462,6 +484,9 @@ function onModelTouch(region: string): void {
           :reduced-motion="reducedMotion" :interactive="canAct && canHit" :dragging="dragging"
           @touch="onModelTouch" @visual="visual = $event" />
       </div>
+      <span v-for="grip in petResizeGrips" :key="grip" ref="resizeGrips" class="resize-grip"
+        :class="{ 'resize-grip-ready': canChangeScale }" :data-resize-grip="grip" data-menu-hit
+        aria-hidden="true" title="拖动角落调整大小"></span>
       <p v-if="proactiveBubble" class="proactive-bubble" role="status">{{ proactiveBubble }}</p>
       <div v-show="menuVisible" class="bottom-menu">
         <div class="state" data-hit data-menu-hit>
@@ -478,6 +503,8 @@ function onModelTouch(region: string): void {
           <button v-else data-hit data-menu-hit :disabled="!canAct" @click="interact('REST')">休息</button>
           <button v-if="store.ready" data-hit data-menu-hit :disabled="openingCenter" title="在控制中心选择路线并出发" @click="openControlCenter">旅行…</button>
           <button v-else data-hit data-menu-hit :disabled="store.loading" title="重新查询本地宠物状态" @click="store.refresh()">刷新</button>
+          <button v-if="store.ready" data-hit data-menu-hit :disabled="!canChooseRandomPet" aria-label="随机显示桌宠"
+            :title="canChooseRandomPet ? '随机换一只在家的桌宠' : '当前没有可切换的桌宠'" @click="chooseRandomPet">随机</button>
         </div>
       </div>
     </template>
@@ -512,6 +539,18 @@ button:disabled { opacity: .62; cursor: default; }
 .scale-value { min-width: 2.8em; color: #e7cc9f; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .scale-button, .more { display: grid; flex: none; place-items: center; width: 22px; height: 21px; padding: 0; border-radius: 7px; font-size: 16px; line-height: 1; }
 .more { border: 0; }
+.resize-grip { position: absolute; z-index: 3; width: 20px; height: 20px; visibility: hidden; pointer-events: none; touch-action: none; }
+.pet-shell[data-pet-menu="visible"] .resize-grip-ready { visibility: visible; pointer-events: auto; }
+.resize-grip::after { position: absolute; content: ''; width: 9px; height: 9px; border: 0 solid #f2cf9d; opacity: .68; }
+.resize-grip:hover::after, .pet-shell[data-pet-resize="active"] .resize-grip::after { opacity: 1; }
+.resize-grip[data-resize-grip="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.resize-grip[data-resize-grip="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.resize-grip[data-resize-grip="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.resize-grip[data-resize-grip="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.resize-grip[data-resize-grip="nw"]::after { inset: 5px auto auto 5px; border-width: 2px 0 0 2px; border-radius: 3px 0 0; }
+.resize-grip[data-resize-grip="ne"]::after { inset: 5px 5px auto auto; border-width: 2px 2px 0 0; border-radius: 0 3px 0 0; }
+.resize-grip[data-resize-grip="sw"]::after { inset: auto auto 5px 5px; border-width: 0 0 2px 2px; border-radius: 0 0 0 3px; }
+.resize-grip[data-resize-grip="se"]::after { inset: auto 5px 5px auto; border-width: 0 2px 2px 0; border-radius: 0 0 3px; }
 .portrait-surface { width: 82%; height: 76%; min-height: 0; pointer-events: auto; touch-action: none; cursor: grab; }
 .pet-shell[data-pet-drag="active"] :is(.portrait-surface, .drag-handle) { cursor: grabbing; }
 .portrait-surface .pet-visual { min-height: 0; }
@@ -521,7 +560,7 @@ button:disabled { opacity: .62; cursor: default; }
 .dot.muted { background: #e3b67d; }
 .divider { height: 8px; width: 1px; background: #ae9ec46b; }
 .tag { color: #e3bf8a; }
-.actions { display: flex; gap: 4px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; gap: 4px; }
 .actions button { min-height: 24px; padding: 3px clamp(4px, 4vw, 10px); border-radius: 9px; font-size: 11px; white-space: nowrap; box-shadow: 0 2px 8px #1b172135; }
 .feedback { position: absolute; z-index: 3; bottom: calc(var(--edge) + 52px); width: max-content; max-width: min(210px, calc(100% - 2 * var(--edge))); padding: 4px 7px; border-radius: 8px; background: #352b43f2; border: 1px solid #9dca9e75; font-size: 10px; line-height: 1.3; text-align: center; max-height: 45px; overflow: auto; }
 .feedback.error { color: #ffd8cd; border-color: #d88c80; }

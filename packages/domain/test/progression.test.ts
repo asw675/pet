@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_BATTLE_POWER, MAX_BATTLE_STAT, MAX_LEVEL, ZERO_BATTLE_BONUS,
-  bondStageForScore10, computeBattlePower, computeBattleStats, cumulativeXpAtLevel,
+  bondStageForScore10, computeBattlePower, computeBattleStats, computePetAttributes, cumulativeXpAtLevel,
   levelForXp, progressionForXp, xpRequiredForNextLevel,
 } from '../src/progression.js';
 import type { BattleStats, CharacterProgressionProfile } from '../src/progression.js';
@@ -77,6 +77,16 @@ describe('integer battle stats and compatibility with trip-v1', () => {
     expect(computeBattleStats(fluffy, 4, bonus)).toEqual({ hp: 121, atk: 29, def: 21, spd: 34, luk: 29 });
     expect(computeBattleStats(star, 20).hp).toBe(227);
     expect(star.baseStats.hp).toBe(75);
+  });
+
+  it('projects role-specific attributes from levels and current equipment', () => {
+    expect(computePetAttributes('MAGE', 1, star.baseStats)).toEqual({ strength: 12, intelligence: 23, technique: 15, speed: 14 });
+    expect(computePetAttributes('RANGER', 1, fluffy.baseStats)).toEqual({ strength: 17, intelligence: 12, technique: 22, speed: 22 });
+    const equipment = { hp: 0, atk: 4, def: 0, spd: 3, luk: 2 };
+    expect(computePetAttributes('MAGE', 2, computeBattleStats(star, 2, equipment), equipment))
+      .toEqual({ strength: 16, intelligence: 31, technique: 19, speed: 19 });
+    expect(computePetAttributes('RANGER', 2, computeBattleStats(fluffy, 2, equipment), equipment))
+      .toEqual({ strength: 24, intelligence: 16, technique: 28, speed: 29 });
   });
 
   it('computes the explicit single-power translation at new departures', () => {

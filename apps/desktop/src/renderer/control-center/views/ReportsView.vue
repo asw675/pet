@@ -144,6 +144,9 @@ async function markRead(report: TripReport): Promise<void> {
                       <p v-if="fact.payload.battle.rulesVersion === 'battle-v3'" class="small muted">
                         职业技能 {{ battleSkillLabel[fact.payload.battle.petSkill] }}
                       </p>
+                      <p v-else-if="fact.payload.battle.rulesVersion === 'battle-v4'" class="small muted">
+                        出发技能 {{ fact.payload.battle.petSkills.map(skill => battleSkillLabel[skill]).join('、') || '空' }}
+                      </p>
                       <ol>
                         <li v-for="round in fact.payload.battle.rounds" :key="round.round">
                           <p class="small">第 {{ round.round }} 回合 · 宠物生命 {{ round.petHp }} · 敌人生命 {{ round.enemyHp }}</p>

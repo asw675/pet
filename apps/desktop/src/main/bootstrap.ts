@@ -13,13 +13,14 @@ import { characterPackRequestSchema } from '../shared/character-pack-ipc';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
 import { CharacterPackStoreError, InstalledCharacterPacks } from './installed-character-packs';
 import { DESKTOP_IPC, petDragRequestSchema, petVisualReadySchema } from '../shared/protocol';
-import type { HostActionResult, PetVisualReady, ServiceStatus } from '../shared/protocol';
+import type { HostActionResult, PetResizeGrip, PetVisualReady, ServiceStatus } from '../shared/protocol';
 import { authorizeSender, isTrustedDocument, routeRequest } from './boundary';
 import type { SenderContext, WindowBinding } from './boundary';
 import { ServiceClient } from './service-client';
 import type { ServiceChild } from './service-client';
 import { clampBounds, InputLease, isCursorInBounds, rendererUrl } from './window-policy';
 import type { Point } from './window-policy';
+import { isCursorInResizeGrip, petSizeAtScale, petWindowScale, resizePetBounds } from './pet-resize-policy';
 import { desiredPetSurface, isCurrentVisualReport, planPetHandover, samePetSurface } from './pet-handover';
 import type { PetSurfaceIdentity, PetSurfaceInfo, PetSurfacePhase } from './pet-handover';
 import { canContinueWindowWalk, createWindowWalkPlan, walkPositionAt } from './walk-window-policy';
@@ -53,7 +54,6 @@ import type { DiagnosticsExportResult } from '../shared/diagnostics-ipc';
 import { DesktopDiagnostics, diagnosticExitReason, recordRequestDiagnostic } from './desktop-diagnostics';
 
 const CENTER_KEY = 'control-center';
-const PET_SIZE = { width: 260, height: 295 };
 const MAX_WINDOW_FAILURES = 3;
 const WINDOW_FAILURE_INTERVAL = 60_000;
 const TEMP_INTERACTION_MS = 20_000;
@@ -107,6 +107,7 @@ interface PetDragRun {
   readonly stamp: FeatureStamp;
   readonly gestureId: string;
   readonly offset: Point;
+  readonly resize?: { grip: PetResizeGrip; start: Rectangle; origin: Point; area: Rectangle };
   moved: boolean;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -574,9 +575,21 @@ export class DesktopHost {
     if (this.hostPreferences && !this.shortcuts) this.applyHostPreferences(this.hostPreferences);
   }
 
-  private petSize(): { width: number; height: number } {
-    const scale = (this.hostPreferences?.values.scalePercent ?? 100) / 100;
-    return { width: Math.round(PET_SIZE.width * scale), height: Math.round(PET_SIZE.height * scale) };
+  private sendPetRenderPreferences(record: WindowRecord): void {
+    if (!record.pet || !record.documentReady || !this.hostPreferences) return;
+    this.send(record, DESKTOP_IPC.hostRenderPreferences, {
+      reducedMotion: this.hostPreferences.values.reducedMotion, scalePercent: petWindowScale(record.window.getBounds()),
+    });
+  }
+
+  private resizePetToPreset(record: WindowRecord, percent: number, initial = false): void {
+    const bounds = record.window.getBounds();
+    const area = screen.getDisplayMatching(bounds).workArea;
+    const size = petSizeAtScale(percent);
+    const x = initial ? bounds.x : bounds.x + Math.floor(bounds.width / 2) - Math.floor(size.width / 2);
+    const y = initial ? bounds.y : bounds.y + Math.floor(bounds.height / 2) - Math.floor(size.height / 2);
+    record.window.setBounds(clampBounds({ x, y, ...size }, area));
+    this.storeAnchor(record, !initial);
   }
 
   private async changePetScale(event: IpcMainInvokeEvent, args: unknown[]): Promise<HostActionResult> {
@@ -586,7 +599,7 @@ export class DesktopHost {
     if (!record || !authorizeSender(record.binding, sender, 'pet') || !this.isActivePet(record) || !record.window.isVisible()) return forbidden;
     const direction = petScaleDirectionSchema.safeParse(args[0]);
     if (args.length !== 1 || !direction.success) return { ok: false, code: 'INVALID_REQUEST' };
-    if (this.changingPetScale) return unavailable;
+    if (this.changingPetScale || this.dragRun) return unavailable;
 
     const stamp = this.featureStamp(record);
     const currentPet = () => this.sameFeature(stamp, this.featureStamp(record)) && this.isActivePet(record) && record.window.isVisible();
@@ -596,9 +609,15 @@ export class DesktopHost {
       if (!currentPet()) return forbidden;
       const previous = this.hostPreferences;
       if (!previous) return unavailable;
-      const step = direction.data === 'increase' ? 1 : -1;
-      const scalePercent = hostScalePercents[hostScalePercents.indexOf(previous.values.scalePercent) + step];
+      const current = petWindowScale(record.window.getBounds());
+      const scalePercent = direction.data === 'increase'
+        ? hostScalePercents.find(scale => scale > current) : [...hostScalePercents].reverse().find(scale => scale < current);
       if (scalePercent === undefined) return { ok: true };
+      if (scalePercent === previous.values.scalePercent) {
+        this.resizePetToPreset(record, scalePercent);
+        this.sendPetRenderPreferences(record);
+        return { ok: true };
+      }
 
       const reply = await this.service.requestHost({ kind: 'save', edit: {
         expectedRevision: previous.revision, reducedMotion: previous.values.reducedMotion, scalePercent,
@@ -635,7 +654,7 @@ export class DesktopHost {
       this.shortcuts?.setHostShortcutEnabled(preferences.values.hotkeysEnabled);
     }
     if (previous?.revision === preferences.revision) return;
-    const { scalePercent, reducedMotion } = preferences.values;
+    const { scalePercent } = preferences.values;
     const scaleChanged = previous?.values.scalePercent !== scalePercent;
     if (scaleChanged) {
       this.finishPetDrag();
@@ -643,15 +662,11 @@ export class DesktopHost {
     }
     for (const record of this.windows.values()) {
       if (!record.pet || !this.isCurrent(record)) continue;
-      if (scaleChanged) {
-        const bounds = record.window.getBounds();
-        const area = screen.getDisplayMatching(bounds).workArea;
-        const size = this.petSize();
-        const x = previous ? bounds.x + Math.floor(bounds.width / 2) - Math.floor(size.width / 2) : bounds.x;
-        const y = previous ? bounds.y + Math.floor(bounds.height / 2) - Math.floor(size.height / 2) : bounds.y;
-        record.window.setBounds(clampBounds({ x, y, ...size }, area));
+      const anchor = this.anchors.get(record.key);
+      if (scaleChanged && (previous || !anchor || this.provisionalAnchors.has(anchor))) {
+        this.resizePetToPreset(record, scalePercent, !previous);
       }
-      this.send(record, DESKTOP_IPC.hostRenderPreferences, { reducedMotion, scalePercent });
+      this.sendPetRenderPreferences(record);
     }
   }
 
@@ -1366,15 +1381,19 @@ export class DesktopHost {
     const { phase, gestureId } = request.data;
     const run = this.dragRun;
     if (phase === 'begin') {
-      if (run || !this.canDrag(record) || (this.inputMode === 'auto' && !record.inputLease.active)) {
+      const grip = request.data.resizeGrip;
+      if (run || !this.canDrag(record) || (this.inputMode === 'auto' && !record.inputLease.active)
+        || (grip && (this.changingPetScale || !this.hostPreferences))) {
         return { ok: false, code: 'FORBIDDEN' };
       }
       try {
         const cursor = screen.getCursorScreenPoint();
         const bounds = record.window.getBounds();
         if (!isCursorInBounds(cursor, bounds)) return { ok: false, code: 'INVALID_REQUEST' };
+        if (grip && !isCursorInResizeGrip(cursor, bounds, grip)) return { ok: false, code: 'INVALID_REQUEST' };
         const drag: PetDragRun = {
           stamp: this.featureStamp(record), gestureId, offset: { x: cursor.x - bounds.x, y: cursor.y - bounds.y },
+          ...(grip ? { resize: { grip, start: bounds, origin: cursor, area: screen.getDisplayMatching(bounds).workArea } } : {}),
           moved: false, timer: setTimeout(() => this.finishPetDrag(drag), DRAG_START_TIMEOUT_MS),
         };
         this.dragRun = drag;
@@ -1407,12 +1426,12 @@ export class DesktopHost {
     const { window } = run.stamp.record;
     const cursor = screen.getCursorScreenPoint();
     const old = window.getBounds();
-    const next = clampBounds({
-      ...this.petSize(), x: cursor.x - run.offset.x, y: cursor.y - run.offset.y,
-    }, screen.getDisplayNearestPoint(cursor).workArea);
+    const next = run.resize ? resizePetBounds(run.resize.start, run.resize.origin, cursor, run.resize.area, run.resize.grip)
+      : clampBounds({ ...old, x: cursor.x - run.offset.x, y: cursor.y - run.offset.y }, screen.getDisplayNearestPoint(cursor).workArea);
     if (next.x === old.x && next.y === old.y && next.width === old.width && next.height === old.height) return;
     run.moved = true;
     window.setBounds(next, false);
+    if (next.width !== old.width || next.height !== old.height) this.sendPetRenderPreferences(run.stamp.record);
   }
 
   private finishPetDrag(run = this.dragRun): void {
@@ -1481,6 +1500,7 @@ export class DesktopHost {
       }
       if (next.position.x !== run.expected.x || next.position.y !== run.expected.y) {
         record.window.setPosition(next.position.x, next.position.y, false);
+        this.storeAnchor(record);
         run.expected = next.position;
       }
       if (next.done) this.stopWalkMotion();
@@ -1554,12 +1574,12 @@ export class DesktopHost {
     this.protectContents(record);
     if (pet) this.setPetPhase(record, 'STAGING');
     window.on('move', () => {
-      if (this.dragRun?.stamp.record !== record) this.storeAnchor(record);
+      if (!pet) this.storeAnchor(record);
       if (record.pet?.phase === 'ACTIVE' && this.fullscreenState().kind === 'display'
         && record.window.isVisible() === this.windowHidesInFullscreen(record)) this.reconcilePets();
     });
     window.on('resize', () => {
-      if (this.dragRun?.stamp.record !== record) this.storeAnchor(record);
+      if (!pet) this.storeAnchor(record);
     });
     window.on('closed', () => {
       const registered = this.windows.get(record.key) === record;
@@ -1600,10 +1620,7 @@ export class DesktopHost {
       record.documentReady = isTrustedDocument(record.binding, window.webContents.getURL());
       if (record.pet) record.pet.documentReady = true;
       this.send(record, DESKTOP_IPC.status, this.status);
-      if (record.pet && this.hostPreferences) {
-        const { reducedMotion, scalePercent } = this.hostPreferences.values;
-        this.send(record, DESKTOP_IPC.hostRenderPreferences, { reducedMotion, scalePercent });
-      }
+      this.sendPetRenderPreferences(record);
       if (this.status.stage === 'READY' && this.snapshot) this.send(record, DESKTOP_IPC.snapshot, this.snapshot);
       if (record.pet) this.reconcilePets();
     });
@@ -1717,10 +1734,9 @@ export class DesktopHost {
     const display = screen.getAllDisplays().find((candidate) => candidate.id === anchor?.displayId)
       ?? screen.getPrimaryDisplay();
     const area = display.workArea;
-    // Anchor and preference reads can settle in either order. A saved small
-    // window near an edge could be displaced if first clamped at default size.
-    const size = pet && (this.hostPreferences || !anchor)
-      ? this.petSize() : { width: anchor?.width ?? 900, height: anchor?.height ?? 680 };
+    // Saved window bounds include the exact per-pet drag size.
+    const size = anchor ? { width: anchor.width, height: anchor.height }
+      : pet ? petSizeAtScale(this.hostPreferences?.values.scalePercent ?? 100) : { width: 900, height: 680 };
     const offset = pet ? 30 * this.windows.size : 0;
     const x = anchor ? area.x + anchor.offsetX : pet ? area.x + area.width - size.width - 24 - offset
       : area.x + Math.round((area.width - size.width) / 2);
@@ -1786,6 +1802,7 @@ export class DesktopHost {
         this.anchors.set(key, anchor);
         if (!record || !this.isCurrent(record) || record.window.isMaximized() || record.window.isFullScreen()) continue;
         record.window.setBounds(this.initialBounds(key, anchor.role === 'pet'));
+        this.sendPetRenderPreferences(record);
       }
     } catch { /* Window positions remain usable with session defaults. */ }
   }
@@ -1805,6 +1822,7 @@ export class DesktopHost {
       }, area);
       record.window.setBounds(bounds);
       this.storeAnchor(record);
+      this.sendPetRenderPreferences(record);
     }
     this.reconcilePets();
   }

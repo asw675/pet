@@ -53,10 +53,13 @@ export const hostActionResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type HostActionResult = z.infer<typeof hostActionResultSchema>;
 
-export const petDragRequestSchema = z.strictObject({
-  phase: z.enum(['begin', 'move', 'end', 'cancel']),
-  gestureId: z.uuid(),
-});
+export const petResizeGrips = ['nw', 'ne', 'sw', 'se'] as const;
+export const petResizeGripSchema = z.enum(petResizeGrips);
+export type PetResizeGrip = z.infer<typeof petResizeGripSchema>;
+export const petDragRequestSchema = z.discriminatedUnion('phase', [
+  z.strictObject({ phase: z.literal('begin'), gestureId: z.uuid(), resizeGrip: petResizeGripSchema.optional() }),
+  z.strictObject({ phase: z.enum(['move', 'end', 'cancel']), gestureId: z.uuid() }),
+]);
 export type PetDragRequest = z.infer<typeof petDragRequestSchema>;
 
 /** A visual completion signal, not a domain action or arbitrary resource reference.

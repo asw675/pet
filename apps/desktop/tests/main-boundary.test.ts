@@ -93,6 +93,7 @@ describe('Main request routing', () => {
       dispatch({ ...common, type: 'EQUIPMENT_UPGRADE', payload: { instanceId: 'gear', catalogVersion: 1, expectedEnhancement: 0 } }),
       dispatch({ ...common, type: 'EQUIPMENT_SALVAGE', payload: { instanceId: 'gear', catalogVersion: 1, expectedEnhancement: 0 } }),
       dispatch({ ...common, type: 'ITEM_USE', payload: { petId: 'pet-a', itemId: 'ration', catalogVersion: 1 } }),
+      dispatch({ ...common, type: 'PET_SET_SKILL', payload: { petId: 'pet-a', slot: 1, skillId: null } }),
     ];
     const forward = relay();
     for (const request of requests) await expect(routeRequest(pet, sender(pet), [request], forward, 1)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
@@ -205,6 +206,17 @@ describe('Main request routing', () => {
     expect(forward).toHaveBeenCalledTimes(1);
     await expect(routeRequest(pet, sender(pet), [own], forward, snapshot.revision)).resolves.toMatchObject({ ok: true });
     expect(forward).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows random display only from the bound active desktop pet at the current revision', async () => {
+    const forward = relay();
+    const own = dispatch({ ...common, type: 'PET_RANDOM_VISIBLE', payload: { petId: 'pet-a' } });
+    const other = dispatch({ ...common, type: 'PET_RANDOM_VISIBLE', payload: { petId: 'pet-b' } });
+    await expect(routeRequest(pet, sender(pet), [own], forward, undefined)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    await expect(routeRequest(pet, sender(pet), [other], forward, snapshot.revision)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
+    await expect(routeRequest(pet, sender(pet), [own], forward, snapshot.revision + 1)).resolves.toMatchObject({ ok: false, error: { code: 'REVISION_CONFLICT' } });
+    await expect(routeRequest(pet, sender(pet), [own], forward, snapshot.revision)).resolves.toMatchObject({ ok: true });
+    expect(forward).toHaveBeenCalledTimes(1);
   });
 
   it('requires the active window command revision and rejects missing or stale preconditions', async () => {

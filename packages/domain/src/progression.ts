@@ -1,3 +1,5 @@
+import type { CharacterProfession } from './character-catalog.js';
+
 /** V1 growth rules. They compute projections and departure power only;
  * an existing TripSnapshot keeps the exact power with which it departed. */
 export const MAX_LEVEL = 20;
@@ -13,6 +15,22 @@ export interface BattleStats {
   readonly spd: number;
   readonly luk: number;
 }
+
+export interface PetAttributes {
+  readonly strength: number;
+  readonly intelligence: number;
+  readonly technique: number;
+  readonly speed: number;
+}
+
+const primaryAttributesByProfession = {
+  MAGE: { base: { strength: 12, intelligence: 23, technique: 15 }, growth: { strength: 2, intelligence: 4, technique: 2 } },
+  RANGER: { base: { strength: 17, intelligence: 12, technique: 22 }, growth: { strength: 3, intelligence: 2, technique: 4 } },
+  MECHANICAL_SUPPORT: { base: { strength: 18, intelligence: 17, technique: 24 }, growth: { strength: 3, intelligence: 3, technique: 3 } },
+} as const satisfies Record<CharacterProfession, {
+  readonly base: Omit<PetAttributes, 'speed'>;
+  readonly growth: Omit<PetAttributes, 'speed'>;
+}>;
 
 /** Structural profile shared by revisioned character definitions. */
 export interface CharacterProgressionProfile {
@@ -111,6 +129,25 @@ export function computeBattleStats(profile: CharacterProgressionProfile, level: 
     return stat;
   };
   return { hp: calculate('hp'), atk: calculate('atk'), def: calculate('def'), spd: calculate('spd'), luk: calculate('luk') };
+}
+
+/** Current role, level and equipment determine these RPG attributes. Speed is
+ * the same value that the round simulator uses to order turns. */
+export function computePetAttributes(profession: CharacterProfession, level: number, stats: BattleStats,
+  equipmentBonus: BattleStats = ZERO_BATTLE_BONUS): PetAttributes {
+  requireLevel(level);
+  requireStats(stats, 'battle stats', true);
+  requireStats(equipmentBonus, 'equipment bonus', false);
+  const { base, growth } = primaryAttributesByProfession[profession];
+  const levelsGained = level - 1;
+  const physicalBonus = profession === 'MAGE' ? Math.floor(equipmentBonus.atk / 2) : equipmentBonus.atk;
+  const magicBonus = profession === 'MAGE' ? equipmentBonus.atk : Math.floor(equipmentBonus.atk / 2);
+  return {
+    strength: Math.min(MAX_BATTLE_STAT, base.strength + growth.strength * levelsGained + physicalBonus),
+    intelligence: Math.min(MAX_BATTLE_STAT, base.intelligence + growth.intelligence * levelsGained + magicBonus),
+    technique: Math.min(MAX_BATTLE_STAT, base.technique + growth.technique * levelsGained + equipmentBonus.luk),
+    speed: stats.spd,
+  };
 }
 
 /** V1 candidate translation into the frozen single-power simulator input:

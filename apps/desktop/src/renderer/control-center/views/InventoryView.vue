@@ -137,7 +137,7 @@ function navigateLegacy(direction: -1 | 1): void {
       <template v-if="selectedPet && actualPet">
         <div class="loadout-body">
           <div class="loadout-portrait">
-            <PetPortrait :character-id="selectedPet.characterId" :away="actualPet.presence !== 'HOME'" :paused="!!store.snapshot?.pausedRender" />
+            <PetPortrait :character-id="selectedPet.characterId" :outfit-id="actualPet.outfitId" :away="actualPet.presence !== 'HOME'" :paused="!!store.snapshot?.pausedRender" />
             <span class="level-badge">Lv.{{ selectedPet.progression.level }}</span>
           </div>
           <div class="loadout-info">

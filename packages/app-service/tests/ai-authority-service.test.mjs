@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { CHARACTER_CATALOG_VERSION } from '@pet-desktop/domain/character-catalog';
 import { AiAuthorityService } from '../src/ai-authority-service.ts';
 import { AI_MEMORY_FTS_MIGRATION_SQL, AI_STATE_MIGRATION_SQL, AiStateStorage } from '../src/ai-state-storage.ts';
 import { WORKSPACE_MIGRATION_SQL, WorkspaceStorage } from '../src/workspace-storage.ts';
@@ -87,7 +88,7 @@ describe('authoritative read-only chat projection, identity and provider selecti
     assignMock(f);f.state.events=[{eventId:'event-1',petId:'pet-1',type:'TRIP_RETURNED',occurredAt:900,summary:'回家了'},
       {eventId:'event-2',petId:'pet-2',type:'TRIP_RETURNED',occurredAt:900,summary:'另一个角色'}];
     const result=start(f);
-    expect(result).toMatchObject({kind:'STARTED',providerId:mock.providerId,providerRevision:1,turn:{snapshotRevision:5,personaRevision:2,deadline:NOW+mock.timeoutMs,
+    expect(result).toMatchObject({kind:'STARTED',providerId:mock.providerId,providerRevision:1,turn:{snapshotRevision:5,personaRevision:CHARACTER_CATALOG_VERSION,deadline:NOW+mock.timeoutMs,
       context:{persona:{characterId:'aegir-island',displayName:'埃吉尔·岛屿'},game:{petId:'pet-1',nickname:'星咏1',energy:90,bond:20,level:1,petRevision:2,recentEvents:[f.state.events[0]]}}}});
     expect(result.turn.context.game).not.toHaveProperty('walletCoins');
     expect(JSON.stringify(result.turn)).not.toContain('另一个角色');expect(JSON.stringify(result.turn)).not.toContain('绒绒2');

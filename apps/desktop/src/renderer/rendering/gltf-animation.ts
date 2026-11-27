@@ -35,6 +35,11 @@ const bones = {
   leftThigh: 'L Thigh', rightThigh: 'R Thigh',
   leftCalf: 'L Calf', rightCalf: 'R Calf',
 } as const;
+const alternativeJoints: Partial<Record<string, readonly string[]>> = {
+  Head: ['MidHeadA01', 'LeftGeneralHeadA01'],
+  Neck: ['MidNeckA01', 'LeftGeneralNeckA01'],
+  Spine1: ['Spine', 'MidSpineA02', 'MidSpineA01', 'LeftGeneralSpineA01'],
+};
 
 function armDrop(shoulder: Object3D | undefined, elbow: Object3D | undefined): number {
   if (!shoulder || !elbow) return 0;
@@ -42,7 +47,7 @@ function armDrop(shoulder: Object3D | undefined, elbow: Object3D | undefined): n
   return Math.max(0, 1.12 - Math.atan2(-arm.y, Math.hypot(arm.x, arm.z)));
 }
 
-/** Registers the supplied Unity biped names, including transform-only shoulder joints. */
+/** Uses named rig joints when available, with avatar-wide motion for unrigged exports. */
 export function prepareGltfAvatar(model: Group): GltfAvatar {
   const avatar = new Group();
   const pivot = new Group();
@@ -63,7 +68,13 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
       morphs.set(normalized, list);
     }
   });
-  const node = (name: string) => nodes.get(key('Bip001 ' + name));
+  const node = (name: string) => {
+    for (const label of ['Bip001 ' + name, 'Bip01 ' + name, name, ...(alternativeJoints[name] ?? [])]) {
+      const match = nodes.get(key(label));
+      if (match && !(match instanceof Mesh)) return match;
+    }
+    return undefined;
+  };
   const worldPoint = (name: string) => node(name)?.getWorldPosition(new Vector3());
   const forward = new Vector3();
   avatar.updateMatrixWorld(true);
@@ -82,7 +93,6 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
     return [name, { node: object, rotation: object.quaternion.clone(),
       parentRotation, inverseParentRotation: parentRotation.clone().invert() } satisfies RestJoint];
   })) as Record<keyof typeof bones, RestJoint | undefined>;
-  if (!joints.head || !joints.spine) throw new Error('GLB desktop model lacks head and spine joints');
   const rotation = new Quaternion(), angles = new Euler(0, 0, 0, 'YXZ');
   function turn(joint: RestJoint | undefined, pitch: number, yaw: number, roll: number): void {
     if (!joint) return;
@@ -132,8 +142,10 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
     const bite = base === 'eat' ? (0.5 + 0.5 * Math.sin(t * 15)) * lively : 0;
 
     pivot.position.y = height * (0.007 * breathe + 0.033 * Math.abs(stride) + 0.047 * bodyTap + 0.014 * hop + 0.021 * stretch);
-    pivot.rotation.set(-0.09 * dragging + 0.07 * sleeping, 0.42 * walking + 0.13 * bodyTap,
-      -0.09 * sleeping + 0.16 * dragging + 0.065 * stride + 0.022 * breathe);
+    const wholeBodyLook = !joints.head && !joints.spine;
+    pivot.rotation.set(-0.09 * dragging + 0.07 * sleeping + (wholeBodyLook ? -0.05 * lookY : 0),
+      0.42 * walking + 0.13 * bodyTap + (wholeBodyLook ? 0.11 * lookX : 0),
+      -0.09 * sleeping + 0.16 * dragging + 0.065 * stride + 0.022 * breathe - (!joints.head ? 0.07 * headTap : 0));
     turn(joints.spine, -0.022 * breathe + 0.08 * sleeping - 0.085 * bodyTap - 0.15 * stretch, -0.09 * stride + 0.065 * lookX,
       0.028 * breathe + 0.10 * dragging);
     turn(joints.neck, -0.048 * lookY + 0.075 * sleeping, 0.09 * lookX, -0.07 * headTap);
@@ -169,7 +181,7 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
   const bounds = new Box3().setFromObject(oriented, true);
   const size = bounds.getSize(new Vector3()), center = bounds.getCenter(new Vector3());
   if (![size.x, size.y, size.z, center.x, center.y, center.z].every(Number.isFinite)
-    || size.x <= 0 || size.y <= 0 || size.z <= 0 || size.length() > 1e4) throw new Error('Invalid GLB model bounds');
+    || size.x <= 0 || size.y <= 0 || size.z < 0 || size.length() > 1e4) throw new Error('Invalid GLB model bounds');
   height = size.y;
   // Translate in stage coordinates outside the rotated source so the bottom of the model is the pivot.
   oriented.position.set(-center.x, -bounds.min.y, -center.z);

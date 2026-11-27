@@ -9,6 +9,7 @@ import CharacterCatalogCard from '../components/CharacterCatalogCard.vue';
 import Icon from '../components/Icon.vue';
 import PetBuildProfile from '../components/PetBuildProfile.vue';
 import PetCard from '../components/PetCard.vue';
+import PetOutfitPanel from '../components/PetOutfitPanel.vue';
 import PetSkillsPanel from '../components/PetSkillsPanel.vue';
 import { useInventoryProjection } from '../useInventoryProjection';
 
@@ -70,14 +71,20 @@ const stamp = shallowRef<StampedCharacterCatalog | null>(null);
 const pending = ref(false);
 const catalogError = ref<string | null>(null);
 const catalogIndex = ref(0);
+const catalogSearch = ref('');
 const pageSize = 9;
 let requestEpoch = 0;
 let disposed = false;
 const catalog = computed(() => usableCharacterCatalog(stamp.value, generation.value, store.snapshot));
 const allowCatalogCommands = computed(() => !!catalog.value && !pending.value && canAct.value);
-const pageCount = computed(() => Math.max(1, Math.ceil((catalog.value?.rows.length ?? 0) / pageSize)));
-const visibleTemplates = computed(() => catalog.value?.rows.slice(catalogIndex.value * pageSize, (catalogIndex.value + 1) * pageSize) ?? []);
-watch(catalog, (next) => { if (next && catalogIndex.value >= pageCount.value) catalogIndex.value = pageCount.value - 1; });
+const matchingTemplates = computed(() => {
+  const query = catalogSearch.value.trim().toLocaleLowerCase();
+  return (catalog.value?.rows ?? []).filter(row => `${row.displayName} ${row.characterId}`.toLocaleLowerCase().includes(query));
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(matchingTemplates.value.length / pageSize)));
+const visibleTemplates = computed(() => matchingTemplates.value.slice(catalogIndex.value * pageSize, (catalogIndex.value + 1) * pageSize));
+watch(catalogSearch, () => { catalogIndex.value = 0; });
+watch(pageCount, (count) => { if (catalogIndex.value >= count) catalogIndex.value = count - 1; });
 
 async function refreshCatalog(): Promise<void> {
   const operation = ++requestEpoch;
@@ -173,6 +180,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
   <div v-if="store.snapshot && pets.length" class="pet-grid owned-grid">
     <div v-for="pet in pets" :key="pet.petId" class="owned-instance">
       <PetCard :pet="pet" />
+      <PetOutfitPanel :pet="pet" />
       <PetBuildProfile :pet-id="pet.petId" :inventory="buildInventory" :error="buildError" @retry="reloadBuild" />
       <div v-if="pet.skillSlots" class="panel build-skills"><PetSkillsPanel :pet="pet" /></div>
       <form class="panel nickname-form" :aria-label="`修改${pet.nickname}的昵称`" @submit.prevent="submitNickname(pet)">
@@ -191,21 +199,21 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 
   <section class="panel page-intro template-intro">
     <span class="intro-icon"><Icon name="spark" /></span>
-    <div><h2>角色模板库</h2><p>浏览人形幻想女主角的职业、背景、人设与探索能力。领取使用游戏内条件，不涉及现实货币；拥有的伙伴仍是独立档案。</p></div>
-    <span v-if="catalog" class="subtle-tag">目录版本 {{ catalog.catalogVersion }} · {{ catalog.rows.length }} 个角色</span>
+    <div><h2>角色库</h2><p>添加伙伴后，可在该角色的档案里切换服装。</p></div>
+    <span v-if="catalog" class="subtle-tag">{{ catalog.rows.length }} 个角色</span>
     <button type="button" class="button button-secondary" :disabled="generation === null || pending" @click="refreshCatalog"><Icon name="refresh" /> 刷新</button>
   </section>
   <div v-if="catalogError" class="panel template-placeholder" role="alert"><h3>无法确认角色模板</h3><p>{{ catalogError }}</p><button type="button" class="button button-secondary" :disabled="pending || generation === null" @click="refreshCatalog">重新查询</button></div>
   <div v-else-if="!catalog" class="panel template-placeholder" role="status"><Icon name="clock" /><h3>{{ generation === null ? '等待本地角色档案' : '正在核对角色目录' }}</h3><p>只有与当前业务快照一致的目录才允许领取。</p></div>
   <template v-else>
-    <div class="catalog-summary"><span>已完成探索结算 <strong>{{ catalog.settledTrips }}</strong> 次</span><span>共享游戏金币 <strong>{{ catalog.walletCoins }}</strong></span><span>当前展示均为角色模板资料</span></div>
+    <label class="catalog-search">搜索角色 <input v-model="catalogSearch" type="search" placeholder="输入角色名" /></label>
     <div v-if="visibleTemplates.length" class="template-grid" :aria-busy="pending">
       <CharacterCatalogCard v-for="row in visibleTemplates" :key="row.characterId" :row="row" :catalog="catalog" :allow-commands="allowCatalogCommands" :paused="paused" @acquire="chooseCharacter" />
     </div>
-    <div v-else class="panel template-placeholder"><Icon name="spark" /><h3>本地角色目录暂为空</h3><p>未返回模板时不展示虚构的获取条件。</p></div>
+    <div v-else class="panel template-placeholder"><h3>{{ catalogSearch.trim() ? '没有匹配的角色' : '角色库为空' }}</h3></div>
     <nav v-if="pageCount > 1" class="panel template-pagination" aria-label="角色模板分页">
       <button type="button" class="button button-secondary" :disabled="catalogIndex === 0 || pending" @click="catalogIndex--">上一页</button>
-      <span>第 {{ catalogIndex + 1 }} / {{ pageCount }} 页 · {{ catalog.rows.length }} 个角色</span>
+      <span>第 {{ catalogIndex + 1 }} / {{ pageCount }} 页 · {{ matchingTemplates.length }} 个角色</span>
       <button type="button" class="button button-secondary" :disabled="catalogIndex >= pageCount - 1 || pending" @click="catalogIndex++">下一页</button>
     </nav>
   </template>
@@ -213,8 +221,8 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
   <dialog ref="claimDialog" class="claim-dialog" @cancel.prevent="closeQuote()" @close="onDialogClosed">
     <section v-if="quote" class="claim-content" aria-label="确认领取角色">
       <header><span class="eyebrow">确认游戏内领取</span><h2>邀请 {{ quote.displayName }} 成为伙伴</h2></header>
-      <p class="muted small">此操作会创建新的独立角色实例，不更改其他伙伴的身份。不包含现实货币支付。</p>
-      <dl class="claim-breakdown">
+      <p v-if="quote.unlockKind === 'FREE'" class="muted small">免费添加。角色的服装可在宠物馆切换。</p>
+      <dl v-else class="claim-breakdown">
         <div><dt>所需游戏金币</dt><dd>{{ quote.coinCost }}</dd></div>
         <div><dt>确认时余额</dt><dd>{{ quote.walletCoins }}</dd></div>
         <div><dt>预计领取后余额</dt><dd>{{ quote.walletCoins - quote.coinCost }}</dd></div>
@@ -224,7 +232,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
       <p v-if="claimPending" class="claim-info" role="status">正在等待本地服务确认…</p>
       <p v-else-if="claimAttempted" class="claim-warning" role="alert">本次领取尚未确认。请关闭并刷新档案后重新选择，不会自动重复提交。</p>
       <p v-else-if="!claimPayload" class="claim-warning" role="status">当前游戏状态或目录版本已变化。请关闭窗口并重新确认最新领取条件。</p>
-      <div class="claim-actions"><button type="button" class="button button-secondary" :disabled="claimPending" @click="closeQuote()">取消</button><button type="button" class="button button-primary" :disabled="!claimPayload || claimPending" @click="confirmAcquisition">确认领取 · {{ quote.coinCost }} 游戏金币</button></div>
+      <div class="claim-actions"><button type="button" class="button button-secondary" :disabled="claimPending" @click="closeQuote()">取消</button><button type="button" class="button button-primary" :disabled="!claimPayload || claimPending" @click="confirmAcquisition">{{ quote.unlockKind === 'FREE' ? '确认添加' : `确认领取 · ${quote.coinCost} 游戏金币` }}</button></div>
     </section>
   </dialog>
 </template>
@@ -232,6 +240,8 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 <style scoped>
 .owned-instance { min-width: 0; display: grid; gap: 8px; }
 .build-skills { padding: 13px 15px; }
+.catalog-search { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.catalog-search input { width: min(240px, 75%); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; color: var(--text); background: #261f27; font: inherit; }
 .nickname-form { padding: 11px; display: grid; gap: 7px; }
 .nickname-form label { font-size: 11px; color: var(--gold); letter-spacing: .04em; }
 .nickname-controls { display: flex; gap: 8px; align-items: center; }
@@ -242,8 +252,6 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 .nickname-note .text-button { padding: 1px 4px; font-size: 10px; color: var(--gold); }
 .nickname-invalid { color: #e6a5a4; font-size: 11px; }
 .template-intro { margin-top: 20px; flex-wrap: wrap; }
-.catalog-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
-.catalog-summary strong { color: var(--gold-light); margin: 0 2px; }
 .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); align-items: stretch; gap: 15px; }
 .template-placeholder { display: grid; justify-items: center; gap: 10px; padding: 28px 15px; text-align: center; }
 .template-placeholder .icon { width: 29px; height: 29px; color: var(--gold); }

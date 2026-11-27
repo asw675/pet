@@ -4,14 +4,14 @@ import { join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { characterPackManifestSchema } from '@pet-desktop/contracts';
-import { CHARACTER_CATALOG } from '@pet-desktop/domain/character-catalog';
+import { CHARACTER_CATALOG, getCharacterOutfits } from '@pet-desktop/domain/character-catalog';
 import { builtinPackIds, loadBuiltinPack } from '../src/renderer/asset-packs/builtin-registry';
 import { resolvePack } from '../src/shared/resolve-character-pack';
 
 const root = fileURLToPath(new URL('../src/renderer/asset-packs/builtin/', import.meta.url));
 const builtins = [
-  { characterId: 'aegir-island', modelHash: '34f6d8a9fff1db4d8ee8c68b39fa1c4188977d44cf68b162c945e3d943615c8d' },
-  { characterId: 'aegir-dorm', modelHash: 'e144721ee4c5e1c1c6dd1d4a78e213f64e610eb76ea3ee83e9f229e88fc27e2a' },
+  { characterId: 'aegir-island', outfitId: 'island-00', modelHash: '34f6d8a9fff1db4d8ee8c68b39fa1c4188977d44cf68b162c945e3d943615c8d' },
+  { characterId: 'aegir-dorm', outfitId: 'dorm-noshoes', modelHash: 'e144721ee4c5e1c1c6dd1d4a78e213f64e610eb76ea3ee83e9f229e88fc27e2a' },
 ];
 const packIds = builtins.map(({ characterId }) => characterId);
 
@@ -47,10 +47,16 @@ describe('versioned built-in character fixtures', () => {
     expect(resolved.variants.map((variant) => variant.renderer)).toEqual(['gltf', 'static']);
   });
 
-  it('exposes only the known versioned built-ins', async () => {
+  it('exposes the legacy packs as fallbacks for two outfits on the same roster entry', async () => {
     expect([...builtinPackIds()].sort()).toEqual([...packIds].sort());
-    expect([...builtinPackIds()].sort()).toEqual(CHARACTER_CATALOG.map(character => character.characterId).sort());
     expect(readdirSync(root).sort()).toEqual([...packIds].sort());
+    expect(CHARACTER_CATALOG.filter(character => character.characterId.startsWith('aegir')).map(character => character.characterId))
+      .toEqual(['aegir']);
+    const outfits = getCharacterOutfits('aegir');
+    for (const { outfitId, modelHash } of builtins) {
+      expect(outfits.find(outfit => outfit.outfitId === outfitId)?.sha256).toBe(modelHash);
+    }
+    await expect(loadBuiltinPack('aegir')).rejects.toThrow();
     await expect(loadBuiltinPack('https://example.invalid/pack')).rejects.toThrow();
     await expect(loadBuiltinPack('../../outside')).rejects.toThrow();
   });

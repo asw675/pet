@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { modelRoster } from '@pet-desktop/domain/model-roster';
 
 import { computeNativeArtifactPins } from './native-artifact-pins.mjs';
 
@@ -61,9 +62,23 @@ for (const id of characterIds) {
     assert(archive.includes(contents) || archive.includes(contents.toString('base64')), `Missing packaged asset: ${id}/${path}`);
   }
 }
+const modelLibrary = join(resources, 'model-library');
+let outfitCount = 0;
+for (const character of modelRoster) {
+  assert(character.outfits.some(outfit => outfit.outfitId === character.defaultOutfitId), `Missing default outfit for ${character.characterId}`);
+  for (const outfit of character.outfits) {
+    const file = join(modelLibrary, character.characterId, outfit.outfitId, 'model.glb');
+    assert.equal(statSync(file).size, outfit.bytes, `Incorrect outfit size: ${character.characterId}/${outfit.outfitId}`);
+    assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), outfit.sha256, `Incorrect outfit hash: ${character.characterId}/${outfit.outfitId}`);
+    outfitCount++;
+  }
+}
+const packagedOutfits = readdirSync(modelLibrary, { recursive: true, withFileTypes: true })
+  .filter(entry => entry.isFile() && entry.name === 'model.glb');
+assert.equal(packagedOutfits.length, outfitCount, 'Unexpected extra model library assets');
 const nativeAddonRoot = join(resources, 'app.asar.unpacked');
 const sqliteAddons = readdirSync(nativeAddonRoot, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile() && entry.name === 'better_sqlite3.node');
 assert(sqliteAddons.length > 0, 'The packaged better-sqlite3 addon is missing');
 for (const addon of sqliteAddons) verifyExecutable(join(addon.parentPath, addon.name), true);
-console.log('Verified Windows installer, x64 runtime, both Aegir models and portraits, SQLite addon and helper digests.');
+console.log(`Verified Windows installer, x64 runtime, ${modelRoster.length} characters and ${outfitCount} outfits, SQLite addon and helper digests.`);

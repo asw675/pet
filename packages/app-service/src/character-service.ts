@@ -1,7 +1,7 @@
 import { characterCatalogPageSchema } from '@pet-desktop/contracts';
 import type { CharacterCatalogPage, OwnedCharacterInstance } from '@pet-desktop/contracts';
 import {
-  CHARACTER_CATALOG, CHARACTER_CATALOG_VERSION, evaluateCharacterAcquisition, findCharacterDefinition,
+  CHARACTER_CATALOG, CHARACTER_CATALOG_VERSION, canonicalCharacterId, evaluateCharacterAcquisition, STARTER_CHARACTER_IDS,
   normalizeCharacterNickname,
 } from '@pet-desktop/domain/character-catalog';
 import type { CharacterAcquisitionContext, CharacterDefinition } from '@pet-desktop/domain/character-catalog';
@@ -19,19 +19,17 @@ export function createCharacterPet(definition: CharacterDefinition, petId: strin
 
 /** Fixed starter instance IDs and defaults, only for an empty save. */
 export function createStarterPets(): PetRecord[] {
-  const island = findCharacterDefinition('aegir-island');
-  const dorm = findCharacterDefinition('aegir-dorm');
-  if (!island || !dorm || island.unlock.kind !== 'STARTER' || dorm.unlock.kind !== 'STARTER') {
-    throw new Error('Starter catalog definitions are missing');
-  }
-  return [createCharacterPet(island, 'pet-1', 'VISIBLE'), createCharacterPet(dorm, 'pet-2', 'HIDDEN')];
+  const aegir = CHARACTER_CATALOG.find(definition => definition.characterId === 'aegir');
+  const companion = CHARACTER_CATALOG.find(definition => definition.characterId !== 'aegir' && STARTER_CHARACTER_IDS.includes(definition.characterId));
+  if (!aegir || !companion) throw new Error('Starter catalog definitions are missing');
+  return [createCharacterPet(aegir, 'pet-1', 'VISIBLE'), createCharacterPet(companion, 'pet-2', 'HIDDEN')];
 }
 
 /** Eligibility is derived from the current authoritative transaction, not from
  * the renderer's stale catalog projection or client-supplied currency. */
 export function characterAcquisitionContext(tx: AppTransaction, pets: readonly PetRecord[] = tx.listPets()): CharacterAcquisitionContext {
   return {
-    ownedCharacterIds: pets.map(pet => pet.characterId),
+    ownedCharacterIds: pets.filter(pet => !pet.mergedIntoPetId).map(pet => canonicalCharacterId(pet.characterId)),
     settledTrips: tx.listTrips().filter(trip => trip.status === 'SETTLED').length,
     walletCoins: tx.getWalletCoins(),
   };
@@ -52,14 +50,14 @@ function ownedInstance(tx: AppTransaction, pet: PetRecord): OwnedCharacterInstan
  * unknown templates continue to exist as normal pets in the snapshot; they
  * count toward acquisition capacity but cannot fabricate a catalog definition. */
 export function projectCharacterCatalog(tx: AppTransaction, revision: number): CharacterCatalogPage {
-  const pets = tx.listPets().sort((a, b) => a.petId < b.petId ? -1 : a.petId > b.petId ? 1 : 0);
+  const pets = tx.listPets().filter(pet => !pet.mergedIntoPetId).sort((a, b) => a.petId < b.petId ? -1 : a.petId > b.petId ? 1 : 0);
   const context = characterAcquisitionContext(tx, pets);
   const rows = CHARACTER_CATALOG.map(definition => {
     const decision = evaluateCharacterAcquisition(definition.characterId, context);
     if (!decision.ok && decision.reason === 'UNKNOWN_CHARACTER') throw new Error('Catalog definition cannot be evaluated');
     return {
       ...definition,
-      instances: pets.filter(pet => pet.characterId === definition.characterId).map(pet => ownedInstance(tx, pet)),
+      instances: pets.filter(pet => canonicalCharacterId(pet.characterId) === definition.characterId).map(pet => ownedInstance(tx, pet)),
       availability: decision.ok ? 'AVAILABLE' : decision.reason,
     };
   });

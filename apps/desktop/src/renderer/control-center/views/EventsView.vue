@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { EventListQuery, EventOccurrenceView } from '@pet-desktop/contracts/events';
+import { historyPets } from '../../shared/history-owners';
 import {
   chosenEventLabel, confirmEventChoice, createEventChoiceConfirmation, eventChoiceWindowOpen, eventDeadlineText,
   eventPageOffset, eventQueryKey, eventRarityLabel, eventRewardText, eventStatusLabel, eventTriggerLabel, hasUnlockedEventArt,
@@ -22,7 +23,7 @@ const context = useEventProjection(query, next => { offset.value = next; }, () =
   filter.value = 'PENDING'; petFilter.value = ''; offset.value = 0;
 });
 const { store, generation, stamp, page, pending, queryError, allowCommands, reload } = context;
-const pets = computed(() => store.snapshot?.pets ?? []);
+const pets = computed(() => historyPets(store.snapshot));
 const pageNumber = computed(() => Math.floor((page.value?.offset ?? 0) / limit) + 1);
 const pageCount = computed(() => Math.ceil((page.value?.total ?? 0) / limit));
 const now = useNow();
@@ -104,7 +105,7 @@ onBeforeUnmount(() => { disposed = true; closeChoice(true); });
   </div>
   <div class="panel event-toolbar">
     <label><span>角色</span><select v-model="petFilter" :disabled="store.busy || executing">
-      <option value="">全部伙伴</option><option v-for="pet in pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}（{{ pet.petId }}）</option>
+      <option value="">全部伙伴</option><option v-for="pet in pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}{{ pet.mergedIntoPetId ? '（合并前记录）' : '' }}</option>
     </select></label>
     <label><span>状态</span><select v-model="filter" :disabled="store.busy || executing">
       <option value="PENDING">待选择</option><option value="HISTORY">已完成故事</option><option value="ALL">所有事件</option>

@@ -10,7 +10,7 @@ const CHOICE_EXPIRY = DAY;
 const definitions = [
   {
     eventId: 'star-singer.starlight-notes', version: 2, trigger: 'HOME_DAILY',
-    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-island'] }, { kind: 'PRESENCE', presence: 'HOME' }],
+    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-island', 'aegir'] }, { kind: 'PRESENCE', presence: 'HOME' }],
     weight: 100, rarity: 'COMMON', cooldownMs: DAY, maxPerPet: 12,
     narrative: {
       title: '星光笔记的空白页', actionId: 'happy',
@@ -27,7 +27,7 @@ const definitions = [
   },
   {
     eventId: 'fluffy-ranger.forest-tea', version: 2, trigger: 'AFTER_INTERACTION',
-    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-dorm'] }, { kind: 'PRESENCE', presence: 'HOME' }],
+    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-dorm', 'aegir'] }, { kind: 'PRESENCE', presence: 'HOME' }],
     weight: 100, rarity: 'COMMON', cooldownMs: DAY, maxPerPet: 10,
     narrative: {
       title: '宿舍里的午后茶会', actionId: 'happy',
@@ -61,7 +61,7 @@ const definitions = [
   },
   {
     eventId: 'star-singer.shared-constellation', version: 3, trigger: 'BOND_MILESTONE',
-    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-island'] }, { kind: 'PRESENCE', presence: 'HOME' },
+    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-island', 'aegir'] }, { kind: 'PRESENCE', presence: 'HOME' },
       { kind: 'LEVEL_AT_LEAST', level: 2 }, { kind: 'BOND_AT_LEAST', bond10: 200 },
       { kind: 'PREREQUISITE', eventId: 'star-singer.starlight-notes', choiceId: 'share-notes' }],
     weight: 40, rarity: 'RARE', cooldownMs: 0, maxPerPet: 1,
@@ -81,7 +81,7 @@ const definitions = [
   },
   {
     eventId: 'fluffy-ranger.meadow-homecoming', version: 3, trigger: 'TRIP_RETURNED',
-    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-dorm'] }, { kind: 'PRESENCE', presence: 'HOME' },
+    conditions: [{ kind: 'CHARACTER', characterIds: ['aegir-dorm', 'aegir'] }, { kind: 'PRESENCE', presence: 'HOME' },
       { kind: 'ROUTE', routeIds: ['morning-dew-meadow'] }],
     weight: 80, rarity: 'COMMON', cooldownMs: DAY, maxPerPet: 10,
     narrative: {

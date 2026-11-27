@@ -13,7 +13,7 @@ const atlasFiles = import.meta.glob<string>('./builtin/*/assets/**/*.json', { qu
 const imageFiles = import.meta.glob<string>('./builtin/*/assets/**/*.png', { query: '?inline', import: 'default' });
 const glbFiles = import.meta.glob<string>('./builtin/*/assets/**/*.glb', { query: '?url&inline', import: 'default' });
 
-function decodeDataUrl(url: string, mimeTypes: readonly string[]): Uint8Array<ArrayBuffer> {
+export function decodeDataUrl(url: string, mimeTypes: readonly string[]): Uint8Array<ArrayBuffer> {
   const prefix = mimeTypes.map(type => `data:${type};base64,`).find(type => url.startsWith(type));
   if (!prefix) throw new Error('Invalid built-in asset encoding');
   const binary = atob(url.slice(prefix.length));

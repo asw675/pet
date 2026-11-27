@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { activePetLimit } from '#characters';
 
 const identifier = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u);
 const nonnegative = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -7,7 +8,7 @@ const positive = nonnegative.min(1);
 /** V1 wire limits; changing these/cap semantics requires a coordinated
  * domain + repository + contract revision, not client-side truncation. */
 export const inventoryLimits = Object.freeze({
-  definitions: 256, stacks: 384, stackCapacity: 256, legacyStackPage: 128, instances: 500, offers: 256, pets: 100,
+  definitions: 256, stacks: 384, stackCapacity: 256, legacyStackPage: 128, instances: 500, offers: 256, pets: activePetLimit,
   purchaseQuantity: 100, equipmentEnhancement: 5, maxLevel: 20,
   battleStat: 1_000_000, battlePower: 1_000, materialAmounts: 16,
 });

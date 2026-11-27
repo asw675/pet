@@ -74,7 +74,7 @@ describe('actual built-in event-v1 authored content', () => {
       }
       expect(d.asset).toBeNull();
     }
-    expect([...authoredCharacters].sort()).toEqual(['aegir-dorm', 'aegir-island']);
+    expect([...authoredCharacters].sort()).toEqual(['aegir', 'aegir-dorm', 'aegir-island']);
     expect(JSON.stringify(EVENT_CATALOG)).not.toContain('carefully');
   });
 

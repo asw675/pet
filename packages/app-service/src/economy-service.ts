@@ -5,7 +5,7 @@ import type {
   EquipmentEquipPayload, EquipmentSalvagePayload, EquipmentUnequipPayload, EquipmentUpgradePayload,
   InventoryEquipmentInstance, InventoryPage, InventoryPet, ItemUsePayload, ShopPurchasePayload,
 } from '@pet-desktop/contracts/inventory';
-import { findCharacterBattleProfile } from '@pet-desktop/domain/character-catalog';
+import { canonicalCharacterId, findCharacterBattleProfile } from '@pet-desktop/domain/character-catalog';
 import { quotePurchase } from '@pet-desktop/domain/commerce-rules';
 import { computeEquipmentBonuses, equipmentBonus, EQUIPMENT_SLOTS, evaluateSalvage, evaluateUpgrade } from '@pet-desktop/domain/equipment-rules';
 import type { EquippedInstance, EquipmentDefinition, MaterialAmount } from '@pet-desktop/domain/equipment-rules';
@@ -63,7 +63,7 @@ export function battleProjection(tx: AppTransaction, pet: PetRecord): InventoryP
   const bonus = computeEquipmentBonuses(loadout);
   const profile = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
   const stats = profile ? computeBattleStats(profile, progression.level, bonus) : null;
-  return { petId: pet.petId, characterId: pet.characterId, nickname: pet.nickname, progression,
+  return { petId: pet.petId, characterId: canonicalCharacterId(pet.characterId), nickname: pet.nickname, progression,
     stats, attributes: profile && stats ? computePetAttributes(profile.profession, progression.level, stats, bonus) : null,
     battlePower: profile ? computeBattlePower(profile, progression.level, bonus) : pet.power,
     bondStage: bondStageForScore10(pet.bond10), equipped: bindings.map(({ slot, instanceId }) => ({ slot, instanceId })) };
@@ -112,7 +112,7 @@ export function projectInventory(tx: AppTransaction, revision: number, legacyOff
     stacks: [...current.map(item => ({ ...item, definitionState: 'AVAILABLE' })),
       ...legacy.slice(legacyOffset, legacyOffset + inventoryLimits.legacyStackPage).map(item => ({ ...item, definitionState: 'LEGACY_UNKNOWN' }))],
     instances: tx.listItemInstances().sort((a, b) => compareIds(a.instanceId, b.instanceId)).map(instance => projectInstance(tx, instance, stacks, walletCoins)),
-    pets: tx.listPets().sort((a, b) => compareIds(a.petId, b.petId)).map(pet => battleProjection(tx, pet)),
+    pets: tx.listPets().filter(pet => !pet.mergedIntoPetId).sort((a, b) => compareIds(a.petId, b.petId)).map(pet => battleProjection(tx, pet)),
   });
 }
 
@@ -174,7 +174,8 @@ export function executeEconomyCommand(tx: AppTransaction, command: EconomyComman
     }
     case 'EQUIPMENT_EQUIP': {
       const { petId, slot, instanceId } = command.payload;
-      if (tx.getPet(petId) === null) return failure('NOT_FOUND', 'The pet does not exist.');
+      const pet = tx.getPet(petId);
+      if (!pet || pet.mergedIntoPetId) return failure('NOT_FOUND', 'The pet does not exist.');
       const instance = tx.getItemInstance(instanceId);
       if (instance === null) return failure('NOT_FOUND', 'The equipment instance does not exist.');
       const definition = matchingDefinition(instance);
@@ -191,7 +192,8 @@ export function executeEconomyCommand(tx: AppTransaction, command: EconomyComman
     }
     case 'EQUIPMENT_UNEQUIP': {
       const { petId, slot } = command.payload;
-      if (tx.getPet(petId) === null) return failure('NOT_FOUND', 'The pet does not exist.');
+      const pet = tx.getPet(petId);
+      if (!pet || pet.mergedIntoPetId) return failure('NOT_FOUND', 'The pet does not exist.');
       const equipped = tx.getPetEquipment(petId, slot);
       if (equipped === null) return failure('BUSINESS_RULE', 'This equipment slot is already empty.');
       // Unequip does not need to interpret a possibly unavailable old definition.
@@ -238,7 +240,7 @@ export function executeEconomyCommand(tx: AppTransaction, command: EconomyComman
     case 'ITEM_USE': {
       const { petId, itemId } = command.payload;
       const pet = tx.getPet(petId);
-      if (pet === null) return failure('NOT_FOUND', 'The pet does not exist.');
+      if (!pet || pet.mergedIntoPetId) return failure('NOT_FOUND', 'The pet does not exist.');
       if (pet.presence !== 'HOME') return failure('BUSINESS_RULE', 'The pet must be home to receive this item.');
       const definition = findItemDefinition(itemId);
       if (!definition || (definition.kind !== 'CONSUMABLE' && definition.kind !== 'GIFT')) return failure('BUSINESS_RULE', 'This item cannot be used by a pet.');

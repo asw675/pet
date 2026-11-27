@@ -14,6 +14,7 @@ import { sameVoiceJob } from '../src/shared/voice-ipc';
 import type { VoiceSettingsRequest, VoiceSettingsResult } from '../src/shared/voice-settings-ipc';
 import type { DesktopDiagnostics } from '../src/main/desktop-diagnostics';
 import type { FullscreenSample } from '../src/main/fullscreen-policy';
+import type { ModelOutfitReadResult } from '../src/shared/model-outfit-ipc';
 
 // No Electron process, window, OS permission, audio device, keychain or
 // real provider is created. These mocks exercise the registered Main IPC
@@ -116,7 +117,10 @@ vi.mock('electron', async () => {
     } }, Tray, utilityProcess: { fork: () => { throw new Error('Native process must not be created'); } } };
 });
 
+vi.mock('../src/main/model-library', () => ({ readLibraryModel: vi.fn() }));
+
 import { DesktopHost } from '../src/main/bootstrap';
+import { readLibraryModel } from '../src/main/model-library';
 import { proactiveFailure } from '../src/shared/proactive-ipc';
 import type { ProactiveNoticeReady, ProactiveRequest } from '../src/shared/proactive-ipc';
 
@@ -211,6 +215,55 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     f = fixture();
   });
   afterEach(async () => { await f?.host.stop(); vi.useRealTimers(); });
+
+  it('serves only the bound pet model and revokes a pending read after an outfit change or reload', async () => {
+    const request = { characterId: 'aegir', outfitId: 'dorm-bunny' };
+    const channel = DESKTOP_IPC.modelOutfitRead;
+    const wardrobeSnapshot = (revision: number, outfitId: string): AppSnapshot => ({
+      ...snapshot(),
+      revision,
+      pets: snapshot().pets.map(pet => pet.petId === 'pet-a' ? { ...pet, characterId: request.characterId, outfitId } : pet),
+    });
+    f.snapshot(wardrobeSnapshot(1, request.outfitId));
+    const pet = electronMock.windows.at(-1);
+    const handler = electronMock.handlers.get(channel)!;
+    const load = vi.mocked(readLibraryModel);
+    const resourcesPath = join(tmpdir(), 'mock-pet-resources');
+    const original = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const model = { ok: true, data: new Uint8Array([0x67, 0x6c, 0x54, 0x46]).buffer } as const;
+    try {
+      await expect(f.call(channel, request)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      await expect(handler(f.event(pet, { url: pet.webContents.url }), request)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      await expect(f.callFrom(pet, channel, { ...request, characterId: 'anchorage' })).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      await expect(f.callFrom(pet, channel, { ...request, outfitId: 'island-00' })).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      await expect(f.callFrom(pet, channel, { ...request, path: 'model.glb' })).resolves.toEqual({ ok: false, code: 'INVALID_REQUEST' });
+      await expect(f.callFrom(pet, channel, request, 'model.glb')).resolves.toEqual({ ok: false, code: 'INVALID_REQUEST' });
+      expect(load).not.toHaveBeenCalled();
+
+      load.mockResolvedValueOnce(model);
+      await expect(f.callFrom(pet, channel, request)).resolves.toEqual(model);
+      expect(load).toHaveBeenCalledExactlyOnceWith(join(resourcesPath, 'model-library'), request);
+
+      let finish!: (result: ModelOutfitReadResult) => void;
+      const pauseRead = () => new Promise<ModelOutfitReadResult>(resolve => { finish = resolve; });
+      load.mockImplementationOnce(pauseRead);
+      const beforeOutfitChange = f.callFrom(pet, channel, request);
+      f.snapshot(wardrobeSnapshot(2, 'island-00'));
+      finish(model);
+      await expect(beforeOutfitChange).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+
+      load.mockImplementationOnce(pauseRead);
+      const beforeReload = f.callFrom(pet, channel, { ...request, outfitId: 'island-00' });
+      pet.reload();
+      finish(model);
+      await expect(beforeReload).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+    } finally {
+      load.mockReset();
+      if (original) Object.defineProperty(process, 'resourcesPath', original);
+      else Reflect.deleteProperty(process, 'resourcesPath');
+    }
+  });
 
   it('moves only the current leased pet across a negative-origin display and saves on release', async () => {
     const gestureId = '3065c68a-860d-4359-a8cf-c3dd57ee9221';

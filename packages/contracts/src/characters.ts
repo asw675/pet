@@ -9,6 +9,7 @@ const stats = z.strictObject({ hp: nonnegative.max(1_000_000), atk: nonnegative.
   def: nonnegative.max(1_000_000), spd: nonnegative.max(1_000_000), luk: nonnegative.max(1_000_000) });
 
 export const characterCatalogVersionSchema = nonnegative.min(1);
+export const activePetLimit = 200;
 export const characterProfessionSchema = z.enum(['MAGE', 'RANGER', 'MECHANICAL_SUPPORT']);
 export const characterAvailabilitySchema = z.enum([
   'AVAILABLE', 'ALREADY_OWNED', 'CAPACITY_REACHED', 'UNMET_REQUIREMENT', 'INSUFFICIENT_COINS',
@@ -16,6 +17,7 @@ export const characterAvailabilitySchema = z.enum([
 
 const characterUnlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('STARTER') }),
+  z.strictObject({ kind: z.literal('FREE') }),
   z.strictObject({ kind: z.literal('EXPLORATION_COINS'), requiredSettledTrips: nonnegative.min(1), coinCost: nonnegative }),
 ]);
 
@@ -43,7 +45,7 @@ export const characterCatalogRowSchema = z.strictObject({
   baseStats: stats.refine((value) => value.hp > 0, 'Base HP must be positive'),
   growthPerLevel: stats,
   unlock: characterUnlockSchema,
-  instances: z.array(ownedCharacterInstanceSchema).max(100),
+  instances: z.array(ownedCharacterInstanceSchema).max(activePetLimit),
   availability: characterAvailabilitySchema,
 }).superRefine((row, ctx) => {
   const ids = new Set(row.instances.map((instance) => instance.petId));
@@ -59,7 +61,7 @@ export const characterCatalogPageSchema = z.strictObject({
   catalogVersion: characterCatalogVersionSchema,
   settledTrips: nonnegative,
   walletCoins: nonnegative,
-  rows: z.array(characterCatalogRowSchema).max(100),
+  rows: z.array(characterCatalogRowSchema).max(activePetLimit),
 }).superRefine((page, ctx) => {
   const characters = new Set<string>();
   const pets = new Set<string>();
@@ -71,14 +73,14 @@ export const characterCatalogPageSchema = z.strictObject({
       pets.add(instance.petId);
     }
     if (row.instances.length === 0 && row.availability !== 'CAPACITY_REACHED') {
-      const expected = row.unlock.kind === 'STARTER' ? 'AVAILABLE'
+      const expected = row.unlock.kind !== 'EXPLORATION_COINS' ? 'AVAILABLE'
         : page.settledTrips < row.unlock.requiredSettledTrips ? 'UNMET_REQUIREMENT'
           : page.walletCoins < row.unlock.coinCost ? 'INSUFFICIENT_COINS' : 'AVAILABLE';
       if (row.availability !== expected) ctx.addIssue({ code: 'custom', path: ['rows', index, 'availability'],
         message: 'Acquisition availability contradicts the projected requirements' });
     }
   }
-  if (pets.size > 100) ctx.addIssue({ code: 'custom', path: ['rows'], message: 'Too many instances' });
+  if (pets.size > activePetLimit) ctx.addIssue({ code: 'custom', path: ['rows'], message: 'Too many instances' });
 });
 export type CharacterCatalogPage = z.infer<typeof characterCatalogPageSchema>;
 

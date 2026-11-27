@@ -838,10 +838,10 @@ describe('SQLite repository — retired character appearance migration', () => {
     const before = db.prepare('SELECT * FROM pet_progression ORDER BY pet_id').all();
     const repo = new SQLiteRepository(db, { persistent: false });
     repo.transaction(tx => {
-      expect(tx.getPet('pet-a')).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔·岛屿', legacyCharacterId: 'star-singer' });
+      expect(tx.getPet('pet-a')).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔', legacyCharacterId: 'star-singer' });
       expect(tx.getPet('pet-b')).toMatchObject({ characterId: 'aegir-dorm', nickname: '旅伴自定义昵称', legacyCharacterId: 'fluffy-ranger' });
       expect(tx.getPet('pet-c')).toMatchObject({ characterId: 'character-a', nickname: 'pinned pet' });
-      expect(tx.getPet(fixture.acquired.petId)).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔·岛屿',
+      expect(tx.getPet(fixture.acquired.petId)).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔',
         legacyCharacterId: 'nova', power: 28 });
       expect(tx.getPetAcquisition(fixture.acquired.petId)).toEqual(fixture.acquired);
       expect(tx.getCommandReceipt(fixture.acquireCommand.commandId)).toEqual(fixture.acquireCommand);

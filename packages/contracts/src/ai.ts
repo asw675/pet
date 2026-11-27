@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { activePetLimit } from '#characters';
 import { proactiveTriggerSchema } from '#proactive';
 import { aiQuickActionBindingSchema } from '#workspace';
 
@@ -159,7 +160,7 @@ const memoryRecordFields = {
 export const memoryRecordSchema = z.discriminatedUnion('scope', [
   z.strictObject({ ...memoryRecordFields, scope: z.literal('PRIVATE') }),
   z.strictObject({ ...memoryRecordFields, scope: z.literal('SHARED'),
-    recipientPetIds: z.array(id).min(1).max(100).refine(values => new Set(values).size === values.length, 'Duplicate memory recipient') }),
+    recipientPetIds: z.array(id).min(1).max(activePetLimit).refine(values => new Set(values).size === values.length, 'Duplicate memory recipient') }),
 ]).superRefine((record, ctx) => {
   if (record.updatedAt < record.createdAt || (record.expiresAt !== null && record.expiresAt <= record.createdAt)) {
     ctx.addIssue({ code: 'custom', path: ['createdAt'], message: 'Memory timestamps are inconsistent' });

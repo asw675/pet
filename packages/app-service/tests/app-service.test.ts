@@ -809,19 +809,19 @@ describe('historical CG acquisition and gallery projection', () => {
         sourceTripId: 'archived-trip', routeId: DEMO_ROUTE.routeId }, history: [],
     });
     if (result.kind !== 'OCCURRENCE') throw new Error('Missing archived occurrence fixture');
-    repo.savePet({ ...repo.getPet('pet-2')!, legacyCharacterId: characterId });
+    repo.savePet({ ...repo.getPet('pet-2')!, characterId: 'aegir-dorm', legacyCharacterId: characterId });
     repo.insertEventOccurrence(result.occurrence);
     const read = () => service.handleRequest({ schemaVersion: 1, requestId: 'read-archived-event',
       method: 'events/list', payload: { filter: 'ALL', offset: 0, limit: 20 } });
     expect(read()).toMatchObject({ ok: true, events: { rows: [
-      { characterId: 'aegir-dorm', status: 'PENDING', artState: 'UNAVAILABLE' },
+      { characterId: 'aegir', status: 'PENDING', artState: 'UNAVAILABLE' },
     ] } });
     const selected = command('archived-event-choice','EVENT_CHOOSE',
       { petId: 'pet-2', occurrenceId: result.occurrence.occurrenceId, choiceId: 'listen-to-story' },
       { expectedRevision: service.getSnapshot().revision });
     expect(service.dispatch(selected).ok).toBe(true);
-    expect(read()).toMatchObject({ ok: true, events: { rows: [{ characterId: 'aegir-dorm', status: 'RESOLVED' }] } });
-    expect(requestGallery(service, { ...galleryQuery, characterId: 'aegir-dorm' }).gallery.rows[0]).toMatchObject({
+    expect(read()).toMatchObject({ ok: true, events: { rows: [{ characterId: 'aegir', status: 'RESOLVED' }] } });
+    expect(requestGallery(service, { ...galleryQuery, characterId: 'aegir' }).gallery.rows[0]).toMatchObject({
       characterId, eventDefId: eventId, assetRef: { state: 'PINNED', characterId, assetVersion, assetHash },
     });
   });
@@ -852,7 +852,7 @@ describe('historical CG acquisition and gallery projection', () => {
     runtime.at += 15 * MINUTE;
     // The query catches up the due trip and reflects the authoritative unlock
     // with exactly the same revision as the snapshot in its response.
-    const result = requestGallery(service, { ...galleryQuery, filter: 'UNLOCKED', characterId: 'aegir-island' });
+    const result = requestGallery(service, { ...galleryQuery, filter: 'UNLOCKED', characterId: 'aegir' });
     expect(result.snapshot.pets[0]).toMatchObject({ presence: 'HOME', xp: 24 });
     expect(result.gallery.rows[0]).toMatchObject({ petId: 'pet-1', title: entry.title, hint: entry.hint,
       sourceTripId: tripId, unlockedAt: START + 15 * MINUTE, favorite: false, viewedAt: null,
@@ -941,7 +941,7 @@ describe('historical CG acquisition and gallery projection', () => {
 });
 
 describe('authoritative character catalog, acquisition and nickname', () => {
-  const acquireDorm = { characterId: 'aegir-dorm', catalogVersion: CHARACTER_CATALOG_VERSION };
+  const acquireDorm = { characterId: 'anchorage', catalogVersion: CHARACTER_CATALOG_VERSION };
 
   function withoutDorm(repo: MemoryRepository): void {
     repo.savePet({ ...repo.getPet('pet-2')!, characterId: 'unrecognized-legacy-template' });
@@ -951,16 +951,17 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     const { service, repo } = fixture();
     const result = requestCharacters(service);
     expect(result.snapshot).toMatchObject({ revision: 0, primaryPetId: 'pet-1', walletCoins: 0, pets: [
-      { petId: 'pet-1', characterId: 'aegir-island', nickname: '埃吉尔·岛屿', visibility: 'VISIBLE', presence: 'HOME', xp: 0, energy: 100 },
-      { petId: 'pet-2', characterId: 'aegir-dorm', nickname: '埃吉尔·宿舍', visibility: 'HIDDEN', presence: 'HOME', xp: 0, energy: 100 },
+      { petId: 'pet-1', characterId: 'aegir', nickname: '埃吉尔', visibility: 'VISIBLE', presence: 'HOME', xp: 0, energy: 100 },
+      { petId: 'pet-2', characterId: 'anchorage', nickname: '安克雷奇', visibility: 'HIDDEN', presence: 'HOME', xp: 0, energy: 100 },
     ] });
     expect(repo.state.pets.map(pet => pet.power)).toEqual([30, 25]);
     expect(repo.state.acquisitions).toEqual(['pet-1', 'pet-2'].map(petId => ({ petId, acquiredAt: START,
       origin: 'STARTER', catalogVersion: CHARACTER_CATALOG_VERSION, coinCost: 0, commandId: null })));
-    expect(result.characters.rows.map(row => [row.characterId, row.availability])).toEqual([
-      ['aegir-island','ALREADY_OWNED'], ['aegir-dorm','ALREADY_OWNED'],
+    expect(result.characters.rows.filter(row => row.instances.length).map(row => [row.characterId, row.availability]).sort()).toEqual([
+      ['aegir','ALREADY_OWNED'], ['anchorage','ALREADY_OWNED'],
     ]);
-    expect(result.characters.rows[0]?.instances).toEqual([{ petId: 'pet-1', nickname: '埃吉尔·岛屿', origin: 'STARTER', acquiredAt: START }]);
+    expect(result.characters.rows.find(row => row.characterId === 'aegir')?.instances)
+      .toEqual([{ petId: 'pet-1', nickname: '埃吉尔', origin: 'STARTER', acquiredAt: START }]);
     expect(repo.state.outbox).toEqual([]);
   });
 
@@ -970,16 +971,16 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     runtime.forcedPetId = 'pet-dorm-restored';
     repo.setWalletCoins(24);
     const ready = requestCharacters(service);
-    expect(ready.characters.rows.find(row => row.characterId === 'aegir-dorm')?.availability).toBe('AVAILABLE');
+    expect(ready.characters.rows.find(row => row.characterId === 'anchorage')?.availability).toBe('AVAILABLE');
     expect(ready.snapshot.walletCoins).toBe(24);
     const purchase = command('dorm-acquire', 'PET_ACQUIRE', acquireDorm, { expectedRevision: ready.snapshot.revision });
     const accepted = success(service.dispatch(purchase));
-    const newPet = accepted.pets.find(pet => pet.characterId === 'aegir-dorm')!;
-    expect(newPet).toMatchObject({ characterId: 'aegir-dorm', nickname: '埃吉尔·宿舍', visibility: 'HIDDEN', presence: 'HOME', activity: 'IDLE',
+    const newPet = accepted.pets.find(pet => pet.characterId === 'anchorage')!;
+    expect(newPet).toMatchObject({ characterId: 'anchorage', nickname: '安克雷奇', visibility: 'HIDDEN', presence: 'HOME', activity: 'IDLE',
       level: 1, xp: 0, revision: 0, energy: 100, healthPoints: 100, moodScore: 50, bond: 0 });
     expect(newPet.petId).not.toBe('pet-1');
     expect(newPet.petId).not.toBe('pet-2');
-    expect(accepted.pets.filter(pet => pet.characterId !== 'aegir-dorm')).toEqual(ready.snapshot.pets);
+    expect(accepted.pets.filter(pet => pet.characterId !== 'anchorage')).toEqual(ready.snapshot.pets);
     expect(accepted.primaryPetId).toBe(ready.snapshot.primaryPetId);
     expect(accepted.revision).toBe(ready.snapshot.revision + 1);
     expect(accepted.walletCoins).toBe(24);
@@ -991,8 +992,8 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     expect(service.dispatch(command('another-purchase', 'PET_ACQUIRE', acquireDorm))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
     expect(repo.state.wallet).toBe(24);
     expect(repo.state.acquisitions).toHaveLength(3);
-    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'aegir-dorm')).toMatchObject({ availability: 'ALREADY_OWNED',
-      instances: [{ petId: newPet.petId, nickname: '埃吉尔·宿舍', origin: 'GAME', acquiredAt: runtime.at }] });
+    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'anchorage')).toMatchObject({ availability: 'ALREADY_OWNED',
+      instances: [{ petId: newPet.petId, nickname: '安克雷奇', origin: 'GAME', acquiredAt: runtime.at }] });
   });
 
   it('rejects stale catalog/revision and unknown template identities without spending', () => {
@@ -1019,7 +1020,7 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     const page = requestCharacters(service).characters;
     expect(page.settledTrips).toBe(3);
     expect(page.walletCoins).toBe(0);
-    expect(page.rows.map(row => row.characterId)).toEqual(['aegir-island', 'aegir-dorm']);
+    expect(page.rows.map(row => row.characterId)).not.toContain('aegir-dorm');
     expect(service.dispatch(command('retired-acquire', 'PET_ACQUIRE', { ...acquireDorm, characterId: 'nova' })))
       .toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     expect(repo.state.pets).toHaveLength(2);
@@ -1068,7 +1069,7 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     expect(success(service.dispatch(rename))).toEqual(after);
     expect(success(service.dispatch(command('rename-no-op', 'PET_RENAME', { petId: 'pet-1', nickname: 'é 星咏' })))).toEqual(after);
     expect(repo.state.outbox.filter(entry => entry.event.type === 'PetRenamed')).toHaveLength(1);
-    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'aegir-island')?.instances[0]?.nickname).toBe('é 星咏');
+    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'aegir')?.instances[0]?.nickname).toBe('é 星咏');
   });
 
   it('rejects whitespace-only or control-character nicknames and missing pets', () => {
@@ -1095,9 +1096,9 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     const service = new AppService(reopened, runtime, false);
     const result = requestCharacters(service);
     expect(result.snapshot.pets.find(pet => pet.petId === 'pet-2')).toMatchObject({ characterId: 'retired-character', nickname: '历史角色' });
-    expect(result.characters.rows.find(row => row.characterId === 'aegir-island')?.instances)
-      .toEqual([{ petId: 'pet-1', nickname: '埃吉尔·岛屿', acquiredAt: null, origin: 'LEGACY' }]);
-    expect(result.characters.rows.find(row => row.characterId === 'aegir-dorm')).toMatchObject({ availability: 'AVAILABLE', instances: [] });
+    expect(result.characters.rows.find(row => row.characterId === 'aegir')?.instances)
+      .toEqual([{ petId: 'pet-1', nickname: '埃吉尔', acquiredAt: null, origin: 'LEGACY' }]);
+    expect(result.characters.rows.find(row => row.characterId === 'anchorage')).toMatchObject({ availability: 'AVAILABLE', instances: [] });
     expect(reopened.state.acquisitions).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ function toggleVisibility() {
       <span class="art-stars" aria-hidden="true">✧　⋆　✧</span>
       <span v-if="primary" class="primary-badge"><Icon name="spark" />主宠</span>
       <div class="portrait-frame" aria-hidden="true">
-        <PetPortrait :character-id="pet.characterId" :sleeping="pet.activity === 'REST' || pet.activity === 'SLEEP'"
+        <PetPortrait :character-id="pet.characterId" :outfit-id="pet.outfitId" :sleeping="pet.activity === 'REST' || pet.activity === 'SLEEP'"
           :away="pet.presence !== 'HOME'" :paused="!store.ready || !!store.snapshot?.pausedRender || !!store.snapshot?.doNotDisturb" />
       </div>
       <span class="art-caption">角色 · {{ pet.presence === 'HOME' ? '在家' : '旅途中' }}</span>

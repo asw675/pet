@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { cgMarkViewedPayloadSchema, cgSetFavoritePayloadSchema, galleryPageSchema, galleryQuerySchema } from '#gallery';
-import { characterCatalogPageSchema, petAcquirePayloadSchema, petRenamePayloadSchema } from '#characters';
+import { activePetLimit, characterCatalogPageSchema, petAcquirePayloadSchema, petRenamePayloadSchema } from '#characters';
 import { equipmentEquipPayloadSchema, equipmentUnequipPayloadSchema, equipmentUpgradePayloadSchema,
   equipmentSalvagePayloadSchema, inventoryPageSchema, inventoryQuerySchema, itemUsePayloadSchema, shopPurchasePayloadSchema } from '#inventory';
 import { activeTravelMatchesSnapshot, activeTravelPageSchema, tripPreparationPayloadSchema, travelCatalogSchema, travelPreviewSchema, travelReportsPageSchema, travelReportsQuerySchema } from '#travel';
@@ -63,6 +63,8 @@ export const petSnapshotSchema = z.strictObject({
   trip: tripSnapshotSchema.optional(),
   skillSlots: petSkillSlotsSchema.optional(),
   availableSkills: battleSkillLoadoutSchema.optional(),
+  outfitId: idSchema.optional(),
+  mergedIntoPetId: idSchema.optional(),
 }).superRefine((pet, context) => {
   if ((pet.skillSlots === undefined) !== (pet.availableSkills === undefined)
     || (pet.skillSlots?.some(skill => skill !== null && !pet.availableSkills?.includes(skill)) ?? false)) {
@@ -89,7 +91,8 @@ export type PetSnapshot = z.infer<typeof petSnapshotSchema>;
 export const appSnapshotSchema = z.strictObject({
   revision: revisionSchema,
   primaryPetId: idSchema.nullable(),
-  pets: z.array(petSnapshotSchema).max(100),
+  pets: z.array(petSnapshotSchema).max(activePetLimit),
+  archivedPets: z.array(petSnapshotSchema).max(100).optional(),
   walletCoins: nonnegativeIntegerSchema,
   doNotDisturb: z.boolean(),
   pausedRender: z.boolean(),
@@ -100,6 +103,17 @@ export const appSnapshotSchema = z.strictObject({
       context.addIssue({ code: 'custom', path: ['pets', index, 'petId'], message: 'Duplicate pet ID' });
     }
     petIds.add(pet.petId);
+    if (pet.mergedIntoPetId !== undefined) {
+      context.addIssue({ code: 'custom', path: ['pets', index], message: 'Active pet cannot be archived' });
+    }
+  }
+  const archiveIds = new Set<string>();
+  for (const [index, pet] of (app.archivedPets ?? []).entries()) {
+    if (petIds.has(pet.petId) || archiveIds.has(pet.petId) || pet.visibility !== 'HIDDEN'
+      || !pet.mergedIntoPetId || !app.pets.some(active => active.petId === pet.mergedIntoPetId && active.characterId === pet.characterId)) {
+      context.addIssue({ code: 'custom', path: ['archivedPets', index], message: 'Invalid merged pet history' });
+    }
+    archiveIds.add(pet.petId);
   }
   if (app.primaryPetId !== null && !petIds.has(app.primaryPetId)) {
     context.addIssue({ code: 'custom', path: ['primaryPetId'], message: 'Primary pet is not in the snapshot' });
@@ -123,6 +137,9 @@ export type ModeFlag = z.infer<typeof modeFlagSchema>;
 export const domainCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...commandFields, type: z.literal('PET_ACQUIRE'), payload: petAcquirePayloadSchema }),
   z.strictObject({ ...commandFields, type: z.literal('PET_RENAME'), payload: petRenamePayloadSchema }),
+  z.strictObject({
+    ...commerceCommandFields, type: z.literal('PET_SET_OUTFIT'), payload: z.strictObject({ petId: idSchema, outfitId: idSchema }),
+  }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('SHOP_PURCHASE'), payload: shopPurchasePayloadSchema }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('EQUIPMENT_EQUIP'), payload: equipmentEquipPayloadSchema }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('EQUIPMENT_UNEQUIP'), payload: equipmentUnequipPayloadSchema }),
@@ -308,10 +325,12 @@ const travelPreviewSuccessSchema = snapshotSuccessSchema.extend({ travelPreview:
   });
 const travelReportsSuccessSchema = snapshotSuccessSchema.extend({ travelReports: travelReportsPageSchema })
   .refine((result) => result.travelReports.revision === result.snapshot.revision
-    && result.travelReports.rows.every((report) => result.snapshot.pets.some((pet) => pet.petId === report.petId)), 'Travel reports must belong to current snapshot');
+    && result.travelReports.rows.every((report) => [...result.snapshot.pets, ...(result.snapshot.archivedPets ?? [])]
+      .some((pet) => pet.petId === report.petId)), 'Travel reports must belong to current snapshot');
 const eventsSuccessSchema = snapshotSuccessSchema.extend({ events: eventPageSchema })
   .refine((result) => result.events.revision === result.snapshot.revision && result.events.rows.every((event) =>
-    result.snapshot.pets.some((pet) => pet.petId === event.petId && pet.characterId === event.characterId)), 'Events must belong to current snapshot');
+    [...result.snapshot.pets, ...(result.snapshot.archivedPets ?? [])]
+      .some((pet) => pet.petId === event.petId && pet.characterId === event.characterId)), 'Events must belong to current snapshot');
 
 // Old snapshot and persistent command result shape stays exactly as before.
 // The gallery query has a distinct closed success shape plus the same snapshot.

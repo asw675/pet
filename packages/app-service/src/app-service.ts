@@ -11,7 +11,8 @@ import {
   TRIP_ROUND_DEFEAT_HEALTH_COST10, TRIP_RULES_VERSION,
 } from '@pet-desktop/domain';
 import type { RewardDraft, TripAdvanceResult, TripFact } from '@pet-desktop/domain';
-import { CHARACTER_CATALOG_VERSION, evaluateCharacterAcquisition, findCharacterBattleProfile, normalizeCharacterNickname } from '@pet-desktop/domain/character-catalog';
+import { CHARACTER_CATALOG_VERSION, canonicalCharacterId, evaluateCharacterAcquisition, findCharacterBattleProfile,
+  getCharacterOutfits, getPetOutfitId, normalizeCharacterNickname } from '@pet-desktop/domain/character-catalog';
 import { BATTLE_SKILLS_V3, BATTLE_SKILL_DETAILS, battleSkillForProfession } from '@pet-desktop/domain/battle-v3';
 import { advanceHomeState, interactHome } from '@pet-desktop/domain/home-simulation';
 import type { HomeSimulationState } from '@pet-desktop/domain/home-simulation';
@@ -259,18 +260,21 @@ export class AppService {
 
   private snapshot(state: TransactionState): AppSnapshot {
     const trips = state.tx.listTrips();
-    const pets = state.tx.listPets().sort((a, b) => compareIds(a.petId, b.petId)).map((pet): PetSnapshot => {
+    const projected = state.tx.listPets().sort((a, b) => compareIds(a.petId, b.petId)).map((pet): PetSnapshot => {
       const active = trips.find((trip) => trip.snapshot.petId === pet.petId && trip.status === 'TRAVELING');
       const previous = trips.filter((trip) => trip.snapshot.petId === pet.petId && trip.status === 'SETTLED')
         .sort((a, b) => (b.checkpoint.actualReturnedAt ?? 0) - (a.checkpoint.actualReturnedAt ?? 0)
           || compareIds(b.snapshot.tripId, a.snapshot.tripId))[0];
       const trip = active ?? previous;
+      const outfitId = getPetOutfitId(pet.characterId, pet.outfitId);
       return {
-        petId: pet.petId, characterId: pet.characterId, nickname: pet.nickname,
+        petId: pet.petId, characterId: canonicalCharacterId(pet.characterId), nickname: pet.nickname,
         presence: pet.presence, activity: pet.activity, mood: pet.mood, healthStatus: pet.healthStatus,
         visibility: pet.visibility, moodScore: pet.moodScore10 / 10, healthPoints: pet.healthPoints10 / 10,
         energy: pet.energy10 / 10, bond: pet.bond10 / 10, level: levelForXp(pet.xp), xp: pet.xp,
         revision: pet.revision,
+        ...(outfitId ? { outfitId } : {}),
+        ...(pet.mergedIntoPetId ? { mergedIntoPetId: pet.mergedIntoPetId } : {}),
         ...petSkillSetup(state.tx, pet, levelForXp(pet.xp)),
         ...(trip === undefined ? {} : { trip: {
           tripId: trip.snapshot.tripId, routeId: trip.snapshot.routeId, status: trip.status,
@@ -281,8 +285,11 @@ export class AppService {
         } }),
       };
     });
+    const pets = projected.filter(pet => !pet.mergedIntoPetId);
+    const archivedPets = projected.filter(pet => !!pet.mergedIntoPetId);
     const { revision, primaryPetId, doNotDisturb, pausedRender } = state.preferences;
     return appSnapshotSchema.parse({ revision, primaryPetId, doNotDisturb, pausedRender, pets,
+      ...(archivedPets.length > 0 ? { archivedPets } : {}),
       walletCoins: state.tx.getWalletCoins() });
   }
 
@@ -347,7 +354,7 @@ export class AppService {
     // at its verified actual returnedAt rather than at departure or the final
     // catch-up target. Still-away pets accrue no HOME needs.
     for (const pet of tx.listPets().sort((a, b) => compareIds(a.petId, b.petId))) {
-      if (pet.presence !== 'HOME') continue;
+      if (pet.presence !== 'HOME' || pet.mergedIntoPetId) continue;
       const home = readHomeState(tx, pet, state.preferences.logicalTime);
       this.persistHomeProjection(state, pet, advanceHomeState(home, targetTime));
     }
@@ -355,7 +362,9 @@ export class AppService {
     // single durable opportunity; a no-event is recorded just like a hit.
     if (this.eventPolicy !== false) {
       const ctx = this.eventMutation(state);
-      for (const pet of tx.listPets().sort((a, b) => compareIds(a.petId, b.petId))) triggerDaily(ctx, pet, targetTime);
+      for (const pet of tx.listPets().sort((a, b) => compareIds(a.petId, b.petId))) {
+        if (!pet.mergedIntoPetId) triggerDaily(ctx, pet, targetTime);
+      }
     }
   }
 
@@ -402,7 +411,7 @@ export class AppService {
     tx.updateTrip(updated);
     tx.savePet(updatedPet);
     if (transition) tx.saveHomeSchedule(scheduleFromHome(transition));
-    if (updated.status === 'SETTLED') triggerEvent(this.eventMutation(state, true), updatedPet, 'TRIP_RETURNED',
+    if (updated.status === 'SETTLED' && !updatedPet.mergedIntoPetId) triggerEvent(this.eventMutation(state, true), updatedPet, 'TRIP_RETURNED',
       updated.snapshot.tripId, updated.checkpoint.actualReturnedAt!, { sourceTripId: updated.snapshot.tripId, routeId: updated.snapshot.routeId });
     return updated;
   }
@@ -446,6 +455,11 @@ export class AppService {
     }
     if (!equalJson(sortedRewards(tx.listRewards(tripId)), sortedRewards(lines))) {
       throw new Error('Committed ledger does not match the verified reward draft');
+    }
+    if (pet.mergedIntoPetId && rewards.xp > 0) {
+      const active = tx.getPet(pet.mergedIntoPetId);
+      if (!active || active.mergedIntoPetId) throw new Error('Merged pet history has no active owner');
+      tx.savePet({ ...active, xp: addNonnegative(active.xp, rewards.xp), revision: addNonnegative(active.revision, 1) });
     }
     const level = levelForXp(updatedPet.xp);
     if (level !== previousLevel) {
@@ -537,11 +551,26 @@ export class AppService {
     }
     const pet = tx.getPet(command.payload.petId);
     if (pet === null) return failure('NOT_FOUND', 'The pet does not exist.');
+    if (pet.mergedIntoPetId && command.type !== 'TRIP_REPORT_READ' && command.type !== 'TRIP_RECALL'
+      && command.type !== 'CG_SET_FAVORITE' && command.type !== 'CG_MARK_VIEWED' && command.type !== 'EVENT_CHOOSE') {
+      return failure('BUSINESS_RULE', 'This pet now belongs to the merged character history.');
+    }
     const updatePet = (changes: Partial<PetRecord>): void => {
       tx.savePet({ ...pet, ...changes, revision: addNonnegative(pet.revision, 1) });
       this.revise(state);
     };
     switch (command.type) {
+      case 'PET_SET_OUTFIT': {
+        const { outfitId } = command.payload;
+        if (!getCharacterOutfits(pet.characterId).some(outfit => outfit.outfitId === outfitId)) {
+          return failure('NOT_FOUND', 'The outfit does not belong to this pet.');
+        }
+        if (getPetOutfitId(pet.characterId, pet.outfitId) !== outfitId) {
+          updatePet({ outfitId });
+          this.event(state, 'PetOutfitChanged', pet.petId, command.commandId, at, { petId: pet.petId, outfitId });
+        }
+        return;
+      }
       case 'PET_SET_SKILL': {
         const setup = petSkillSetup(tx, pet, levelForXp(pet.xp));
         if (!setup) return failure('BUSINESS_RULE', 'Skills are unavailable for this pet.');
@@ -610,7 +639,7 @@ export class AppService {
           if (pet.presence !== 'HOME' || pet.visibility !== 'VISIBLE' || preferences.doNotDisturb) {
             return failure('BUSINESS_RULE', 'The current desktop pet must be visible and at home.');
           }
-          const candidates = tx.listPets().filter(other => other.petId !== pet.petId && other.presence === 'HOME')
+          const candidates = tx.listPets().filter(other => !other.mergedIntoPetId && other.petId !== pet.petId && other.presence === 'HOME')
             .sort((left, right) => compareIds(left.petId, right.petId));
           if (candidates.length === 0) return;
           target = candidates[(this.runtime.seed() >>> 0) % candidates.length]!;
@@ -805,7 +834,7 @@ export class AppService {
       const state = this.state(tx);
       this.advanceAll(state);
       const pet = tx.getPet(input.petId);
-      if (!pet) return failure('NOT_FOUND', 'The pet does not exist.');
+      if (!pet || pet.mergedIntoPetId) return failure('NOT_FOUND', 'The pet does not exist.');
       const snapshot = this.snapshot(state);
       return { ok: true, snapshot, travelPreview: prepareTravel(tx, pet, input, snapshot.revision).preview };
     });

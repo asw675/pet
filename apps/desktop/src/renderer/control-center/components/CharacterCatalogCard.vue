@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { CharacterCatalogPage, CharacterCatalogRow } from '@pet-desktop/contracts';
 import { canOfferAcquisition, characterCoinCost } from '../../shared/character-view-policy';
+import { modelCharacter } from '../../asset-packs/model-outfit-portraits';
 import PetPortrait from '../../shared/PetPortrait.vue';
 import Icon from './Icon.vue';
 
@@ -9,6 +10,7 @@ const props = defineProps<{ row: CharacterCatalogRow; catalog: CharacterCatalogP
 const emit = defineEmits<{ acquire: [characterId: string] }>();
 const eligible = computed(() => canOfferAcquisition(props.row, props.catalog));
 const cost = computed(() => characterCoinCost(props.row));
+const outfitCount = computed(() => modelCharacter(props.row.characterId)?.outfits.length);
 const availabilityText = computed(() => {
   switch (props.row.availability) {
     case 'AVAILABLE': return eligible.value ? '可以领取' : '状态待核验';
@@ -31,7 +33,7 @@ function acquire(): void { if (props.allowCommands && eligible.value) emit('acqu
       <div class="art-motif" aria-hidden="true">✧</div>
       <div class="template-portrait" aria-hidden="true"><PetPortrait :character-id="row.characterId" :paused="paused" /></div>
       <span class="template-availability" :class="{ 'template-available': eligible }">{{ availabilityText }}</span>
-      <span class="template-art-caption">{{ row.species }} · {{ row.professionLabel }}</span>
+      <span class="template-art-caption">{{ row.species }} · {{ row.professionLabel }}<template v-if="outfitCount"> · {{ outfitCount }} 套服装</template></span>
     </div>
     <div class="template-content">
       <header class="template-heading"><div><span class="eyebrow">角色模板 · {{ row.species }}</span><h3>{{ row.displayName }}</h3></div><span class="subtle-tag">{{ row.professionLabel }}</span></header>
@@ -50,6 +52,7 @@ function acquire(): void { if (props.allowCommands && eligible.value) emit('acqu
         <template v-if="row.unlock.kind === 'STARTER'">
           <p>初始角色 · 免费取得（0 游戏金币）</p>
         </template>
+        <p v-else-if="row.unlock.kind === 'FREE'">可免费添加为伙伴</p>
         <template v-else>
           <p class="template-unlock-line"><Icon name="coin" /><strong>{{ cost }} 游戏金币</strong><span>当前余额 {{ catalog.walletCoins }}</span></p>
           <div class="template-progress-label"><span>探索结算次数</span><strong>{{ catalog.settledTrips }} / {{ row.unlock.requiredSettledTrips }}</strong></div>

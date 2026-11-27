@@ -5,7 +5,7 @@ export const CHARACTER_PACK_SCHEMA_VERSION = 1 as const;
 
 export const characterPackLimits = Object.freeze({
   fileBytes: 16 * 1024 * 1024,
-  glbBytes: 24 * 1024 * 1024,
+  glbBytes: 32 * 1024 * 1024,
   packBytes: 64 * 1024 * 1024,
   files: 256,
   textureEdge: 2048,

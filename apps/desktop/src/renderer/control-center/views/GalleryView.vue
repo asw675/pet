@@ -9,6 +9,7 @@ import type { CgAssetResult } from '../../cg-assets/registry';
 import { confirmedViewPayload, exactGalleryRow, returnedGalleryMatchesQuery, usableGalleryPage } from '../../cg-assets/gallery-view-policy';
 import type { StampedGalleryPage } from '../../cg-assets/gallery-view-policy';
 import { routeName } from '../../shared/presentation';
+import { historyPets } from '../../shared/history-owners';
 import { useAppStore } from '../../shared/store';
 import CgGalleryCard from '../components/CgGalleryCard.vue';
 import Icon from '../components/Icon.vue';
@@ -32,7 +33,7 @@ const rarities: readonly { value: GalleryRarity; label: string }[] = [
   { value: 'EPIC', label: '史诗' }, { value: 'LEGENDARY', label: '传说' },
 ];
 
-const petOptions = computed(() => store.snapshot?.pets ?? []);
+const petOptions = computed(() => historyPets(store.snapshot));
 const routesSeen = ref<string[]>([]);
 const eventsSeen = ref<string[]>([]);
 const options = (...sets: readonly (readonly string[])[]) => [...new Set(sets.flat().filter(Boolean))].sort();
@@ -262,7 +263,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeScene(); });
       <button v-for="item in filters" :key="item.value" type="button" class="button button-secondary" :class="{ chosen: filter === item.value }" :aria-pressed="filter === item.value" @click="filter = item.value">{{ item.label }}</button>
     </div>
     <div class="gallery-fields">
-      <label>宠物 <select v-model="petFilter"><option value="">全部伙伴</option><option v-for="pet in petOptions" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}</option></select></label>
+      <label>宠物 <select v-model="petFilter"><option value="">全部伙伴</option><option v-for="pet in petOptions" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}{{ pet.mergedIntoPetId ? '（合并前记录）' : '' }}</option></select></label>
       <label>角色 <select v-model="characterFilter"><option value="">全部角色</option><option v-for="character in characterOptions" :key="character.characterId" :value="character.characterId">{{ character.displayName }}</option></select></label>
       <label>路线 <select v-model="routeFilter"><option value="">全部路线</option><option v-for="route in routeOptions" :key="route" :value="route">{{ routeName(route) }}</option></select></label>
       <label>事件 <select v-model="eventFilter"><option value="">全部事件</option><option v-for="event in eventOptions" :key="event" :value="event">{{ eventName(event) }}</option></select></label>

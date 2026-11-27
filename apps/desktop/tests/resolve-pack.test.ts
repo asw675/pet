@@ -99,10 +99,10 @@ const modelFile = (extra: Record<string, unknown> = {}) => ({
 });
 const encode = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 
-function minimalGlb(changes: Record<string, unknown> = {}): Uint8Array {
+function minimalGlb(changes: Record<string, unknown> = {}, binary = Buffer.alloc(36)): Uint8Array {
   const document = JSON.stringify({
     asset: { version: '2.0' },
-    buffers: [{ byteLength: 36 }],
+    buffers: [{ byteLength: binary.length }],
     bufferViews: [{ buffer: 0, byteLength: 36 }],
     accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
@@ -111,15 +111,16 @@ function minimalGlb(changes: Record<string, unknown> = {}): Uint8Array {
     ...changes,
   });
   const json = Buffer.from(document.padEnd(Math.ceil(Buffer.byteLength(document) / 4) * 4));
-  const contents = Buffer.alloc(28 + json.length + 36);
+  const contents = Buffer.alloc(28 + json.length + binary.length);
   contents.write('glTF', 0);
   contents.writeUInt32LE(2, 4);
   contents.writeUInt32LE(contents.length, 8);
   contents.writeUInt32LE(json.length, 12);
   contents.write('JSON', 16);
   json.copy(contents, 20);
-  contents.writeUInt32LE(36, 20 + json.length);
+  contents.writeUInt32LE(binary.length, 20 + json.length);
   contents.write('BIN\0', 24 + json.length);
+  binary.copy(contents, 28 + json.length);
   return new Uint8Array(contents);
 }
 
@@ -143,9 +144,30 @@ describe('GLB pack data', () => {
     await expect(resolvePack(f.manifest, f.source, options)).rejects.toMatchObject({ code: 'NO_STATIC_FALLBACK' });
   });
 
+  it('validates the bounds and ordering of sparse morph target indices', async () => {
+    const binary = Buffer.alloc(64);
+    const changes = {
+      bufferViews: [{ buffer: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 2 },
+        { buffer: 0, byteOffset: 40, byteLength: 24 }],
+      accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+        { componentType: 5126, count: 3, type: 'VEC3', sparse: { count: 2, indices: { bufferView: 1, componentType: 5121 },
+          values: { bufferView: 2 } } }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, targets: [{ POSITION: 1 }] }] }],
+    };
+    const f = glbFixture(minimalGlb(changes, binary));
+    for (const [first, second] of [[0, 2], [1, 1], [0, 3]]) {
+      binary.set([first!, second!], 36);
+      f.setFile(path, minimalGlb(changes, binary));
+      const resolved = resolvePack(f.manifest, f.source, options);
+      if (second === 2) await expect(resolved).resolves.toHaveProperty('variants[0].renderer', 'gltf');
+      else await expect(resolved).rejects.toMatchObject({ code: 'INVALID_GLTF' });
+    }
+  });
+
   it.each([
     ['external buffers', { buffers: [{ byteLength: 36, uri: 'https://invalid.example/model.bin' }] }],
     ['node cycles', { nodes: [{ mesh: 0, children: [1] }, { children: [0] }] }],
+    ['an extension other than a built-in UV transform', { extensionsUsed: ['KHR_draco_mesh_compression'] }],
     ['out-of-range accessors', { accessors: [{ bufferView: 0, componentType: 5126, count: 4, type: 'VEC3' }] }],
   ] as const)('rejects GLBs with %s even when their manifest hash matches', async (_case, changes) => {
     const f = glbFixture(minimalGlb(changes));

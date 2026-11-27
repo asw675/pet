@@ -6,6 +6,7 @@ import type {
   AuthorizedMemoryContext, ChatMessage, MemoryCandidateDraft, MemoryRecord, MemoryScope,
   MemoryType, PendingMemoryCandidate,
 } from '@pet-desktop/contracts/ai';
+import { MAX_OWNED_PETS } from '@pet-desktop/domain/character-catalog';
 
 /** Bounded policy, not a persistence store, model, FTS index or authority to
  * confirm/modify/grant a memory. The caller must authenticate user decisions,
@@ -15,7 +16,7 @@ export const memoryPolicyLimits = Object.freeze({
   recordsToConsider: 512,
   pendingToConsider: 512,
   sourceMessages: 16,
-  ownedPets: 100,
+  ownedPets: MAX_OWNED_PETS,
   lexicalTerms: 128,
 });
 

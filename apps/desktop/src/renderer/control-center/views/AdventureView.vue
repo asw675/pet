@@ -154,7 +154,7 @@ onBeforeUnmount(() => { disposed = true; closeConfirmation(true); });
             <option v-for="pet in pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }} · Lv.{{ pet.level }} · {{ petStatus(pet) }}</option>
           </select>
           <div v-if="selectedPet" class="travel-pet-summary">
-            <span class="mini-portrait" aria-hidden="true"><PetPortrait :character-id="selectedPet.characterId" :paused="true" :away="selectedPet.presence !== 'HOME'" /></span>
+            <span class="mini-portrait" aria-hidden="true"><PetPortrait :character-id="selectedPet.characterId" :outfit-id="selectedPet.outfitId" :paused="true" :away="selectedPet.presence !== 'HOME'" /></span>
             <div><strong>{{ selectedPet.nickname }}</strong><p class="small muted">{{ petStatus(selectedPet) }} · 实例 {{ selectedPet.petId }}</p><p class="small muted">精力 {{ selectedPet.energy }}/100 · 健康 {{ selectedPet.healthPoints }}/100</p></div>
           </div>
           <p v-else class="side-empty">请先领取角色，再准备出发。</p>

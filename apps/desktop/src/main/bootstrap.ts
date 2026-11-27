@@ -10,6 +10,8 @@ import { hostShortcutIds } from '@pet-desktop/contracts/host-shortcuts';
 import { inspectVoiceAudio } from '@pet-desktop/contracts/voice';
 import { version as appVersion } from '../../package.json';
 import { characterPackRequestSchema } from '../shared/character-pack-ipc';
+import { modelOutfitRequestSchema, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
+import { readLibraryModel } from './model-library';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
 import { CharacterPackStoreError, InstalledCharacterPacks } from './installed-character-packs';
 import { DESKTOP_IPC, petDragRequestSchema, petVisualReadySchema } from '../shared/protocol';
@@ -323,6 +325,7 @@ export class DesktopHost {
 
   private registerIpc(): void {
     ipcMain.handle(DESKTOP_IPC.characterPackRequest, (event, ...args: unknown[]) => this.handleCharacterPack(event, args));
+    ipcMain.handle(DESKTOP_IPC.modelOutfitRead, (event, ...args: unknown[]) => this.handleModelOutfit(event, args));
     ipcMain.handle(DESKTOP_IPC.request, (event, ...args: unknown[]) => {
       const { record, sender } = this.senderOf(event);
       const activePetRevision = record !== undefined && this.isActivePet(record) && record.window.isVisible()
@@ -460,6 +463,25 @@ export class DesktopHost {
     try{const result=await this.getWorkspaceHost().handle(request,this.quickSender(stamp));
       if(!result||!this.featureCurrent(stamp)||!workspaceResultMatches(request,result))return fail('SERVICE_UNAVAILABLE');return result;
     }catch{return fail('SERVICE_UNAVAILABLE');}
+  }
+
+  private async handleModelOutfit(event: IpcMainInvokeEvent, args: unknown[]): Promise<ModelOutfitReadResult> {
+    const request = modelOutfitRequestSchema.safeParse(args[0]);
+    if (args.length !== 1 || !request.success) return { ok: false, code: 'INVALID_REQUEST' };
+    const { record, sender } = this.senderOf(event);
+    const identity = record?.pet?.identity;
+    if (!record || !identity || !authorizeSender(record.binding, sender, 'pet')) return { ok: false, code: 'FORBIDDEN' };
+    const { characterId, outfitId } = request.data;
+    const assignedOutfit = () => this.snapshot?.pets.find(pet => pet.petId === identity.petId
+      && pet.characterId === characterId)?.outfitId;
+    if (identity.characterId !== characterId || assignedOutfit() !== outfitId) return { ok: false, code: 'FORBIDDEN' };
+    const epoch = record.documentEpoch;
+    const root = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'model-library');
+    const result = await readLibraryModel(root, request.data);
+    const current = this.senderOf(event);
+    if (current.record !== record || record.documentEpoch !== epoch || assignedOutfit() !== outfitId
+      || !authorizeSender(record.binding, current.sender, 'pet')) return { ok: false, code: 'FORBIDDEN' };
+    return result;
   }
 
   private async handleCharacterPack(event: IpcMainInvokeEvent, args: unknown[]): Promise<CharacterPackResult> {

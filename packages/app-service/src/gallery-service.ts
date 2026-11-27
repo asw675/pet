@@ -1,6 +1,7 @@
 import { cgAssetRefSchema, galleryPageSchema } from '@pet-desktop/contracts';
 import type { GalleryPage, GalleryQuery, GalleryRow, LockedGalleryRow, PinnedCgAssetRef, UnlockedGalleryRow } from '@pet-desktop/contracts';
 import type { TripSnapshot } from '@pet-desktop/domain';
+import { canonicalCharacterId } from '@pet-desktop/domain/character-catalog';
 import { BUILTIN_CG_CATALOG, EVENT_CG_CATALOG, findBuiltinCg, findBuiltinEventCg } from '@pet-desktop/domain/cg-catalog';
 import type { CgCatalogEntry } from '@pet-desktop/domain/cg-catalog';
 import type { AppTransaction, CgUnlock, EventCgUnlock, PetRecord, TripCgAssetPin } from './ports.js';
@@ -121,7 +122,8 @@ export function findAnyCgUnlock(tx: AppTransaction, petId: string, cgId: string,
 function rowKey(row: { cgId: string; variant: string }): string { return JSON.stringify([row.cgId, row.variant]); }
 
 function matches(pet: PetRecord, row: GalleryRow, query: GalleryQuery): boolean {
-  if (query.characterId !== undefined && pet.characterId !== query.characterId && row.characterId !== query.characterId) return false;
+  if (query.characterId !== undefined && canonicalCharacterId(pet.characterId) !== query.characterId
+    && pet.characterId !== query.characterId && row.characterId !== query.characterId) return false;
   if (query.routeId !== undefined && row.routeId !== query.routeId) return false;
   if (query.eventDefId !== undefined && row.eventDefId !== query.eventDefId) return false;
   if (query.rarity !== undefined && row.rarity !== query.rarity) return false;

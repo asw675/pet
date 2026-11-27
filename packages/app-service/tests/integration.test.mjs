@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import { activeTravelIpcResultSchema, resultMatchesMethod } from '@pet-desktop/contracts';
 import { AppService } from '../src/app-service.ts';
 import { verifyMigrationBackup } from '../src/migration-backup.ts';
-import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, SQLiteRepository, SCHEMA_VERSION } from '../src/sqlite-repository.ts';
+import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_006, SQLiteRepository, SCHEMA_VERSION } from '../src/sqlite-repository.ts';
 import { advanceTrip, createTripCheckpoint, createTripSnapshot, DEMO_ROUTE } from '@pet-desktop/domain';
 import { findBuiltinCg } from '@pet-desktop/domain/cg-catalog';
-import { CHARACTER_CATALOG_VERSION } from '@pet-desktop/domain/character-catalog';
+import { CHARACTER_CATALOG_VERSION, findCharacterDefinition } from '@pet-desktop/domain/character-catalog';
+import { modelRoster } from '@pet-desktop/domain/model-roster';
 import { HOME_RULES, advanceHomeState } from '@pet-desktop/domain/home-simulation';
 import { ITEM_CATALOG_VERSION } from '@pet-desktop/domain/item-catalog';
 import { findRouteDefinition, ROUTE_CATALOG_VERSION } from '@pet-desktop/domain/route-catalog';
@@ -16,6 +17,7 @@ import { cumulativeXpAtLevel } from '@pet-desktop/domain/progression';
 import { EVENT_CATALOG } from '@pet-desktop/domain/event-catalog';
 import { selectEvent } from '@pet-desktop/domain/event-engine';
 import { eventSeed } from '../src/event-service.ts';
+import { createCharacterPet } from '../src/character-service.ts';
 
 const initialTime = 1_800_000_000_000;
 const minutes = (n) => n * 60_000;
@@ -90,6 +92,97 @@ function readEvents(service, query = {}) {
   expect(result.events.revision).toBe(result.snapshot.revision);
   return result;
 }
+
+describe.skipIf(!supported)('unified character outfits over real SQLite', () => {
+  it('can claim exactly one companion for every model-library character in a fresh save', () => {
+    const f = fixture();
+    let instance = f.open();
+    const initial = instance.service.getSnapshot();
+    const initialIds = new Set(initial.pets.map(pet => pet.characterId));
+    let current = initial;
+    for (const { characterId } of modelRoster) {
+      if (initialIds.has(characterId)) continue;
+      current = expectSuccess(f.request(instance.service, f.command('PET_ACQUIRE',
+        { characterId, catalogVersion: CHARACTER_CATALOG_VERSION }, undefined, current.revision)));
+    }
+    const expected = new Map(modelRoster.map(character => [character.characterId, character.defaultOutfitId]));
+    expect(current.walletCoins).toBe(initial.walletCoins);
+    expect(current.pets).toHaveLength(expected.size);
+    expect(new Map(current.pets.map(pet => [pet.characterId, pet.outfitId]))).toEqual(expected);
+    instance.close();
+    instance = f.open();
+    const result = instance.service.handleRequest({ schemaVersion: 1, requestId: 'all-catalog', method: 'characters/list', payload: {} });
+    expect(result.ok).toBe(true);
+    expect(result.characters.rows).toHaveLength(expected.size);
+    expect(result.characters.rows.every(row => row.availability === 'ALREADY_OWNED' && row.instances.length === 1)).toBe(true);
+  });
+
+  it('merges the desktop roles, preserves immutable history, and keeps the selected outfit on restart', () => {
+    const f = fixture();
+    const connection = new DatabaseSync(f.dbPath);
+    const repo = new SQLiteRepository(connection, { persistent: true });
+    const island = createCharacterPet(findCharacterDefinition('aegir-island'), 'pet-1', 'VISIBLE');
+    const dorm = createCharacterPet(findCharacterDefinition('aegir-dorm'), 'pet-2', 'HIDDEN');
+    repo.transaction(tx => {
+      tx.savePet({ ...island, xp: 150, bond10: 420 });
+      tx.savePet({ ...dorm, nickname: '我的埃吉尔', xp: 10 });
+      tx.savePreferences({ revision: 0, logicalTime: initialTime, primaryPetId: 'pet-2', doNotDisturb: false, pausedRender: false });
+    });
+    let oldSequence = 0;
+    const oldReceiptTrigger = MIGRATION_006.match(/CREATE TRIGGER validate_successful_departure_receipt[\s\S]+?END;/u)[0];
+    connection.exec(`DROP TRIGGER validate_successful_departure_receipt; ${oldReceiptTrigger}`);
+    const oldRepository = { transaction: action => repo.transaction(tx => action(new Proxy(tx, {
+      get(target, key) {
+        if (key === 'saveCommandReceipt') return receipt => target.saveCommandReceipt({ ...receipt,
+          outcome: { ...receipt.outcome, snapshot: { ...receipt.outcome.snapshot, pets: receipt.outcome.snapshot.pets.map(pet => {
+            const { outfitId, ...previousPet } = pet;
+            return { ...previousPet, characterId: pet.petId === 'pet-1' ? 'aegir-island' : 'aegir-dorm' };
+          }) } },
+        });
+        const value = target[key];
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }))), close: () => repo.close() };
+    const old = new AppService(oldRepository, { now: () => initialTime, seed: () => 8, createId: kind => `v16-${kind}-${++oldSequence}` }, false);
+    const departure = f.command('TRIP_START', { petId: 'pet-1', routeId: DEMO_ROUTE.routeId }, 'old-trip-command');
+    let previous;
+    try {
+      expectSuccess(f.request(old, departure));
+      previous = repo.transaction(tx => tx.getCommandReceipt(departure.commandId)).outcome.snapshot;
+    } finally {
+      old.close();
+    }
+    const trip = previous.pets.find(pet => pet.petId === 'pet-1').trip;
+    const oldSchema = new DatabaseSync(f.dbPath);
+    oldSchema.exec('DROP TABLE pet_outfits; DROP TABLE pet_identity_redirects; DELETE FROM schema_migrations WHERE version=17; PRAGMA user_version=16');
+    oldSchema.close();
+
+    let instance = f.open(undefined, { beforeMigration: (_db, from, to) => expect([from, to]).toEqual([16, SCHEMA_VERSION]) });
+    const merged = instance.service.getSnapshot();
+    expect(merged.pets).toMatchObject([{ petId: 'pet-2', characterId: 'aegir', outfitId: 'dorm-noshoes',
+      visibility: 'VISIBLE', nickname: '我的埃吉尔', xp: 150, bond: 42 }]);
+    expect(merged.archivedPets).toMatchObject([{ petId: 'pet-1', characterId: 'aegir', outfitId: 'island-00',
+      visibility: 'HIDDEN', mergedIntoPetId: 'pet-2', trip }]);
+    expectSuccess(f.request(instance.service, departure));
+    expect(instance.repo.transaction(tx => tx.getCommandReceipt(departure.commandId)).outcome.snapshot).toEqual(previous);
+    expect(f.request(instance.service, f.command('PET_SET_OUTFIT', { petId: 'pet-1', outfitId: 'dorm-noshoes' },
+      'archived-outfit', merged.revision))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    expect(f.request(instance.service, f.command('PET_SET_OUTFIT', { petId: 'pet-2', outfitId: 'missing-look' },
+      'invalid-outfit', merged.revision))).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    const changed = expectSuccess(f.request(instance.service, f.command('PET_SET_OUTFIT',
+      { petId: 'pet-2', outfitId: 'island-02' }, 'new-outfit', merged.revision)));
+    expect(changed.pets[0]).toMatchObject({ petId: 'pet-2', characterId: 'aegir', outfitId: 'island-02', xp: 150 });
+    instance.close();
+    f.advance(initialTime + minutes(30));
+    instance = f.open();
+    const continued = instance.service.getSnapshot();
+    expect(continued.pets).toMatchObject([{ petId: 'pet-2', characterId: 'aegir', outfitId: 'island-02' }]);
+    expect(continued.pets[0].xp).toBeGreaterThan(150);
+    const scope = { petId: 'pet-1', offset: 0, limit: 10 };
+    const reports = instance.service.handleRequest({ schemaVersion: 1, requestId: 'old-reports', method: 'travel/reports', payload: scope });
+    expect(reports).toMatchObject({ ok: true, travelReports: { rows: [{ tripId: trip.tripId, petId: 'pet-1' }] } });
+  });
+});
 
 const allEventChances = Object.freeze({ HOME_DAILY: 10000, AFTER_INTERACTION: 10000, TRIP_RETURNED: 10000, BOND_MILESTONE: 10000 });
 const DAY = 86_400_000;
@@ -175,17 +268,16 @@ describe.skipIf(!supported)('narrative events + real SQLite authority', () => {
   it('only a rewarded pet interaction triggers an independent event; cooldown clicks and receipt retries do not reroll', () => {
     const f = fixture(allEventChances); const instance = f.open();
     readEvents(instance.service);
-    const click = f.command('PET_INTERACT', { petId: 'pet-2', interaction: 'PET' }, 'fluffy-touch');
+    const click = f.command('PET_INTERACT', { petId: 'pet-1', interaction: 'PET' }, 'aegir-touch');
     const touched = expectSuccess(f.request(instance.service, click));
-    const first = readEvents(instance.service, { petId: 'pet-2' });
-    expect(first.events.rows).toHaveLength(1);
-    expect(first.events.rows[0]).toMatchObject({ eventId: 'fluffy-ranger.forest-tea', trigger: 'AFTER_INTERACTION' });
-    expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('AFTER_INTERACTION','pet-2','fluffy-touch')))).toMatchObject({ kind: 'OCCURRENCE' });
+    const first = readEvents(instance.service, { petId: 'pet-1' });
+    expect(first.events.rows.filter(row => row.trigger === 'AFTER_INTERACTION')).toMatchObject([{ eventId: 'fluffy-ranger.forest-tea' }]);
+    expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('AFTER_INTERACTION','pet-1','aegir-touch')))).toMatchObject({ kind: 'OCCURRENCE' });
     expect(expectSuccess(f.request(instance.service, click))).toEqual(touched);
-    expectSuccess(f.request(instance.service, f.command('PET_INTERACT', { petId: 'pet-2', interaction: 'PET' }, 'cooldown-touch')));
-    expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('AFTER_INTERACTION','pet-2','cooldown-touch')))).toBeNull();
-    expect(readEvents(instance.service, { petId: 'pet-2' }).events.rows).toEqual(first.events.rows);
-    expect(readEvents(instance.service, { petId: 'pet-2', offset: 1, limit: 1 }).events.rows).toEqual([]);
+    expectSuccess(f.request(instance.service, f.command('PET_INTERACT', { petId: 'pet-1', interaction: 'PET' }, 'cooldown-touch')));
+    expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('AFTER_INTERACTION','pet-1','cooldown-touch')))).toBeNull();
+    expect(readEvents(instance.service, { petId: 'pet-1' }).events.rows).toEqual(first.events.rows);
+    expect(readEvents(instance.service, { petId: 'pet-1', offset: first.events.total, limit: 1 }).events.rows).toEqual([]);
   });
 
   it('resolves a milestone from an actual bond gain without granting retired artwork', () => {
@@ -240,22 +332,24 @@ describe.skipIf(!supported)('narrative events + real SQLite authority', () => {
 
   it('creates a homecoming from actual return time and expires it during offline catch-up', () => {
     const f = fixture(allEventChances); let instance = f.open();
-    const started = expectSuccess(f.request(instance.service, f.command('TRIP_START', { petId: 'pet-2', routeId: DEMO_ROUTE.routeId })));
-    const tripId = started.pets[1].trip.tripId;
+    const started = expectSuccess(f.request(instance.service, f.command('TRIP_START', { petId: 'pet-1', routeId: DEMO_ROUTE.routeId })));
+    const tripId = started.pets[0].trip.tripId;
     f.advance(initialTime + 2 * DAY);
-    const report = readEvents(instance.service, { petId: 'pet-2', filter: 'HISTORY' });
+    const query = { petId: 'pet-1', filter: 'HISTORY' };
+    const report = readEvents(instance.service, query);
     const trip = instance.repo.transaction(tx => tx.getTrip(tripId));
     const actual = trip.checkpoint.actualReturnedAt;
-    expect(report.events.rows).toHaveLength(1);
-    const event = report.events.rows[0];
+    const homecoming = report.events.rows.filter(row => row.trigger === 'TRIP_RETURNED');
+    expect(homecoming).toHaveLength(1);
+    const [event] = homecoming;
     expect(event).toMatchObject({ eventId: 'fluffy-ranger.meadow-homecoming', trigger: 'TRIP_RETURNED', sourceTripId: tripId,
       occurredAt: actual, deadlineAt: actual + DAY, resolvedAt: actual + DAY, status: 'EXPIRED', artState: 'NONE' });
-    expect(report.snapshot.pets[1].presence).toBe('HOME');
-    expect(readGallery(instance.service, { petId: 'pet-2', eventDefId: event.eventId }).gallery.rows).toEqual([]);
+    expect(report.snapshot.pets[0].presence).toBe('HOME');
+    expect(readGallery(instance.service, { petId: 'pet-1', eventDefId: event.eventId }).gallery.rows).toEqual([]);
     const ledger = instance.repo.transaction(tx => tx.listRewards(tripId));
     expect(ledger.every(row => row.sourceType === 'TRIP' && row.sourceId === tripId)).toBe(true);
     instance.close(); instance = f.open();
-    expect(readEvents(instance.service, { petId: 'pet-2', filter: 'HISTORY' }).events.rows).toEqual([event]);
+    expect(readEvents(instance.service, query).events.rows).toContainEqual(event);
     expect(instance.repo.transaction(tx => tx.listRewards(tripId))).toEqual(ledger);
   });
 
@@ -297,12 +391,15 @@ describe.skipIf(!supported)('narrative events + real SQLite authority', () => {
     // Load three independently frozen, pending historical selections. This is
     // a storage fixture for future catalogs with more simultaneous branches,
     // not a UI ability to create occurrences or bypass current cooldowns.
+    const tea = EVENT_CATALOG.find(definition => definition.eventId === 'fluffy-ranger.forest-tea');
+    const historyCatalog = [{ ...tea, conditions: tea.conditions.map(condition => condition.kind === 'CHARACTER'
+      ? { ...condition, characterIds: ['anchorage'] } : condition) }];
     instance.repo.transaction(tx => {
       for (let i = 0; i < 3; i++) {
         const key = triggerKey('AFTER_INTERACTION', 'pet-2', `historical-${i}`);
-        const result = selectEvent(EVENT_CATALOG, { trigger: 'AFTER_INTERACTION', triggerKey: key, occurrenceId: `historical-event-${i}`,
+        const result = selectEvent(historyCatalog, { trigger: 'AFTER_INTERACTION', triggerKey: key, occurrenceId: `historical-event-${i}`,
           seed: eventSeed(key), at: initialTime, chanceBps: 10000, history: [],
-          context: { petId: 'pet-2', characterId: 'aegir-dorm', presence: 'HOME', level: 1, bond10: 0 } });
+          context: { petId: 'pet-2', characterId: 'anchorage', presence: 'HOME', level: 1, bond10: 0 } });
         if (result.kind !== 'OCCURRENCE') throw new Error('Cannot construct frozen history fixture');
         tx.insertEventTriggerReceipt({ triggerKey: key, petId: 'pet-2', trigger: 'AFTER_INTERACTION', seed: result.seed, at: initialTime,
           rngState: result.rngState, drawCount: result.drawCount, sourceTripId: null, routeId: null, kind: 'OCCURRENCE', occurrenceId: result.occurrence.occurrenceId });
@@ -352,13 +449,14 @@ describe.skipIf(!supported)('narrative events + real SQLite authority', () => {
     expect(denied).toMatchObject({ kind: 'NO_EVENT', reason: 'NO_ELIGIBLE', drawCount: 0 });
     expectSuccess(f.request(instance.service, f.command('EVENT_CHOOSE', { petId: 'pet-1', occurrenceId: notes.events.rows[0].occurrenceId,
       choiceId: 'share-notes' }, 'prerequisite-later', first.revision)));
-    expect(readEvents(instance.service, { petId: 'pet-1', filter: 'PENDING' }).events.total).toBe(0);
+    expect(readEvents(instance.service, { petId: 'pet-1', filter: 'PENDING' }).events.rows.some(row => row.trigger === 'BOND_MILESTONE')).toBe(false);
     expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(threshold200))).toEqual(denied);
     instance.repo.transaction(tx => tx.savePet({ ...tx.getPet('pet-1'), bond10: 495 }));
     f.advance(initialTime + HOME_RULES.petCooldownMs);
     expectSuccess(f.request(instance.service, f.command('PET_INTERACT', { petId: 'pet-1', interaction: 'PET' }, 'later-bond-cross')));
     expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('BOND_MILESTONE', 'pet-1', 500)))).toMatchObject({ kind: 'OCCURRENCE' });
-    expect(readEvents(instance.service, { petId: 'pet-1', filter: 'PENDING' }).events.rows[0]).toMatchObject({ eventId: 'star-singer.shared-constellation' });
+    expect(readEvents(instance.service, { petId: 'pet-1', filter: 'PENDING' }).events.rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ eventId: 'star-singer.shared-constellation' })]));
     expect(instance.repo.transaction(tx => tx.getEventTriggerReceipt(triggerKey('BOND_MILESTONE', 'pet-1', 800)))).toBeNull();
   });
 
@@ -390,7 +488,7 @@ describe.skipIf(!supported)('narrative events + real SQLite authority', () => {
     let instance = f.open(undefined, { beforeMigration: (db, from) => verifyMigrationBackup(db, `${f.dbPath}.legacy-backup`, from,
       filename => new DatabaseSync(filename, { readOnly: true })) });
     const nova = instance.service.getSnapshot().pets[0];
-    expect(nova).toMatchObject({ petId: 'legacy-nova', characterId: 'aegir-island', nickname: '埃吉尔·岛屿' });
+    expect(nova).toMatchObject({ petId: 'legacy-nova', characterId: 'aegir', nickname: '埃吉尔' });
     const started = expectSuccess(f.request(instance.service, f.command('TRIP_START', { petId: nova.petId, routeId: DEMO_ROUTE.routeId })));
     const tripId = started.pets.find(pet => pet.petId === nova.petId).trip.tripId;
     const stockBefore = instance.repo.transaction(tx => tx.listInventory().find(row => row.itemId === 'slime-gel')?.quantity ?? 0);
@@ -688,7 +786,7 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     } finally { db.close(); }
     let instance = f.open(undefined, { beforeMigration: (source, from) => verifyMigrationBackup(source, `${f.dbPath}.v2-test-backup`, from,
       filename => new DatabaseSync(filename, { readOnly: true })) });
-    expect(instance.service.getSnapshot().pets[0]).toMatchObject({ petId, characterId: 'aegir-island', presence: 'AWAY' });
+    expect(instance.service.getSnapshot().pets[0]).toMatchObject({ petId, characterId: 'aegir', presence: 'AWAY' });
     const pin = instance.repo.transaction(tx => tx.listTripCgAssetPins(tripId))[0];
     expect(pin).toMatchObject({ ...keys, characterId: 'star-singer', eventDefId: 'dew-postcard', tripId,
       assetRef: { state: 'PINNED', assetVersion: entry.assetVersion, assetHash: entry.assetHash } });
@@ -697,7 +795,7 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     f.advance(initialTime + minutes(15));
     instance = f.open();
     expect(instance.repo.transaction((tx) => tx.listTripCgAssetPins(tripId))).toEqual([pin]);
-    const settled = readGallery(instance.service, { petId, filter: 'UNLOCKED', characterId: 'aegir-island' });
+    const settled = readGallery(instance.service, { petId, filter: 'UNLOCKED', characterId: 'aegir' });
     expect(settled.gallery.rows[0]).toMatchObject({ unlockStatus: 'UNLOCKED', assetRef: pin.assetRef, sourceTripId: tripId,
       unlockedAt: initialTime + minutes(15), favorite: false, viewedAt: null });
     const ledger = instance.repo.transaction((tx) => tx.listRewards(tripId));
@@ -765,8 +863,8 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     expect(backupInvoked).toBe(true);
     expect(instance.repo.transaction((tx) => tx.listTripCgAssetPins(tripId))).toEqual([]);
     expect(instance.repo.transaction((tx) => tx.getPetAcquisition(petId))).toBeNull();
-    expect(readCharacters(instance.service).characters.rows.find(row => row.characterId === 'aegir-island')?.instances)
-      .toEqual([{ petId, nickname: '埃吉尔·岛屿', origin: 'LEGACY', acquiredAt: null }]);
+    expect(readCharacters(instance.service).characters.rows.find(row => row.characterId === 'aegir')?.instances)
+      .toEqual([{ petId, nickname: '埃吉尔', origin: 'LEGACY', acquiredAt: null }]);
     const settled = readGallery(instance.service, { petId, filter: 'UNLOCKED' });
     expect(settled.snapshot.walletCoins).toBe(8);
     expect(settled.gallery.rows).toHaveLength(1);
@@ -815,7 +913,8 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     }), { beforeMigration: (source, from) => verifyMigrationBackup(source, `${f.dbPath}.single-pet-backup`, from,
       filename => new DatabaseSync(filename, { readOnly: true })) });
     const initial = readCharacters(instance.service);
-    expect(initial.characters.rows[0].instances).toEqual([{ petId: 'pet-1', nickname: '埃吉尔·岛屿', origin: 'LEGACY', acquiredAt: null }]);
+    expect(initial.characters.rows.find(row => row.characterId === 'aegir').instances)
+      .toEqual([{ petId: 'pet-1', nickname: '埃吉尔', origin: 'LEGACY', acquiredAt: null }]);
     expect(instance.repo.transaction(tx => tx.getPetAcquisition('pet-2'))).toBeNull();
     for (let trip = 0; trip < 3; trip++) {
       expectSuccess(f.request(instance.service, f.command('TRIP_START', { petId: 'pet-1', routeId: DEMO_ROUTE.routeId })));
@@ -825,8 +924,8 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     const unlocked = readCharacters(instance.service);
     expect(unlocked.characters.settledTrips).toBe(3);
     expect(unlocked.characters.walletCoins).toBe(24);
-    expect(unlocked.characters.rows.find(row => row.characterId === 'aegir-dorm').availability).toBe('AVAILABLE');
-    const purchase = f.command('PET_ACQUIRE', { characterId: 'aegir-dorm', catalogVersion: CHARACTER_CATALOG_VERSION },
+    expect(unlocked.characters.rows.find(row => row.characterId === 'anchorage').availability).toBe('AVAILABLE');
+    const purchase = f.command('PET_ACQUIRE', { characterId: 'anchorage', catalogVersion: CHARACTER_CATALOG_VERSION },
       'dorm-acquire-once', unlocked.snapshot.revision);
     const durableState = () => instance.repo.transaction(tx => ({ preferences: tx.getPreferences(), coins: tx.getWalletCoins(),
       pets: tx.listPets(), acquisitions: tx.listPets().map(pet => tx.getPetAcquisition(pet.petId)),
@@ -837,15 +936,15 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     expect(durableState()).toEqual(before);
     failAcquisition = false;
     const bought = expectSuccess(f.request(instance.service, purchase));
-    const obtained = bought.pets.find(pet => pet.characterId === 'aegir-dorm');
+    const obtained = bought.pets.find(pet => pet.characterId === 'anchorage');
     expect(bought.walletCoins).toBe(24);
-    expect(obtained).toMatchObject({ presence: 'HOME', level: 1, xp: 0, visibility: 'HIDDEN', nickname: '埃吉尔·宿舍' });
+    expect(obtained).toMatchObject({ presence: 'HOME', level: 1, xp: 0, visibility: 'HIDDEN', nickname: '安克雷奇' });
     const record = { petId: obtained.petId, acquiredAt: initialTime + minutes(45), origin: 'GAME',
       catalogVersion: CHARACTER_CATALOG_VERSION, coinCost: 0, commandId: purchase.commandId };
     expect(instance.repo.transaction(tx => tx.getPetAcquisition(obtained.petId))).toEqual(record);
     expect(instance.repo.transaction(tx => tx.getPet(obtained.petId).power)).toBe(25);
     expect(expectSuccess(f.request(instance.service, purchase))).toEqual(bought);
-    expect(f.request(instance.service, f.command('PET_ACQUIRE', { characterId: 'aegir-dorm', catalogVersion: CHARACTER_CATALOG_VERSION })))
+    expect(f.request(instance.service, f.command('PET_ACQUIRE', { characterId: 'anchorage', catalogVersion: CHARACTER_CATALOG_VERSION })))
       .toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
     const departed = expectSuccess(f.request(instance.service, f.command('TRIP_START', { petId: obtained.petId, routeId: DEMO_ROUTE.routeId })));
     const tripId = departed.pets.find(pet => pet.petId === obtained.petId).trip.tripId;
@@ -858,7 +957,7 @@ describe.skipIf(!supported)('application service + real SQLite persisted integra
     instance.close();
     instance = f.open();
     expect(instance.service.getSnapshot()).toEqual(renamed);
-    expect(readCharacters(instance.service).characters.rows.find(row => row.characterId === 'aegir-dorm')).toMatchObject({ availability: 'ALREADY_OWNED', instances: [
+    expect(readCharacters(instance.service).characters.rows.find(row => row.characterId === 'anchorage')).toMatchObject({ availability: 'ALREADY_OWNED', instances: [
       { petId: obtained.petId, nickname: 'Nóva 诺瓦', origin: 'GAME', acquiredAt: record.acquiredAt },
     ] });
     expect(expectSuccess(f.request(instance.service, purchase))).toEqual(bought);

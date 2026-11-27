@@ -3,6 +3,8 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Activity } from '@pet-desktop/contracts';
 import { loadBuiltinPack } from '../asset-packs/builtin-registry';
 import { loadInstalledPack } from '../asset-packs/installed-pack';
+import { loadModelOutfitPack } from '../asset-packs/model-outfit-pack';
+import { modelCharacter, modelOutfit } from '../asset-packs/model-outfit-portraits';
 import { AdaptiveRendererHost } from '../rendering/adaptive-renderer-host';
 import type { AdaptiveRenderState } from '../rendering/adaptive-renderer-host';
 import { CanvasRenderer } from '../rendering/canvas-renderer';
@@ -12,6 +14,7 @@ import PetPortrait from '../shared/PetPortrait.vue';
 
 const props = defineProps<{
   characterId: string;
+  outfitId?: string | undefined;
   activity: Activity | null;
   paused: boolean;
   reducedMotion: boolean;
@@ -25,6 +28,7 @@ const emit = defineEmits<{
 const surface = ref<HTMLDivElement | null>(null);
 const hasFrame = ref(false);
 const loadState = ref<'loading' | 'ready' | 'failed'>('loading');
+const loadedOutfitId = ref<string>();
 
 // GPU/Canvas objects and clocks remain outside reactive state and Pinia.
 let renderer: AdaptiveRendererHost | null = null;
@@ -104,21 +108,31 @@ async function replacePack(): Promise<void> {
   const request = new AbortController();
   loadAbort = request;
   const characterId = props.characterId;
+  const outfitId = props.outfitId;
   const isCurrent = () => mounted && loadAbort === request && !request.signal.aborted;
   clearLook();
+  loadedOutfitId.value = undefined;
   instance.invalidate(characterId);
   try {
     const bridge = window.petDesktop?.role === 'pet' ? window.petDesktop : undefined;
-    const installed = await loadInstalledPack(bridge, characterId, request.signal).catch(() => null);
-    if (!isCurrent()) return;
-    if (installed) {
-      await instance.loadPack(installed, request.signal);
-      if (!isCurrent()) return;
-    }
-    if (!installed || loadState.value === 'failed') {
-      const pack = await loadBuiltinPack(characterId, request.signal);
+    if (modelCharacter(characterId)) {
+      const pack = await loadModelOutfitPack(bridge, characterId, outfitId, request.signal);
       if (!isCurrent()) return;
       await instance.loadPack(pack, request.signal);
+      if (!isCurrent()) return;
+      if (instance.hasFrame) loadedOutfitId.value = modelOutfit(characterId, outfitId)?.outfitId;
+    } else {
+      const installed = await loadInstalledPack(bridge, characterId, request.signal).catch(() => null);
+      if (!isCurrent()) return;
+      if (installed) {
+        await instance.loadPack(installed, request.signal);
+        if (!isCurrent()) return;
+      }
+      if (!installed || loadState.value === 'failed') {
+        const pack = await loadBuiltinPack(characterId, request.signal);
+        if (!isCurrent()) return;
+        await instance.loadPack(pack, request.signal);
+      }
     }
   } catch {
     if (!isCurrent()) return;
@@ -170,7 +184,7 @@ function setVoiceMouth(sample: MouthSample | null): void {
 
 defineExpose({ hitTestClient, playSemantic, setVoiceMouth });
 
-watch(() => props.characterId, () => { void replacePack(); });
+watch([() => props.characterId, () => props.outfitId], () => { void replacePack(); });
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
   syncBaseAction();
   if ((renderer?.backend === 'cubism-webgl' || renderer?.backend === 'gltf-webgl') && !dragging && activity !== null
@@ -251,11 +265,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pet-visual" :data-load-state="loadState">
+  <div class="pet-visual" :data-load-state="loadState" :data-outfit-id="loadedOutfitId">
     <div ref="surface" class="pet-stage" aria-label="角色动画" @click="onClick"
       @pointermove="onLook" @pointerleave="clearLook" @pointercancel="clearLook"></div>
     <div v-if="!hasFrame" class="initial-fallback" aria-hidden="true">
-      <PetPortrait :character-id="characterId" :sleeping="activity === 'REST' || activity === 'SLEEP'" :paused="paused" />
+      <PetPortrait :character-id="characterId" :outfit-id="outfitId" :sleeping="activity === 'REST' || activity === 'SLEEP'" :paused="paused" />
     </div>
     <small v-if="loadState === 'failed'" class="resource-notice" role="status">角色素材暂不可用</small>
   </div>

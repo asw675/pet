@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { TravelReportsQuery, TripReport } from '@pet-desktop/contracts/travel';
 import { routeName } from '../../shared/presentation';
+import { historyPets } from '../../shared/history-owners';
 import {
   battleActionSkills, battleSkillLabel, reportFactText, reportPageOffset, reportReadPayload, reportsQueryKey, returnReasonLabel,
   rewardLabel, suppliesText, travelDuration,
@@ -18,7 +19,7 @@ const query = computed<TravelReportsQuery>(() => ({ offset: offset.value, limit,
 watch(filter, () => { offset.value = 0; }, { flush: 'sync' });
 const context = useTravelReportsProjection(query, next => { offset.value = next; }, () => { filter.value = ''; offset.value = 0; });
 const { store, generation, page, pending, queryError, allowCommands, reload } = context;
-const pets = computed(() => store.snapshot?.pets ?? []);
+const pets = computed(() => historyPets(store.snapshot));
 const pageNumber = computed(() => Math.floor((page.value?.offset ?? offset.value) / limit) + 1);
 const pageCount = computed(() => Math.max(1, Math.ceil((page.value?.total ?? 0) / limit)));
 let disposed = false;
@@ -61,7 +62,7 @@ async function markRead(report: TripReport): Promise<void> {
   </div>
   <div class="panel report-toolbar">
     <label><span>角色筛选</span><select v-model="filter" :disabled="store.busy">
-      <option value="">全部历史</option><option v-for="pet in pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}（{{ pet.petId }}）</option>
+      <option value="">全部历史</option><option v-for="pet in pets" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}{{ pet.mergedIntoPetId ? '（合并前记录）' : '' }}</option>
     </select></label>
     <span v-if="page" class="small muted">符合查询的已结算记录 {{ page.total }} 条</span>
     <button class="button button-secondary" type="button" :disabled="pending || store.busy || store.loading" @click="reload"><Icon name="refresh" />{{ pending ? '读取中…' : '刷新报告' }}</button>

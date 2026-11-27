@@ -1,6 +1,7 @@
 import type { AppSnapshot } from '@pet-desktop/contracts';
 import { eventChoosePayloadSchema, eventListQuerySchema } from '@pet-desktop/contracts/events';
 import type { EventChoosePayload, EventListQuery, EventOccurrenceView, EventPage, EventReward } from '@pet-desktop/contracts/events';
+import { historyPets } from './history-owners';
 
 export const eventTriggerLabel: Readonly<Record<EventOccurrenceView['trigger'], string>> = Object.freeze({
   HOME_DAILY: '日常事件', AFTER_INTERACTION: '互动事件', TRIP_RETURNED: '归家事件', BOND_MILESTONE: '亲密关系事件',
@@ -92,7 +93,7 @@ export function createEventChoiceConfirmation(stamp: StampedEventPage | null, ge
   const page = usableEventPage(stamp, generation, live, query);
   const row = page?.rows.find(event => event.occurrenceId === occurrenceId);
   if (!page || !row || !live || generation === null || !allow || !eventChoiceWindowOpen(row, displayNow)) return undefined;
-  const pet = live.pets.find(candidate => candidate.petId === row.petId && candidate.characterId === row.characterId);
+  const pet = historyPets(live).find(candidate => candidate.petId === row.petId && candidate.characterId === row.characterId);
   const choice = row.choices.find(candidate => candidate.choiceId === choiceId);
   if (!pet || !choice) return undefined;
   // Away/returning pets can complete their existing choice. Presence is

@@ -19,7 +19,8 @@ const compareIds = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
  * receives the frozen authored plan and committed traversal facts, never its
  * seed/RNG cursor or the latest route in place of the historic plan. */
 export function projectActiveTravel(tx: AppTransaction, revision: number): ActiveTravelPage {
-  const rows = tx.listTrips().filter(trip => trip.status === 'TRAVELING')
+  const archivedIds = new Set(tx.listPets().filter(pet => pet.mergedIntoPetId).map(pet => pet.petId));
+  const rows = tx.listTrips().filter(trip => trip.status === 'TRAVELING' && !archivedIds.has(trip.snapshot.petId))
     .sort((a,b) => compareIds(a.snapshot.petId,b.snapshot.petId) || compareIds(a.snapshot.tripId,b.snapshot.tripId))
     .map(trip => {
       const { snapshot, checkpoint } = trip;

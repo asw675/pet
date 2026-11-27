@@ -1,9 +1,12 @@
 const MAX_JSON_BYTES = 1024 * 1024;
-const MAX_TEXTURE_PIXELS = 32 * 1024 * 1024;
+const MAX_TEXTURE_PIXELS = 48 * 1024 * 1024;
+const MAX_TEXTURE_COUNT = 20;
 const dimensions: Readonly<Record<string, number>> = {
   SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16,
 };
 const components: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+const sparseIndexSizes: Readonly<Record<number, number>> = { 5121: 1, 5123: 2, 5125: 4 };
+const textureTransform = 'KHR_texture_transform';
 
 function requireFormat(condition: unknown): asserts condition {
   if (!condition) throw new Error('Invalid embedded GLB');
@@ -23,8 +26,23 @@ function items(value: unknown, minimum: number, maximum: number): unknown[] {
   return value;
 }
 
+function checkTextureTransform(value: unknown): void {
+  const extensions = object(value);
+  requireFormat(Object.keys(extensions).length === 1 && Object.hasOwn(extensions, textureTransform));
+  const transform = object(extensions[textureTransform]);
+  for (const [key, child] of Object.entries(transform)) {
+    if (key === 'offset' || key === 'scale') {
+      requireFormat(items(child, 2, 2).every(entry => typeof entry === 'number' && Number.isFinite(entry)));
+    } else if (key === 'rotation') {
+      requireFormat(typeof child === 'number' && Number.isFinite(child));
+    } else {
+      requireFormat(key === 'texCoord' && integer(child, 0, 3));
+    }
+  }
+}
+
 /** The renderer accepts core glTF 2 models with one embedded binary buffer and
- * embedded PNGs. No URI, extension decoder, or executable dependency is loaded. */
+ * embedded PNGs, including sparse morph accessors and built-in UV transforms. */
 export function validateEmbeddedGlb(bytes: Uint8Array): void {
   requireFormat(bytes.byteLength >= 32);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -45,7 +63,11 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
     const current = pending.pop();
     if (!current || typeof current !== 'object') continue;
     for (const [key, child] of Object.entries(current)) {
-      requireFormat(!['__proto__', 'constructor', 'prototype', 'uri', 'extensions', 'extensionsUsed', 'extensionsRequired'].includes(key));
+      requireFormat(!['__proto__', 'constructor', 'prototype', 'uri'].includes(key));
+      if (key === 'extensions') checkTextureTransform(child);
+      if (key === 'extensionsUsed' || key === 'extensionsRequired') {
+        requireFormat(items(child, 0, 1).every(extension => extension === textureTransform));
+      }
       if (child && typeof child === 'object') pending.push(child);
     }
   }
@@ -63,23 +85,49 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
   let scalarCount = 0;
   for (const entry of items(root.accessors, 1, 2048)) {
     const { bufferView, byteOffset = 0, count, type, componentType, sparse } = object(entry);
-    requireFormat(sparse === undefined && integer(bufferView, 0, views.length - 1)
-      && integer(count, 1, 1_000_000) && typeof type === 'string' && Object.hasOwn(dimensions, type)
+    requireFormat(integer(count, 1, 1_000_000) && typeof type === 'string' && Object.hasOwn(dimensions, type)
       && typeof componentType === 'number' && Object.hasOwn(components, componentType));
-    const layout = views[bufferView]!;
     const componentBytes = components[componentType]!;
     const dimension = dimensions[type]!;
     const row = type === 'MAT2' ? 2 : type === 'MAT3' ? 3 : type === 'MAT4' ? 4 : undefined;
     const width = row === undefined ? dimension * componentBytes : Math.ceil(row * componentBytes / 4) * 4 * row;
-    const stride = layout.byteStride ?? width;
-    requireFormat(stride >= width && integer(byteOffset, 0, layout.byteLength)
-      && byteOffset + (count - 1) * stride + width <= layout.byteLength);
     scalarCount += count * dimension;
     requireFormat(scalarCount <= 16_000_000);
+    if (bufferView !== undefined) {
+      requireFormat(integer(bufferView, 0, views.length - 1));
+      const layout = views[bufferView]!;
+      const stride = layout.byteStride ?? width;
+      requireFormat(stride >= width && integer(byteOffset, 0, layout.byteLength)
+        && byteOffset + (count - 1) * stride + width <= layout.byteLength
+        && byteOffset % componentBytes === 0 && stride % componentBytes === 0);
+    } else requireFormat(byteOffset === 0);
+
+    if (sparse !== undefined) {
+      const { count: sparseCount, indices: rawIndices, values: rawValues } = object(sparse);
+      const indices = object(rawIndices), values = object(rawValues);
+      const { componentType: indexType, byteOffset: indexOffset = 0 } = indices;
+      const valueOffset = values.byteOffset ?? 0;
+      requireFormat(integer(sparseCount, 1, count) && integer(indices.bufferView, 0, views.length - 1)
+        && integer(values.bufferView, 0, views.length - 1) && typeof indexType === 'number'
+        && Object.hasOwn(sparseIndexSizes, indexType));
+      const indexLayout = views[indices.bufferView]!, valueLayout = views[values.bufferView]!;
+      const indexSize = sparseIndexSizes[indexType]!;
+      requireFormat(indexLayout.byteStride === undefined && valueLayout.byteStride === undefined
+        && integer(indexOffset, 0, indexLayout.byteLength - sparseCount * indexSize)
+        && integer(valueOffset, 0, valueLayout.byteLength - sparseCount * width)
+        && indexOffset % indexSize === 0 && valueOffset % componentBytes === 0);
+      let previous = -1;
+      for (let entry = 0; entry < sparseCount; entry++) {
+        const offset = binStart + indexLayout.byteOffset + indexOffset + entry * indexSize;
+        const index = indexSize === 1 ? view.getUint8(offset) : indexSize === 2 ? view.getUint16(offset, true) : view.getUint32(offset, true);
+        requireFormat(index > previous && index < count);
+        previous = index;
+      }
+    }
   }
 
   let texturePixels = 0;
-  const images = items(root.images ?? [], 0, 8);
+  const images = items(root.images ?? [], 0, MAX_TEXTURE_COUNT);
   for (const image of images) {
     const { bufferView, mimeType } = object(image);
     requireFormat(mimeType === 'image/png' && integer(bufferView, 0, views.length - 1));
@@ -93,7 +141,7 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
     texturePixels += width * height;
     requireFormat(texturePixels <= MAX_TEXTURE_PIXELS);
   }
-  for (const texture of items(root.textures ?? [], 0, 16)) {
+  for (const texture of items(root.textures ?? [], 0, MAX_TEXTURE_COUNT)) {
     requireFormat(integer(object(texture).source, 0, images.length - 1));
   }
 

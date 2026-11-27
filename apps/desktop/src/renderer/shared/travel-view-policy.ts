@@ -4,6 +4,7 @@ import type {
   RouteMetadata, TravelCatalog, TravelPreparationReason, TravelPreview, TravelReportsPage, TravelReportsQuery,
   TripPreparationPayload, TripReport, TripReportFact, TripSupplies,
 } from '@pet-desktop/contracts/travel';
+import { historyPets } from './history-owners';
 
 export const travelRiskLabel: Readonly<Record<RouteMetadata['risk'], string>> = Object.freeze({
   LOW: '低风险', MEDIUM: '中等风险', HIGH: '高风险',
@@ -206,7 +207,7 @@ export function reportPageOffset(page: TravelReportsPage, direction: -1 | 1): nu
  * exact page. It does not mutate the report or award rewards in the view. */
 export function reportReadPayload(page: TravelReportsPage | null, snapshot: AppSnapshot | null, candidate: TripReport,
   allow: boolean): { petId: string; tripId: string } | undefined {
-  if (!allow || !page || !snapshot || page.revision !== snapshot.revision || !snapshot.pets.some(pet => pet.petId === candidate.petId)) return undefined;
+  if (!allow || !page || !snapshot || page.revision !== snapshot.revision || !historyPets(snapshot).some(pet => pet.petId === candidate.petId)) return undefined;
   const row = page.rows.find(report => report.tripId === candidate.tripId && report.petId === candidate.petId);
   return row && row.readAt === null && JSON.stringify(row) === JSON.stringify(candidate) ? { petId: row.petId, tripId: row.tripId } : undefined;
 }

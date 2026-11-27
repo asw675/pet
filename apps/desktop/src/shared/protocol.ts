@@ -4,6 +4,7 @@ import type { ActiveTravelIpcResult, AppBridge, AppSnapshot, CharactersIpcResult
   TravelCatalogIpcResult, TravelPreviewIpcResult, TravelReportsIpcResult, EventsIpcResult } from '@pet-desktop/contracts';
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import type { CharacterPackChanged, CharacterPackResult } from './character-pack-ipc';
+import type { ModelOutfitReadResult } from './model-outfit-ipc';
 import type { DiagnosticsExportResult } from './diagnostics-ipc';
 import type { TripPreparationPayload, TravelReportsQuery } from '@pet-desktop/contracts/travel';
 import { featureInputSchema, featureOutputSchema } from './feature-protocol';
@@ -21,6 +22,7 @@ export const DESKTOP_IPC = Object.freeze({
   exportDiagnostics: 'pet-desktop:export-diagnostics:v1',
   characterPackRequest: 'pet-desktop:character-pack-request:v1',
   characterPackChanged: 'pet-desktop:character-pack-changed:v1',
+  modelOutfitRead: 'pet-desktop:model-outfit-read:v1',
   hostRequest: 'pet-desktop:host-settings:v1',
   hostRenderPreferences: 'pet-desktop:host-render-preferences:v1',
   request: 'pet-desktop:request:v1',
@@ -81,6 +83,7 @@ export interface DesktopBridgeBase extends AppBridge {
 export interface PetDesktopBridge extends DesktopBridgeBase {
   readonly role: 'pet';
   readCharacterPack(characterId: string): Promise<CharacterPackResult>;
+  readModelOutfit(characterId: string, outfitId: string): Promise<ModelOutfitReadResult>;
   subscribeCharacterPackChanged(listener: (change: CharacterPackChanged) => void): () => void;
   setInteractive(interactive: boolean): Promise<HostActionResult>;
   dragPetWindow(request: PetDragRequest): Promise<HostActionResult>;

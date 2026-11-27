@@ -9,6 +9,7 @@ import type {
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import { characterPackChangedSchema, characterPackRequestSchema, characterPackResultMatches, characterPackResultSchema } from '../shared/character-pack-ipc';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
+import { modelOutfitReadResultSchema, modelOutfitRequestSchema, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
 import { chatStreamEventSchema } from '@pet-desktop/contracts/ai';
 import { aiIntentSchema,aiResultMatches,aiResultSchema,credentialSaveSchema,credentialRevokeSchema } from '../shared/ai-ipc';
 import type { AiIntent,AiRequest,AiResult,CredentialSave,CredentialRevoke } from '../shared/ai-ipc';
@@ -41,7 +42,7 @@ import type { HostPreferenceSave, HostRenderPreferences, HostShortcutBindingsEdi
 import { diagnosticsExportResultSchema } from '../shared/diagnostics-ipc';
 import type { DiagnosticsExportResult } from '../shared/diagnostics-ipc';
 
-type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IPC.hostRequest | typeof DESKTOP_IPC.request | typeof DESKTOP_IPC.getStatus
+type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IPC.modelOutfitRead | typeof DESKTOP_IPC.hostRequest | typeof DESKTOP_IPC.request | typeof DESKTOP_IPC.getStatus
   | typeof DESKTOP_IPC.openControlCenter | typeof DESKTOP_IPC.petInteractive | typeof DESKTOP_IPC.petDrag | typeof DESKTOP_IPC.changePetScale
   | typeof DESKTOP_IPC.petVisualReady | typeof DESKTOP_IPC.aiRequest | typeof DESKTOP_IPC.credentialSave | typeof DESKTOP_IPC.credentialRevoke
   | typeof DESKTOP_IPC.voiceRequest | typeof DESKTOP_IPC.micAuthorize | typeof DESKTOP_IPC.micRequest | typeof DESKTOP_IPC.micRevoke
@@ -261,6 +262,14 @@ export function createPetBridge(ipc: DesktopIpcPort, requestId = newRequestId): 
     role: 'pet',
     ...baseBridge(ipc, requestId),
     readCharacterPack: (characterId: string) => characterPackRequest(ipc, { kind: 'read', characterId }),
+    async readModelOutfit(...args: [characterId: string, outfitId: string]): Promise<ModelOutfitReadResult> {
+      const request = parse(modelOutfitRequestSchema, { characterId: args[0], outfitId: args[1] });
+      if (args.length !== 2 || !request) return { ok: false, code: 'INVALID_REQUEST' };
+      try {
+        const result = parse(modelOutfitReadResultSchema, await ipc.invoke(DESKTOP_IPC.modelOutfitRead, request));
+        return result ?? { ok: false, code: 'LOAD_FAILED' };
+      } catch { return { ok: false, code: 'LOAD_FAILED' }; }
+    },
     subscribeCharacterPackChanged: (listener: (change: CharacterPackChanged) => void) =>
       subscribe(ipc, DESKTOP_IPC.characterPackChanged, characterPackChangedSchema, listener),
     subscribeHostRenderPreferences: (listener: (value: HostRenderPreferences) => void) =>

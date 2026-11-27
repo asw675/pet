@@ -20,6 +20,9 @@ export interface PetRecord {
   characterId: string;
   /** Previous identity for existing frozen event and battle rules. */
   legacyCharacterId?: string;
+  /** The raw identity remains available for frozen historical references. */
+  mergedIntoPetId?: string;
+  outfitId?: string;
   nickname: string;
   power: number;
   presence: Presence;

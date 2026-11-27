@@ -107,12 +107,13 @@ describe('role-specific preload bridges', () => {
     const pet = createPetBridge(ipc);
     const center = createControlCenterBridge(ipc);
     expect(Object.keys(pet).sort()).toEqual([...commonKeys, 'setInteractive', 'dragPetWindow', 'changePetScale', 'reportVisualReady','subscribeVoiceMouth','subscribeHostRenderPreferences','subscribeProactiveBubble',
-      'readCharacterPack', 'subscribeCharacterPackChanged'].sort());
+      'readCharacterPack', 'readModelOutfit', 'subscribeCharacterPackChanged'].sort());
     expect(Object.keys(center).sort()).toEqual([...commonKeys, 'listGallery', 'listCharacters', 'listInventory', 'listActiveTravel', 'listTravelCatalog', 'previewTravel', 'listTravelReports', 'listEvents',
       'getHostSettings','setHostShortcutEnabled','getHostShortcutBindings','saveHostShortcutBindings','setLoginStart','getHostPreferences','saveHostPreferences','exportBackup','exportDiagnostics','restoreBackup','getRestoreBackupStatus','getPeriodicBackupStatus',
       'aiRequest','subscribeChatEvents','saveProviderCredential','revokeProviderCredential','voiceRequest','voiceSettingsRequest','workspaceRequest','authorizeMicrophone','requestMic','revokeMic','cancelVoiceChat','publishMouth','subscribeSuspend',
       'proactiveRequest','subscribeProactiveNotices','listCharacterPacks','importCharacterPack','activateCharacterPack'].sort());
     expect('reportVisualReady' in center).toBe(false);
+    expect('readModelOutfit' in center).toBe(false);
     expect('listGallery' in pet).toBe(false);
     expect('listCharacters' in pet).toBe(false);
     expect('listInventory' in pet).toBe(false);
@@ -129,6 +130,39 @@ describe('role-specific preload bridges', () => {
     expect(center.role).toBe('control-center');
     expect(Object.isFrozen(pet)).toBe(true);
     expect(Object.isFrozen(center)).toBe(true);
+  });
+
+  it('allows model reads by character and outfit IDs and rejects paths before IPC', async () => {
+    const ipc = new FakeIpc();
+    const pet = createPetBridge(ipc);
+    const read = pet.readModelOutfit as (...args: unknown[]) => ReturnType<typeof pet.readModelOutfit>;
+    const data = new Uint8Array([0x67, 0x6c, 0x54, 0x46]).buffer;
+    ipc.handle = () => ({ ok: true, data });
+    for (const args of [['aegir'], ['aegir', 'dorm-bunny', 'model.glb'], ['aegir', '../dorm-bunny'],
+      ['aegir\\model.glb', 'dorm-bunny'], [{ characterId: 'aegir', outfitId: 'dorm-bunny' }]]) {
+      await expect(read(...args)).resolves.toEqual({ ok: false, code: 'INVALID_REQUEST' });
+    }
+    expect(ipc.calls).toEqual([]);
+    await expect(pet.readModelOutfit('aegir', 'dorm-bunny')).resolves.toEqual({ ok: true, data });
+    expect(ipc.calls).toEqual([[DESKTOP_IPC.modelOutfitRead, { characterId: 'aegir', outfitId: 'dorm-bunny' }]]);
+  });
+
+  it('returns only valid binary model results or public failure codes', async () => {
+    const ipc = new FakeIpc();
+    const pet = createPetBridge(ipc);
+    ipc.handle = () => ({ ok: false, code: 'FORBIDDEN' });
+    await expect(pet.readModelOutfit('aegir', 'dorm-bunny')).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+    for (const reply of [
+      { ok: true, data: new ArrayBuffer(0) },
+      { ok: true, data: new Uint8Array([0x67, 0x6c, 0x54, 0x46]) },
+      { ok: true, data: new ArrayBuffer(4), path: privateDetail },
+      { ok: false, code: 'FORBIDDEN', message: privateDetail },
+    ]) {
+      ipc.handle = () => reply;
+      await expect(pet.readModelOutfit('aegir', 'dorm-bunny')).resolves.toEqual({ ok: false, code: 'LOAD_FAILED' });
+    }
+    ipc.handle = () => { throw new Error(privateDetail); };
+    await expect(pet.readModelOutfit('aegir', 'dorm-bunny')).resolves.toEqual({ ok: false, code: 'LOAD_FAILED' });
   });
 
   it('sends only a pathless backup request and strips unexpected path replies', async () => {

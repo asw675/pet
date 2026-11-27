@@ -480,7 +480,7 @@ function onModelTouch(region: string): void {
         <button class="more" aria-label="打开控制中心" title="控制中心" :disabled="openingCenter" @click="openControlCenter">···</button>
       </div>
       <div ref="portraitSurface" class="portrait-surface">
-        <PetCanvas ref="petCanvas" :character-id="pet.characterId" :activity="pet.activity" :paused="quietMotion"
+        <PetCanvas ref="petCanvas" :character-id="pet.characterId" :outfit-id="pet.outfitId" :activity="pet.activity" :paused="quietMotion"
           :reduced-motion="reducedMotion" :interactive="canAct && canHit" :dragging="dragging"
           @touch="onModelTouch" @visual="visual = $event" />
       </div>

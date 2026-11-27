@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./cg-catalog": "./src/cg-catalog.ts",
     "./character-catalog": "./src/character-catalog.ts",
+    "./model-roster": "./src/model-roster.ts",
     "./home-simulation": "./src/home-simulation.ts",
     "./progression": "./src/progression.ts",
     "./equipment-rules": "./src/equipment-rules.ts",
@@ -21,6 +22,7 @@
     "./recommendation-engine": "./src/recommendation-engine.ts"
   },
   "imports": {
+    "#model-roster": "./src/model-roster.ts",
     "#trip-random": "./src/trip-random.ts",
     "#battle-v2": "./src/battle-v2.ts",
     "#battle-v3": "./src/battle-v3.ts",

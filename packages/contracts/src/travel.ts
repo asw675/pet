@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { activePetLimit } from '#characters';
 import { battleSkillLoadoutSchema, skillIdSchema } from '#skills';
 import { battleStatsSchema, equipmentSlotSchema, enhancementSchema } from '@pet-desktop/contracts/inventory';
 
@@ -273,7 +274,7 @@ export const activeTravelTripSchema = z.strictObject({
   }
 });
 export type ActiveTravelTrip = z.infer<typeof activeTravelTripSchema>;
-export const activeTravelPageSchema = z.strictObject({ revision: integer, rows: z.array(activeTravelTripSchema).max(100) })
+export const activeTravelPageSchema = z.strictObject({ revision: integer, rows: z.array(activeTravelTripSchema).max(activePetLimit) })
   .refine(page => new Set(page.rows.map(row => row.tripId)).size === page.rows.length
     && new Set(page.rows.map(row => row.petId)).size === page.rows.length
     && page.rows.every((row,index) => index === 0 || page.rows[index-1]!.petId < row.petId), 'Duplicate or unordered active trip identities');

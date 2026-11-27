@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import islandPortrait from '../asset-packs/builtin/aegir-island/assets/portrait.png?url';
 import dormPortrait from '../asset-packs/builtin/aegir-dorm/assets/portrait.png?url';
+import { loadModelPortrait } from '../asset-packs/model-outfit-portraits';
 
 const props = withDefaults(defineProps<{
   characterId: string;
+  outfitId?: string | undefined;
   sleeping?: boolean;
   away?: boolean;
   paused?: boolean;
@@ -14,7 +16,16 @@ const portraits = new Map([
   ['aegir-island', islandPortrait],
   ['aegir-dorm', dormPortrait],
 ]);
-const portrait = computed(() => portraits.get(props.characterId));
+const imported = ref<string>();
+const portrait = computed(() => imported.value ?? portraits.get(props.characterId));
+watch([() => props.characterId, () => props.outfitId], ([characterId, outfitId], _, invalidate) => {
+  let live = true;
+  invalidate(() => { live = false; });
+  imported.value = undefined;
+  void loadModelPortrait(characterId, outfitId).then(src => {
+    if (live) imported.value = src;
+  }, () => {});
+}, { immediate: true });
 </script>
 
 <template>
@@ -22,6 +33,7 @@ const portrait = computed(() => portraits.get(props.characterId));
     <ellipse cx="90" cy="169" rx="46" ry="7" fill="#271d32" opacity=".26" />
     <image v-if="portrait" class="breathe" :href="portrait"
       x="16" y="0" width="148" height="168" preserveAspectRatio="xMidYMax meet" />
+    <path v-else fill="#a89bab" opacity=".55" d="M90 44a21 21 0 1 0 0 42 21 21 0 0 0 0-42Zm0 48c-24 0-40 16-40 39v12h80v-12c0-23-16-39-40-39Z" />
     <g v-if="away" stroke="#815a39" stroke-width="2.5">
       <rect x="121" y="120" width="34" height="26" rx="6" fill="#e7b76c" />
       <path d="M132 120v-5q6-7 12 0v5m-23 10h34" />

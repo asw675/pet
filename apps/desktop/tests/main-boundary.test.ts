@@ -56,12 +56,13 @@ describe('Main window identity and URL boundary', () => {
 });
 
 describe('Main request routing', () => {
-  it('keeps character catalog, acquisition and rename exclusive to the control center', async () => {
+  it('keeps character catalog, acquisition, rename and outfit selection exclusive to the control center', async () => {
     const query: IpcRequest = { ...getSnapshot, method: 'characters/list', payload: {} };
     const acquire = dispatch({ ...common, type: 'PET_ACQUIRE', payload: { characterId: 'nova', catalogVersion: 1 } });
     const rename = dispatch({ ...common, type: 'PET_RENAME', payload: { petId: 'pet-a', nickname: '星夜' } });
+    const changeOutfit = dispatch({ ...common, type: 'PET_SET_OUTFIT', payload: { petId: 'pet-a', outfitId: 'dorm-bunny' } });
     const forward = relay();
-    for (const request of [query, acquire, rename]) {
+    for (const request of [query, acquire, rename, changeOutfit]) {
       await expect(routeRequest(pet, sender(pet), [request], forward, 1)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
     }
     expect(forward).not.toHaveBeenCalled();
@@ -71,6 +72,25 @@ describe('Main request routing', () => {
     await expect(routeRequest(center, sender(center), [query], forward, undefined)).resolves.toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
     await expect(routeRequest(center, sender(center), [acquire], forward, undefined)).resolves.toMatchObject({ ok: true });
     await expect(routeRequest(center, sender(center), [rename], forward, undefined)).resolves.toMatchObject({ ok: true });
+    await expect(routeRequest(center, sender(center), [changeOutfit], forward, undefined)).resolves.toMatchObject({ ok: true });
+    expect(forward).toHaveBeenLastCalledWith({ ...changeOutfit, requestId: expect.any(String) });
+  });
+
+  it('requires a revision and a closed pet-and-outfit payload to change clothes', async () => {
+    const payload = { petId: 'pet-a', outfitId: 'dorm-bunny' };
+    const command = { ...common, type: 'PET_SET_OUTFIT', payload };
+    const forward = relay();
+    for (const rejected of [
+      { ...command, expectedRevision: undefined },
+      { ...command, payload: { ...payload, characterId: 'aegir' } },
+      { ...command, payload: { ...payload, path: 'model.glb' } },
+      { ...command, payload: { ...payload, outfitId: '../dorm-bunny' } },
+    ]) {
+      const request = { ...getSnapshot, method: 'command/dispatch', payload: { command: rejected } };
+      await expect(routeRequest(center, sender(center), [request], forward, undefined)).resolves
+        .toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(forward).not.toHaveBeenCalled();
   });
   it('allows gallery queries and CG metadata changes only for the control center', async () => {
     const query: IpcRequest = { ...getSnapshot, method: 'gallery/list', payload: { filter: 'ALL', offset: 0, limit: 12 } };

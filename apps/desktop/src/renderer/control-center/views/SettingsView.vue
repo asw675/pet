@@ -15,7 +15,6 @@ import { useAppStore } from '../../shared/store';
 import { serviceStatusLabel } from '../../shared/presentation';
 import Icon from '../components/Icon.vue';
 import ModeControls from '../components/ModeControls.vue';
-import CharacterPacksPanel from '../components/CharacterPacksPanel.vue';
 
 const store = useAppStore();
 const bridge = resolveHostSettingsViewBridge(window.petDesktop);
@@ -348,9 +347,8 @@ onBeforeUnmount(() => {
       <p v-else class="muted">{{ preferenceBusy ? '读取显示偏好…' : '显示偏好尚未确认。' }}</p>
       <button class="button button-secondary side-button" type="button" :disabled="preferenceBusy || hostBusy || backupBusy || !store.ready" @click="readPreferences">{{ preferenceDirty ? '放弃修改并重新读取' : '刷新显示偏好' }}</button>
       <p v-if="preferenceFeedback" class="muted" role="status">{{ preferenceFeedback }}</p>
-      <div class="settings-note"><p>宠物的显示/隐藏与主宠选择，可前往宠物馆管理。</p><RouterLink class="panel-link" to="/pets">前往宠物馆 <Icon name="arrow" /></RouterLink></div>
+      <div class="settings-note"><p>在宠物馆管理服装、桌面显示和主宠。</p><RouterLink class="panel-link" to="/pets">前往宠物馆 <Icon name="arrow" /></RouterLink></div>
     </section>
-    <CharacterPacksPanel />
     <section class="panel side-panel">
       <header class="side-heading"><span class="panel-symbol accent-blue"><Icon name="refresh" /></span><div><h2>服务状态</h2><p>本地业务数据连接</p></div></header>
       <dl class="settings-list"><div><dt>当前连接</dt><dd>{{ serviceStatusLabel(store.serviceStatus) }}</dd></div><div><dt>快照版本</dt><dd>{{ store.snapshot?.revision ?? '未知' }}</dd></div></dl>

@@ -28,7 +28,7 @@ import type {
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const UINT32_MAX = 0xffff_ffff;
 const BUSY_TIMEOUT_MS = 5_000;
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 const JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_MAX_TRIP_FACTS = 14;
@@ -609,7 +609,7 @@ const migration006InitialDeparture = (trip: string) => `${trip}.departure_loadou
 const migration006GearMatches = (gear: string, trip: string) => `EXISTS (SELECT 1 FROM pet_equipment b JOIN item_instances i USING(instance_id)
   WHERE b.pet_id=${trip}.pet_id AND b.slot=${gear}.slot AND i.instance_id=${gear}.instance_id AND i.retired=0
     AND i.definition_id=${gear}.definition_id AND i.definition_version=${gear}.definition_version AND i.enhancement=${gear}.enhancement)`;
-const migration006ReceiptMatches = (receipt: string, loadout: string, trip: string) => `
+const migration006ReceiptMatches = (receipt: string, loadout: string, trip: string, canonicalAegir = false) => `
   ${migration006InitialDeparture(trip)} AND ${receipt}.created_at=${trip}.start_at
   AND json_extract(${receipt}.fingerprint,'$.commandId')=${receipt}.command_id
   AND json_extract(${receipt}.fingerprint,'$.payload.petId')=${trip}.pet_id
@@ -626,7 +626,10 @@ const migration006ReceiptMatches = (receipt: string, loadout: string, trip: stri
   AND EXISTS (SELECT 1 FROM pets p JOIN pet_states s USING(pet_id) WHERE p.pet_id=${trip}.pet_id AND s.presence='AWAY' AND s.activity IS NULL
     AND s.energy10=${loadout}.energy_before10-${loadout}.energy_cost10
     AND EXISTS (SELECT 1 FROM json_each(${receipt}.outcome_json,'$.snapshot.pets') entry
-      WHERE json_extract(entry.value,'$.petId')=p.pet_id AND json_extract(entry.value,'$.characterId')=p.character_id
+      WHERE json_extract(entry.value,'$.petId')=p.pet_id AND ${canonicalAegir
+        ? `(json_extract(entry.value,'$.characterId')=p.character_id
+          OR (p.character_id IN ('aegir-island','aegir-dorm') AND json_extract(entry.value,'$.characterId')='aegir'))`
+        : "json_extract(entry.value,'$.characterId')=p.character_id"}
         AND json_extract(entry.value,'$.presence')='AWAY' AND json_extract(entry.value,'$.level')=${loadout}.level
         AND json_extract(entry.value,'$.energy')=s.energy10/10.0
         AND json_extract(entry.value,'$.trip.tripId')=${trip}.trip_id AND json_extract(entry.value,'$.trip.routeId')=${trip}.route_id
@@ -647,6 +650,13 @@ const migration006ReceiptMatches = (receipt: string, loadout: string, trip: stri
     WHEN 'TRIP_START' THEN ${trip}.route_id='morning-dew-meadow'
       AND NOT EXISTS (SELECT 1 FROM trip_departure_supplies c WHERE c.trip_id=${trip}.trip_id)
     ELSE 0 END`;
+const migration006DepartureReceiptTrigger = (canonicalAegir = false) => `CREATE TRIGGER validate_successful_departure_receipt BEFORE INSERT ON commands
+WHEN (EXISTS (SELECT 1 FROM trip_departure_loadouts l WHERE l.command_id=NEW.command_id)
+  OR (json_extract(NEW.fingerprint,'$.type') IN ('TRIP_START','TRIP_START_PREPARED') AND json_type(NEW.outcome_json,'$.ok')='true'))
+  AND (EXISTS (SELECT 1 FROM commands c WHERE c.command_id=NEW.command_id)
+    OR NOT EXISTS (SELECT 1 FROM trip_departure_loadouts l JOIN trips t USING(trip_id) WHERE l.command_id=NEW.command_id
+      AND ${migration006ReceiptMatches('NEW','l','t',canonicalAegir)}))
+BEGIN SELECT RAISE(ABORT, 'trip departure requires exact immutable successful loadout and receipt'); END;`;
 export const MIGRATION_006 = `
 CREATE TABLE trip_departure_loadouts (
   trip_id TEXT PRIMARY KEY NOT NULL REFERENCES trips(trip_id),
@@ -720,13 +730,7 @@ CREATE TRIGGER freeze_departure_equipment BEFORE UPDATE ON trip_departure_equipm
 BEGIN SELECT RAISE(ABORT, 'departure equipment is immutable'); END;
 CREATE TRIGGER preserve_departure_equipment BEFORE DELETE ON trip_departure_equipment
 BEGIN SELECT RAISE(ABORT, 'departure equipment is immutable'); END;
-CREATE TRIGGER validate_successful_departure_receipt BEFORE INSERT ON commands
-WHEN (EXISTS (SELECT 1 FROM trip_departure_loadouts l WHERE l.command_id=NEW.command_id)
-  OR (json_extract(NEW.fingerprint,'$.type') IN ('TRIP_START','TRIP_START_PREPARED') AND json_type(NEW.outcome_json,'$.ok')='true'))
-  AND (EXISTS (SELECT 1 FROM commands c WHERE c.command_id=NEW.command_id)
-    OR NOT EXISTS (SELECT 1 FROM trip_departure_loadouts l JOIN trips t USING(trip_id) WHERE l.command_id=NEW.command_id
-      AND ${migration006ReceiptMatches('NEW','l','t')}))
-BEGIN SELECT RAISE(ABORT, 'trip departure requires exact immutable successful loadout and receipt'); END;
+${migration006DepartureReceiptTrigger()}
 CREATE TRIGGER freeze_departure_receipt BEFORE UPDATE ON commands
 WHEN EXISTS (SELECT 1 FROM trip_departure_loadouts l WHERE l.command_id=OLD.command_id)
   OR (json_extract(NEW.fingerprint,'$.type') IN ('TRIP_START','TRIP_START_PREPARED') AND json_type(NEW.outcome_json,'$.ok')='true')
@@ -971,6 +975,52 @@ CREATE TABLE pet_skill_loadouts (
 ) STRICT;
 `;
 
+const MIGRATION_017 = `
+DROP TRIGGER validate_successful_departure_receipt;
+${migration006DepartureReceiptTrigger(true)}
+CREATE TABLE pet_outfits (
+  pet_id TEXT PRIMARY KEY NOT NULL REFERENCES pets(pet_id),
+  outfit_id TEXT NOT NULL CHECK (${idCheck('outfit_id')})
+) STRICT;
+CREATE TABLE pet_identity_redirects (
+  pet_id TEXT PRIMARY KEY NOT NULL REFERENCES pets(pet_id),
+  active_pet_id TEXT NOT NULL REFERENCES pets(pet_id),
+  CHECK (pet_id <> active_pet_id)
+) STRICT;
+WITH ranked AS (
+  SELECT p.pet_id, first_value(p.pet_id) OVER (
+    ORDER BY (p.pet_id IS (SELECT primary_pet_id FROM preferences WHERE singleton=1)) DESC,
+      (s.visibility='VISIBLE') DESC, coalesce(g.xp,0) DESC, p.pet_id
+  ) AS active_pet_id
+  FROM pets p LEFT JOIN pet_states s USING(pet_id) LEFT JOIN pet_progression g USING(pet_id)
+  WHERE p.character_id IN ('aegir', 'aegir-island', 'aegir-dorm')
+)
+INSERT INTO pet_identity_redirects
+SELECT pet_id,active_pet_id FROM ranked WHERE pet_id<>active_pet_id;
+UPDATE pet_progression
+SET xp=max(xp, coalesce((
+  SELECT max(g.xp) FROM pet_identity_redirects r JOIN pet_progression g ON g.pet_id=r.pet_id
+  WHERE r.active_pet_id=pet_progression.pet_id
+),xp))
+WHERE pet_id IN (SELECT active_pet_id FROM pet_identity_redirects);
+UPDATE pet_states
+SET bond10=max(bond10, coalesce((
+    SELECT max(s.bond10) FROM pet_identity_redirects r JOIN pet_states s ON s.pet_id=r.pet_id
+    WHERE r.active_pet_id=pet_states.pet_id
+  ),bond10)),
+  visibility=CASE WHEN EXISTS (
+    SELECT 1 FROM pet_identity_redirects r JOIN pet_states s ON s.pet_id=r.pet_id
+    WHERE r.active_pet_id=pet_states.pet_id AND s.visibility='VISIBLE'
+  ) THEN 'VISIBLE' ELSE visibility END
+WHERE pet_id IN (SELECT active_pet_id FROM pet_identity_redirects);
+UPDATE pet_states SET visibility='HIDDEN'
+WHERE pet_id IN (SELECT pet_id FROM pet_identity_redirects);
+UPDATE pets SET nickname='埃吉尔' WHERE
+  (character_id='aegir-island' AND nickname='埃吉尔·岛屿')
+  OR (character_id='aegir-dorm' AND nickname='埃吉尔·宿舍');
+DELETE FROM pet_equipment WHERE pet_id IN (SELECT pet_id FROM pet_identity_redirects);
+`;
+
 const MIGRATIONS = Object.freeze([
   { version: 1, sql: MIGRATION_001 },
   { version: 2, sql: MIGRATION_002 },
@@ -988,6 +1038,7 @@ const MIGRATIONS = Object.freeze([
   { version: 14, sql: HOST_SHORTCUT_BINDINGS_MIGRATION_SQL },
   { version: 15, sql: MIGRATION_015 },
   { version: 16, sql: MIGRATION_016 },
+  { version: 17, sql: MIGRATION_017 },
 ]);
 
 /** FNV-1a is a migration-change detector, not a security signature. */
@@ -1324,6 +1375,8 @@ function validatePet(pet: PetRecord): PetRecord {
     ...(pet.legacyCharacterId === undefined ? {} : {
       legacyCharacterId: enumeration(pet.legacyCharacterId, 'legacy character', ['star-singer', 'fluffy-ranger', 'nova']),
     }),
+    ...(pet.mergedIntoPetId === undefined ? {} : { mergedIntoPetId: id(pet.mergedIntoPetId) }),
+    ...(pet.outfitId === undefined ? {} : { outfitId: id(pet.outfitId) }),
     power: integer(pet.power, 'power', 1, 1000), presence: presenceSchema.parse(pet.presence),
     activity: activitySchema.nullable().parse(pet.activity), mood: moodSchema.parse(pet.mood),
     healthStatus: healthStatusSchema.parse(pet.healthStatus), visibility: visibilitySchema.parse(pet.visibility),
@@ -1341,6 +1394,8 @@ function petFromRow(value: unknown): PetRecord {
   return validatePet({
     petId: id(row.pet_id), characterId: id(row.character_id), nickname: string(row.nickname, 'nickname', 80),
     ...(row.legacy_character_id === null ? {} : { legacyCharacterId: id(row.legacy_character_id) }),
+    ...(row.active_pet_id === null ? {} : { mergedIntoPetId: id(row.active_pet_id) }),
+    ...(row.outfit_id === null ? {} : { outfitId: id(row.outfit_id) }),
     power: integer(row.power, 'power'), presence: presenceSchema.parse(row.presence), activity: activitySchema.nullable().parse(row.activity),
     mood: moodSchema.parse(row.mood), healthStatus: healthStatusSchema.parse(row.health_status), visibility: visibilitySchema.parse(row.visibility),
     moodScore10: integer(row.mood_score10, 'mood score'), healthPoints10: integer(row.health_points10, 'health points'),
@@ -1526,9 +1581,10 @@ function commerceOperationFromRow(value: unknown, materials: CommerceMaterialAmo
   }
 }
 
-const PET_SELECT = `SELECT p.*, o.legacy_character_id, s.presence, s.activity, s.mood, s.health_status, s.visibility,
+const PET_SELECT = `SELECT p.*, o.legacy_character_id, r.active_pet_id, a.outfit_id, s.presence, s.activity, s.mood, s.health_status, s.visibility,
   s.mood_score10, s.health_points10, s.energy10, s.bond10, g.power, g.xp
   FROM pets p LEFT JOIN pet_character_origins o USING(pet_id)
+  LEFT JOIN pet_identity_redirects r USING(pet_id) LEFT JOIN pet_outfits a USING(pet_id)
   LEFT JOIN pet_states s USING(pet_id) LEFT JOIN pet_progression g USING(pet_id)`;
 const TRIP_SELECT = `SELECT t.*, r.read_at AS report_read_at, r.trip_id AS report_trip_id
   FROM trips t LEFT JOIN trip_reports r USING(trip_id)`;
@@ -1750,6 +1806,8 @@ class SQLiteTransaction implements AppTransaction {
       .run(p.petId, p.presence, p.activity, p.mood, p.healthStatus, p.visibility, p.moodScore10, p.healthPoints10, p.energy10, p.bond10);
     db.prepare(`INSERT INTO pet_progression VALUES (?, ?, ?) ON CONFLICT(pet_id) DO UPDATE SET power=excluded.power, xp=excluded.xp`)
       .run(p.petId, p.power, p.xp);
+    if (p.outfitId !== undefined) db.prepare(`INSERT INTO pet_outfits VALUES (?, ?)
+      ON CONFLICT(pet_id) DO UPDATE SET outfit_id=excluded.outfit_id WHERE outfit_id<>excluded.outfit_id`).run(p.petId, p.outfitId);
   }
 
   getPetAcquisition(petId: string): PetAcquisitionRecord | null {

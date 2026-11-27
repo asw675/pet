@@ -1,7 +1,9 @@
 /** Pure, versioned character definitions. This catalog is not a pet instance,
  * inventory, asset-license store, or AI provider configuration. */
-export const CHARACTER_CATALOG_VERSION = 2 as const;
-export const MAX_OWNED_PETS = 100;
+import { modelRoster } from '#model-roster';
+
+export const CHARACTER_CATALOG_VERSION = 3 as const;
+export const MAX_OWNED_PETS = 200;
 export const MAX_INSTANCES_PER_CHARACTER = 1; // V1 product rule, not an instance ID constraint.
 export const MAX_CHARACTER_NICKNAME_LENGTH = 80; // UTF-16 units, consistent with petSnapshot.
 
@@ -25,6 +27,7 @@ export type CharacterProfession = 'MAGE' | 'RANGER' | 'MECHANICAL_SUPPORT';
 
 export type CharacterUnlockRequirement =
   | { readonly kind: 'STARTER' }
+  | { readonly kind: 'FREE' }
   | { readonly kind: 'EXPLORATION_COINS'; readonly requiredSettledTrips: number; readonly coinCost: number };
 
 export interface CharacterPersonality {
@@ -65,7 +68,7 @@ function immutableCharacter(definition: CharacterDefinition): CharacterDefinitio
 
 /** The playable appearances. Their growth and skill profiles preserve the two
  * starter roles from earlier saves. */
-export const CHARACTER_CATALOG: readonly CharacterDefinition[] = Object.freeze([
+const legacyAegirDefinitions: readonly CharacterDefinition[] = Object.freeze([
   immutableCharacter({
     characterId: 'aegir-island',
     displayName: '埃吉尔·岛屿',
@@ -108,12 +111,52 @@ export const CHARACTER_CATALOG: readonly CharacterDefinition[] = Object.freeze([
   }),
 ]);
 
+const rosterById = new Map<string, (typeof modelRoster)[number]>(modelRoster.map(entry => [entry.characterId, entry]));
+const secondStarterId = rosterById.has('anchorage') ? 'anchorage' : modelRoster.find(entry => entry.characterId !== 'aegir')?.characterId;
+export function canonicalCharacterId(characterId: string): string {
+  return characterId === 'aegir-island' || characterId === 'aegir-dorm' ? 'aegir' : characterId;
+}
+
+export function getCharacterOutfits(characterId: string) {
+  return rosterById.get(canonicalCharacterId(characterId))?.outfits ?? [];
+}
+
+export function getPetOutfitId(characterId: string, requested?: string): string | undefined {
+  const model = rosterById.get(canonicalCharacterId(characterId));
+  if (!model) return undefined;
+  if (requested && model.outfits.some(outfit => outfit.outfitId === requested)) return requested;
+  const preferred = characterId === 'aegir-dorm' ? 'dorm-noshoes' : characterId === 'aegir-island' ? 'island-00' : null;
+  if (preferred && model.outfits.some(outfit => outfit.outfitId === preferred)) return preferred;
+  return model.defaultOutfitId;
+}
+
+export const CHARACTER_CATALOG: readonly CharacterDefinition[] = Object.freeze(modelRoster.map(model => {
+  const mage = legacyAegirDefinitions[0]!;
+  const ranger = legacyAegirDefinitions[1]!;
+  if (model.characterId === 'aegir') return immutableCharacter({
+    ...mage, characterId: model.characterId, displayName: model.displayName, voiceStyleId: 'voice.aegir',
+    background: '喜欢探索并记录旅途见闻的埃吉尔，可以切换岛屿和宿舍等外观。', unlock: { kind: 'STARTER' },
+  });
+  return immutableCharacter({
+    ...ranger, characterId: model.characterId, displayName: model.displayName, species: '伙伴',
+    background: model.displayName + '可以更换角色外观，并陪伴你探索。',
+    personality: {
+      summary: '旅途中的伙伴。',
+      traits: [], likes: [], speechStyle: '用自然、友好的语气交流。',
+    },
+    voiceStyleId: 'voice.' + model.characterId,
+    adventureFocus: ['采集', '探索路线'],
+    unlock: { kind: model.characterId === secondStarterId ? 'STARTER' : 'FREE' },
+  });
+}));
+
 export const STARTER_CHARACTER_IDS: readonly string[] = Object.freeze(
   CHARACTER_CATALOG.filter(definition => definition.unlock.kind === 'STARTER').map(definition => definition.characterId),
 );
 
 export function findCharacterDefinition(characterId: string): CharacterDefinition | undefined {
-  return CHARACTER_CATALOG.find(definition => definition.characterId === characterId);
+  return CHARACTER_CATALOG.find(definition => definition.characterId === characterId)
+    ?? legacyAegirDefinitions.find(definition => definition.characterId === characterId);
 }
 
 const formerSupportProfile = Object.freeze({
@@ -166,9 +209,9 @@ function requireAcquisitionContext(context: CharacterAcquisitionContext): void {
  */
 export function evaluateCharacterAcquisition(characterId: string, context: CharacterAcquisitionContext): CharacterAcquisitionDecision {
   requireAcquisitionContext(context);
-  const definition = findCharacterDefinition(characterId);
+  const definition = CHARACTER_CATALOG.find(entry => entry.characterId === characterId);
   if (definition === undefined) return { ok: false, reason: 'UNKNOWN_CHARACTER' };
-  const ownedInstances = context.ownedCharacterIds.filter(id => id === definition.characterId).length;
+  const ownedInstances = context.ownedCharacterIds.filter(id => canonicalCharacterId(id) === definition.characterId).length;
   if (ownedInstances >= MAX_INSTANCES_PER_CHARACTER) {
     return { ok: false, reason: 'ALREADY_OWNED', ownedInstances, maxInstances: MAX_INSTANCES_PER_CHARACTER };
   }
@@ -176,7 +219,7 @@ export function evaluateCharacterAcquisition(characterId: string, context: Chara
     return { ok: false, reason: 'CAPACITY_REACHED', ownedPets: context.ownedCharacterIds.length, maxPets: MAX_OWNED_PETS };
   }
   const requirement = definition.unlock;
-  if (requirement.kind === 'STARTER') return { ok: true, definition, coinCost: 0 };
+  if (requirement.kind !== 'EXPLORATION_COINS') return { ok: true, definition, coinCost: 0 };
   if (context.settledTrips < requirement.requiredSettledTrips) {
     return { ok: false, reason: 'UNMET_REQUIREMENT', settledTrips: context.settledTrips, requiredSettledTrips: requirement.requiredSettledTrips };
   }

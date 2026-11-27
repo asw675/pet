@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadGltfAsset } from '../src/renderer/rendering/gltf-asset';
 import { prepareGltfAvatar } from '../src/renderer/rendering/gltf-animation';
@@ -14,6 +14,23 @@ async function modelBytes(id: string): Promise<ArrayBuffer> {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('embedded GLB avatar', () => {
+  it('fits and animates an export with no humanoid rig', () => {
+    const source = new Group();
+    const geometry = new BoxGeometry(1, 2, 1);
+    const material = new MeshBasicMaterial();
+    source.add(new Mesh(geometry, material));
+    try {
+      const rig = prepareGltfAvatar(source);
+      const bounds = new Box3().setFromObject(rig.avatar, true);
+      expect(bounds.min.y).toBeCloseTo(0);
+      expect(bounds.max.y).toBeCloseTo(2);
+      rig.animate({ ...idle, seconds: .5, dt: .1, lookX: .8, action: { name: 'tap.head', progress: .5 } });
+      expect(source.getWorldPosition(new Vector3()).x).not.toBe(0);
+    } finally {
+      geometry.dispose();
+      material.dispose();
+    }
+  });
   it.each([['aegir-island', 5], ['aegir-dorm', 6]] as const)('animates the supplied %s skeleton and face', async (id, imageCount) => {
     const bitmaps = new Set<{ width: number; height: number; close(): void }>();
     vi.stubGlobal('self', globalThis);

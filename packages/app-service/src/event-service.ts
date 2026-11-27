@@ -2,6 +2,7 @@ import { eventOccurrenceViewSchema, eventPageSchema } from '@pet-desktop/contrac
 import type { EventListQuery, EventOccurrenceView, EventPage, EventReward } from '@pet-desktop/contracts/events';
 import type { DomainEvent } from '@pet-desktop/contracts';
 import { eventCatalogForPet } from '@pet-desktop/domain/event-catalog';
+import { canonicalCharacterId } from '@pet-desktop/domain/character-catalog';
 import { resolveEventOccurrence, selectEvent } from '@pet-desktop/domain/event-engine';
 import type { EventResolutionResult, EventTrigger, FrozenEventOccurrence } from '@pet-desktop/domain/event-engine';
 import { levelForXp } from '@pet-desktop/domain/progression';
@@ -44,7 +45,7 @@ const clamp = (value: number): number => Math.max(0, Math.min(1000, value));
 
 export function triggerEvent(ctx: EventMutation, pet: PetRecord, trigger: EventTrigger, source: string | number, at: number,
   provenance?: { sourceTripId: string; routeId: string }): void {
-  if (ctx.policy === false) return;
+  if (ctx.policy === false || pet.mergedIntoPetId) return;
   if (at > ctx.authorityAt) throw new Error('Event trigger is ahead of authority');
   const key = JSON.stringify([trigger, pet.petId, source]);
   const { tx } = ctx;
@@ -165,7 +166,7 @@ function projectEvent(tx: AppTransaction, record: EventOccurrenceRecord): EventO
   }
   const artState = record.rewards.some(reward => reward.kind === 'CG_UNLOCK') ? 'UNLOCKED'
     : o.asset?.state === 'PINNED' && o.characterId === pet.characterId ? 'LOCKED' : o.asset === null ? 'NONE' : 'UNAVAILABLE';
-  return eventOccurrenceViewSchema.parse({ occurrenceId: o.occurrenceId, petId: o.petId, characterId: pet.characterId,
+  return eventOccurrenceViewSchema.parse({ occurrenceId: o.occurrenceId, petId: o.petId, characterId: canonicalCharacterId(pet.characterId),
     eventId: o.eventId, eventVersion: o.eventVersion, trigger: o.trigger, sourceTripId: o.sourceTripId, routeId: o.routeId,
     occurredAt: o.occurredAt, rarity: o.rarity, title: o.narrative.title, narrative: o.narrative.text, actionId: o.narrative.actionId,
     choices: o.choices.map(choice => ({ choiceId: choice.choiceId, label: choice.label })), deadlineAt: o.deadlineAt,

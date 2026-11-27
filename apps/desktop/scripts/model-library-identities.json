@@ -1,0 +1,632 @@
+{
+  "sourceRevision": "4cca5c2437007b62d30a6235fcfc0c0203231378",
+  "island": {
+    "1001": {
+      "characterId": "island-1001",
+      "displayName": "奥林匹克"
+    },
+    "1002": {
+      "characterId": "island-1002",
+      "displayName": "帕特莉"
+    },
+    "1003": {
+      "characterId": "island-1003",
+      "displayName": "斯蒂芬妮"
+    },
+    "1004": {
+      "characterId": "island-1004",
+      "displayName": "赫莫"
+    },
+    "1005": {
+      "characterId": "island-1005",
+      "displayName": "梅莉"
+    },
+    "1006": {
+      "characterId": "island-1006",
+      "displayName": "乔安"
+    },
+    "1007": {
+      "characterId": "island-1007",
+      "displayName": "奥布莱恩"
+    },
+    "1008": {
+      "characterId": "island-1008",
+      "displayName": "阿莫玛"
+    },
+    "1009": {
+      "characterId": "island-1009",
+      "displayName": "萝莎"
+    },
+    "1010": {
+      "characterId": "island-1010",
+      "displayName": "莉莎"
+    },
+    "1011": {
+      "characterId": "island-1011",
+      "displayName": "露西"
+    },
+    "1012": {
+      "characterId": "island-1012",
+      "displayName": "布莱梅"
+    },
+    "1013": {
+      "characterId": "island-1013",
+      "displayName": "玛丽"
+    },
+    "1014": {
+      "characterId": "island-1014",
+      "displayName": "拉科尼娅"
+    },
+    "1015": {
+      "characterId": "island-1015",
+      "displayName": "珂汀"
+    },
+    "1016": {
+      "characterId": "island-1016",
+      "displayName": "佩芮"
+    },
+    "1018": {
+      "characterId": "island-1018",
+      "displayName": "布莉缇"
+    },
+    "2001": {
+      "characterId": "island-990002",
+      "displayName": "领航员-TB",
+      "variant": "01",
+      "labels": {
+        "01": "岛屿 · 懵懂时光"
+      }
+    },
+    "2002": {
+      "characterId": "island-990002",
+      "displayName": "领航员-TB",
+      "variant": "02",
+      "labels": {
+        "02": "岛屿 · 见习观察员"
+      }
+    },
+    "2003": {
+      "characterId": "island-990002",
+      "displayName": "领航员-TB",
+      "variant": "00"
+    },
+    "2004": {
+      "characterId": "island-990001",
+      "displayName": "领洋者-娜比娅",
+      "variant": "01",
+      "labels": {
+        "01": "岛屿 · 元气上学路"
+      }
+    },
+    "2005": {
+      "characterId": "island-990001",
+      "displayName": "领洋者-娜比娅",
+      "variant": "02",
+      "labels": {
+        "02": "岛屿 · 优等生气场"
+      }
+    },
+    "2006": {
+      "characterId": "island-990001",
+      "displayName": "领洋者-娜比娅",
+      "variant": "00"
+    },
+    "2007": {
+      "characterId": "island-990003",
+      "displayName": "探索者-艾普洛",
+      "variant": "01",
+      "labels": {
+        "01": "岛屿 · 纯白低语"
+      }
+    },
+    "2008": {
+      "characterId": "island-990003",
+      "displayName": "探索者-艾普洛",
+      "variant": "02",
+      "labels": {
+        "02": "岛屿 · 沉静礼装"
+      }
+    },
+    "2009": {
+      "characterId": "island-990003",
+      "displayName": "探索者-艾普洛",
+      "variant": "00"
+    },
+    "3002": {
+      "characterId": "island-3002",
+      "displayName": "工作啾"
+    },
+    "3003": {
+      "characterId": "island-3003",
+      "displayName": "直升鸡"
+    },
+    "3004": {
+      "characterId": "island-3004",
+      "displayName": "路障鸡"
+    },
+    "3005": {
+      "characterId": "island-3005",
+      "displayName": "粉鸡"
+    },
+    "3006": {
+      "characterId": "island-3006",
+      "displayName": "礼帽鸡"
+    },
+    "3007": {
+      "characterId": "island-3007",
+      "displayName": "麻雀"
+    },
+    "3008": {
+      "characterId": "island-3008",
+      "displayName": "海鸥"
+    },
+    "3009": {
+      "characterId": "island-3009",
+      "displayName": "岛屿生物 3009"
+    },
+    "3010": {
+      "characterId": "island-3010",
+      "displayName": "哼哼猪"
+    },
+    "3011": {
+      "characterId": "island-3011",
+      "displayName": "奶牛(牧场)"
+    },
+    "3012": {
+      "characterId": "island-3012",
+      "displayName": "黄牛(牧场)"
+    },
+    "3013": {
+      "characterId": "island-3013",
+      "displayName": "羊(牧场)"
+    },
+    "3014": {
+      "characterId": "island-3014",
+      "displayName": "岛屿生物 3014"
+    },
+    "3015": {
+      "characterId": "island-3015",
+      "displayName": "岛屿生物 3015"
+    },
+    "3016": {
+      "characterId": "island-3016",
+      "displayName": "岛屿生物 3016"
+    },
+    "3017": {
+      "characterId": "island-3017",
+      "displayName": "岛屿生物 3017"
+    },
+    "3018": {
+      "characterId": "island-3018",
+      "displayName": "岛屿生物 3018"
+    },
+    "3019": {
+      "characterId": "island-3019",
+      "displayName": "岛屿生物 3019"
+    },
+    "3020": {
+      "characterId": "island-3020",
+      "displayName": "咯咯鸡"
+    },
+    "3021": {
+      "characterId": "island-3021",
+      "displayName": "岛屿生物 3021"
+    },
+    "3022": {
+      "characterId": "island-3022",
+      "displayName": "岛屿生物 3022"
+    },
+    "3023": {
+      "characterId": "island-3023",
+      "displayName": "小河虾"
+    },
+    "3024": {
+      "characterId": "island-3024",
+      "displayName": "鲤鱼"
+    },
+    "3025": {
+      "characterId": "island-3025",
+      "displayName": "贝壳"
+    },
+    "3026": {
+      "characterId": "island-3026",
+      "displayName": "小龙虾"
+    },
+    "3027": {
+      "characterId": "island-3027",
+      "displayName": "三文鱼"
+    },
+    "3028": {
+      "characterId": "island-3028",
+      "displayName": "海参"
+    },
+    "3029": {
+      "characterId": "island-3029",
+      "displayName": "鱿鱼"
+    },
+    "3030": {
+      "characterId": "island-3030",
+      "displayName": "金枪鱼"
+    },
+    "3031": {
+      "characterId": "island-3031",
+      "displayName": "螃蟹"
+    },
+    "3032": {
+      "characterId": "island-3032",
+      "displayName": "岛屿生物 3032"
+    },
+    "3033": {
+      "characterId": "island-3033",
+      "displayName": "鲶鱼"
+    },
+    "3034": {
+      "characterId": "island-3034",
+      "displayName": "鲫鱼"
+    },
+    "3035": {
+      "characterId": "island-3035",
+      "displayName": "马鲛鱼"
+    },
+    "3036": {
+      "characterId": "island-3036",
+      "displayName": "红鲷鱼"
+    },
+    "3037": {
+      "characterId": "island-3037",
+      "displayName": "黄鳍金枪鱼"
+    },
+    "3038": {
+      "characterId": "island-3038",
+      "displayName": "鲈鱼"
+    },
+    "3039": {
+      "characterId": "island-3039",
+      "displayName": "黑鲷鱼"
+    },
+    "9001": {
+      "characterId": "commander",
+      "displayName": "指挥官"
+    },
+    "10110": {
+      "characterId": "island-10110",
+      "displayName": "威廉·D·波特",
+      "labels": {
+        "01": "岛屿 · 元气满载！"
+      }
+    },
+    "10117": {
+      "characterId": "island-10117",
+      "displayName": "拉菲"
+    },
+    "10205": {
+      "characterId": "island-10205",
+      "displayName": "海伦娜",
+      "labels": {
+        "01": "岛屿 · 湛蓝之心"
+      }
+    },
+    "10517": {
+      "characterId": "new-jersey",
+      "displayName": "新泽西",
+      "labels": {
+        "01": "岛屿 · 轻跃日常"
+      }
+    },
+    "10703": {
+      "characterId": "island-10703",
+      "displayName": "萨拉托加",
+      "labels": {
+        "01": "岛屿 · 纯真游学日"
+      }
+    },
+    "19903": {
+      "characterId": "anchorage",
+      "displayName": "安克雷奇"
+    },
+    "20121": {
+      "characterId": "island-20121",
+      "displayName": "标枪"
+    },
+    "20212": {
+      "characterId": "island-20212",
+      "displayName": "贝尔法斯特"
+    },
+    "20403": {
+      "characterId": "island-20403",
+      "displayName": "胡德"
+    },
+    "20602": {
+      "characterId": "island-20602",
+      "displayName": "百眼巨人"
+    },
+    "20603": {
+      "characterId": "island-20603",
+      "displayName": "独角兽",
+      "labels": {
+        "01": "岛屿 · 憧憬的星光"
+      }
+    },
+    "29903": {
+      "characterId": "island-29903",
+      "displayName": "柴郡",
+      "labels": {
+        "01": "岛屿 · 海盐萌趣"
+      }
+    },
+    "30129": {
+      "characterId": "island-30129",
+      "displayName": "岛风"
+    },
+    "30311": {
+      "characterId": "island-30311",
+      "displayName": "高雄"
+    },
+    "30312": {
+      "characterId": "island-30312",
+      "displayName": "爱宕",
+      "labels": {
+        "01": "岛屿 · 蜜语奉茶"
+      }
+    },
+    "30407": {
+      "characterId": "island-30407",
+      "displayName": "小天城",
+      "labels": {
+        "01": "岛屿 · 雏日甜谣 "
+      }
+    },
+    "30505": {
+      "characterId": "island-30505",
+      "displayName": "长门"
+    },
+    "30707": {
+      "characterId": "taihou",
+      "displayName": "大凤"
+    },
+    "31201": {
+      "characterId": "island-31201",
+      "displayName": "明石",
+      "labels": {
+        "01": "岛屿 · 空铃夜褶"
+      }
+    },
+    "40303": {
+      "characterId": "island-40303",
+      "displayName": "欧根亲王",
+      "labels": {
+        "01": "岛屿 · 慵懒献纳"
+      }
+    },
+    "49902": {
+      "characterId": "island-49902",
+      "displayName": "腓特烈大帝",
+      "labels": {
+        "01": "岛屿 · 优雅侍奉"
+      }
+    },
+    "49905": {
+      "characterId": "aegir",
+      "displayName": "埃吉尔"
+    },
+    "49906": {
+      "characterId": "island-49906",
+      "displayName": "奥古斯特·冯·帕塞瓦尔"
+    },
+    "50107": {
+      "characterId": "island-50107",
+      "displayName": "飞云"
+    },
+    "50108": {
+      "characterId": "island-50108",
+      "displayName": "长风"
+    },
+    "50201": {
+      "characterId": "island-50201",
+      "displayName": "逸仙"
+    },
+    "50204": {
+      "characterId": "island-50204",
+      "displayName": "应瑞"
+    },
+    "50205": {
+      "characterId": "island-50205",
+      "displayName": "肇和"
+    },
+    "50601": {
+      "characterId": "island-50601",
+      "displayName": "镇海",
+      "labels": {
+        "01": "岛屿 · 运筹之暇"
+      }
+    },
+    "50602": {
+      "characterId": "island-50602",
+      "displayName": "华甲"
+    },
+    "60802": {
+      "characterId": "island-60802",
+      "displayName": "莱昂纳多·达·芬奇"
+    },
+    "70104": {
+      "characterId": "island-70104",
+      "displayName": "塔什干"
+    },
+    "70111": {
+      "characterId": "island-70111",
+      "displayName": "火力"
+    },
+    "90107": {
+      "characterId": "island-90107",
+      "displayName": "莫加多尔"
+    },
+    "90111": {
+      "characterId": "island-90111",
+      "displayName": "恶毒"
+    },
+    "960001": {
+      "characterId": "island-960001",
+      "displayName": "皇家财富号"
+    }
+  },
+  "dorm": {
+    "aijier_db": {
+      "characterId": "aegir",
+      "displayName": "埃吉尔",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "aijier_noshoes"
+        ],
+        [
+          "bunny",
+          "宿舍 · 兔女郎",
+          "aijier_bunny"
+        ]
+      ]
+    },
+    "ankeleiqi_db": {
+      "characterId": "anchorage",
+      "displayName": "安克雷奇",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "ankeleiqi_noshoes"
+        ],
+        [
+          "stock",
+          "宿舍 · 丝袜外观",
+          "ankeleiqi_stock"
+        ],
+        [
+          "swim",
+          "宿舍 · 泳装",
+          "ankeleiqi_swim"
+        ]
+      ]
+    },
+    "dafeng_db": {
+      "characterId": "taihou",
+      "displayName": "大凤",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "dafeng_noshoes"
+        ],
+        [
+          "bunny",
+          "宿舍 · 兔女郎",
+          "dafeng_bunny"
+        ]
+      ]
+    },
+    "naximofu_db": {
+      "characterId": "admiral-nakhimov",
+      "displayName": "纳希莫夫海军上将",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "naximofu_noshoes"
+        ],
+        [
+          "racing",
+          "宿舍 · 赛车服",
+          "naximofu_racing"
+        ],
+        [
+          "racing-noshoes",
+          "宿舍 · 赛车服（赤足）",
+          "naximofu_racing_noshoes"
+        ]
+      ]
+    },
+    "nengdai_db": {
+      "characterId": "noshiro",
+      "displayName": "能代",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "nengdai_noshoes"
+        ],
+        [
+          "swim",
+          "宿舍 · 泳装",
+          "nengdai_swim"
+        ]
+      ]
+    },
+    "tianlangxing_db": {
+      "characterId": "sirius",
+      "displayName": "天狼星",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "tianlangxing_noshoes"
+        ],
+        [
+          "bunny",
+          "宿舍 · 兔女郎",
+          "tianlangxing_bunny"
+        ],
+        [
+          "towel",
+          "宿舍 · 浴巾",
+          "pre_char_tianlangxing_db_towel_mod"
+        ],
+        [
+          "swim",
+          "宿舍 · 泳装",
+          "pre_char_tianlangxing_swim_mod"
+        ],
+        [
+          "swim-noshoes",
+          "宿舍 · 泳装（赤足）",
+          "pre_char_tianlangxing_swim_noshoes_mod"
+        ]
+      ]
+    },
+    "xinzexi_db": {
+      "characterId": "new-jersey",
+      "displayName": "新泽西",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "xinzexi_noshoes"
+        ],
+        [
+          "bunny",
+          "宿舍 · 兔女郎",
+          "xinzexi_bunny"
+        ]
+      ]
+    },
+    "yuanchou_db": {
+      "characterId": "implacable",
+      "displayName": "怨仇",
+      "outfits": [
+        [
+          "noshoes",
+          "宿舍 · 常服",
+          "yuanchou_noshoes"
+        ],
+        [
+          "racing",
+          "宿舍 · 赛车服",
+          "yuanchou_racing"
+        ],
+        [
+          "racing-noshoes",
+          "宿舍 · 赛车服（赤足）",
+          "yuanchou_racing_noshoes"
+        ]
+      ]
+    }
+  }
+}

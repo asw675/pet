@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   CHARACTER_CATALOG, CHARACTER_CATALOG_VERSION, MAX_CHARACTER_NICKNAME_LENGTH, MAX_INSTANCES_PER_CHARACTER,
   MAX_OWNED_PETS, STARTER_CHARACTER_IDS, evaluateCharacterAcquisition, findCharacterBattleProfile, findCharacterDefinition,
-  isValidCharacterNickname, normalizeCharacterNickname, type CharacterAcquisitionContext,
+  getCharacterOutfits, getPetOutfitId, isValidCharacterNickname, normalizeCharacterNickname, type CharacterAcquisitionContext,
 } from '../src/character-catalog.js';
-const starters = ['aegir-island', 'aegir-dorm'];
+const starters = ['aegir', 'anchorage'];
 const eligible: CharacterAcquisitionContext = { ownedCharacterIds: starters, settledTrips: 3, walletCoins: 16 };
 const definition = (id: string) => {
   const result = findCharacterDefinition(id);
@@ -12,26 +12,25 @@ const definition = (id: string) => {
   return result;
 };
 
-describe('the two immutable character variants', () => {
-  it('defines both Aegir templates with the existing starter power', () => {
-    expect(CHARACTER_CATALOG_VERSION).toBe(2);
-    expect(CHARACTER_CATALOG.map(c => [c.characterId,c.displayName,c.basePower])).toEqual([
-      ['aegir-island','埃吉尔·岛屿',30], ['aegir-dorm','埃吉尔·宿舍',25],
-    ]);
-    expect(STARTER_CHARACTER_IDS).toEqual(starters);
-    for (const id of starters) expect(definition(id).unlock).toEqual({ kind:'STARTER' });
+describe('the identity-based model roster', () => {
+  it('lists one Aegir with both variants and a distinct second starter', () => {
+    expect(CHARACTER_CATALOG_VERSION).toBe(3);
+    expect(CHARACTER_CATALOG.filter(c => c.characterId.startsWith('aegir')).map(c => [c.characterId, c.displayName, c.basePower]))
+      .toEqual([['aegir','埃吉尔',30]]);
+    expect([...STARTER_CHARACTER_IDS].sort()).toEqual(starters);
+    for (const id of starters) expect(definition(id).unlock).toEqual({ kind: 'STARTER' });
+    expect(getCharacterOutfits('aegir').map(outfit => outfit.outfitId)).toEqual(expect.arrayContaining(['island-00', 'dorm-noshoes']));
+    expect(getPetOutfitId('aegir-dorm')).toBe('dorm-noshoes');
   });
 
-  it('uses distinct profession, personality and voice style metadata', () => {
+  it('uses distinct voice identities and consistent gameplay defaults for imported companions', () => {
     expect(new Set(CHARACTER_CATALOG.map(c => c.profession)).size).toBe(2);
-    expect(new Set(CHARACTER_CATALOG.map(c => c.voiceStyleId)).size).toBe(2);
-    expect(new Set(CHARACTER_CATALOG.map(c => c.personality.summary)).size).toBe(2);
+    expect(new Set(CHARACTER_CATALOG.map(c => c.voiceStyleId)).size).toBe(CHARACTER_CATALOG.length);
     for (const c of CHARACTER_CATALOG) {
       expect(c.voiceStyleId).toMatch(/^voice\.[a-z0-9.-]+$/u);
       expect(c.personality.speechStyle.length).toBeGreaterThan(0);
-      expect(c.personality.traits.length).toBeGreaterThanOrEqual(2);
-      expect(c.personality.likes.length).toBeGreaterThanOrEqual(2);
       expect(c.adventureFocus.length).toBeGreaterThanOrEqual(2);
+      expect(getCharacterOutfits(c.characterId).length).toBeGreaterThan(0);
     }
   });
 
@@ -75,11 +74,11 @@ describe('the two immutable character variants', () => {
 describe('pure character acquisition gate', () => {
   it('accepts missing starters without a paid/unlock gate', () => {
     const fresh = { ownedCharacterIds:[], settledTrips:0, walletCoins:0 } as const;
-    for (const id of starters) expect(evaluateCharacterAcquisition(id,fresh)).toEqual({ ok:true,definition:definition(id),coinCost:0 });
+    for (const { characterId: id } of CHARACTER_CATALOG) expect(evaluateCharacterAcquisition(id,fresh)).toEqual({ ok:true,definition:definition(id),coinCost:0 });
   });
 
   it('excludes all three retired templates even when an older unlock requirement would have been satisfied', () => {
-    for (const id of ['star-singer', 'fluffy-ranger', 'nova']) {
+    for (const id of ['star-singer', 'fluffy-ranger', 'nova', 'aegir-island', 'aegir-dorm']) {
       expect(evaluateCharacterAcquisition(id, {...eligible, settledTrips:20, walletCoins:200})).toEqual({
         ok:false,reason:'UNKNOWN_CHARACTER',
       });
@@ -93,28 +92,28 @@ describe('pure character acquisition gate', () => {
 
   it('enforces V1 one instance per known template before capacity or prerequisites', () => {
     expect(MAX_INSTANCES_PER_CHARACTER).toBe(1);
-    const full = { ownedCharacterIds:['aegir-island','aegir-island',...Array.from({length:98},(_,i)=>`old-${i}`)],settledTrips:0,walletCoins:0 };
-    expect(evaluateCharacterAcquisition('aegir-island',full)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:2,maxInstances:1});
-    expect(evaluateCharacterAcquisition('aegir-dorm',eligible)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:1,maxInstances:1});
+    const full = { ownedCharacterIds:['aegir-island','aegir-dorm',...Array.from({length:MAX_OWNED_PETS-2},(_,i)=>`old-${i}`)],settledTrips:0,walletCoins:0 };
+    expect(evaluateCharacterAcquisition('aegir',full)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:2,maxInstances:1});
+    expect(evaluateCharacterAcquisition('anchorage',eligible)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:1,maxInstances:1});
   });
 
-  it('counts every stored instance and old/unknown template toward the 100 pet capacity', () => {
-    expect(MAX_OWNED_PETS).toBe(100);
-    const almost = Array.from({length:99},(_,i)=>`old-${i}`);
-    expect(evaluateCharacterAcquisition('aegir-island',{...eligible,ownedCharacterIds:almost})).toMatchObject({ok:true});
-    const full = [...almost,'old-99'];
-    expect(evaluateCharacterAcquisition('aegir-island',{ownedCharacterIds:full,settledTrips:0,walletCoins:0})).toEqual({
-      ok:false,reason:'CAPACITY_REACHED',ownedPets:100,maxPets:100,
+  it('counts every stored instance and old/unknown template toward capacity', () => {
+    expect(MAX_OWNED_PETS).toBe(200);
+    const almost = Array.from({length:MAX_OWNED_PETS-1},(_,i)=>`old-${i}`);
+    expect(evaluateCharacterAcquisition('aegir',{...eligible,ownedCharacterIds:almost})).toMatchObject({ok:true});
+    const full = [...almost,`old-${MAX_OWNED_PETS-1}`];
+    expect(evaluateCharacterAcquisition('aegir',{ownedCharacterIds:full,settledTrips:0,walletCoins:0})).toEqual({
+      ok:false,reason:'CAPACITY_REACHED',ownedPets:MAX_OWNED_PETS,maxPets:MAX_OWNED_PETS,
     });
-    expect(evaluateCharacterAcquisition('aegir-dorm',{...eligible,ownedCharacterIds:[...full,'old-100']})).toEqual({
-      ok:false,reason:'CAPACITY_REACHED',ownedPets:101,maxPets:100,
+    expect(evaluateCharacterAcquisition('anchorage',{...eligible,ownedCharacterIds:[...full,`old-${MAX_OWNED_PETS}`]})).toEqual({
+      ok:false,reason:'CAPACITY_REACHED',ownedPets:MAX_OWNED_PETS+1,maxPets:MAX_OWNED_PETS,
     });
   });
 
   it('returns deterministic decisions and never debits or rewrites supplied authoritative context', () => {
     const ctx = Object.freeze({ ownedCharacterIds:Object.freeze([...starters]),settledTrips:3,walletCoins:16 });
     const before = JSON.stringify(ctx);
-    for (let i=0;i<100;i++) expect(evaluateCharacterAcquisition('aegir-island',ctx)).toEqual(evaluateCharacterAcquisition('aegir-island',ctx));
+    for (let i=0;i<100;i++) expect(evaluateCharacterAcquisition('aegir',ctx)).toEqual(evaluateCharacterAcquisition('aegir',ctx));
     expect(JSON.stringify(ctx)).toBe(before);
   });
 
@@ -160,6 +159,6 @@ describe('nickname normalization independently of stable template IDs', () => {
     const nickname = normalizeCharacterNickname('埃吉尔·岛屿');
     expect(nickname).toBe(definition('aegir-island').displayName);
     expect(findCharacterDefinition(nickname)).toBeUndefined();
-    expect(evaluateCharacterAcquisition('aegir-island',eligible)).toMatchObject({ok:false,reason:'ALREADY_OWNED'});
+    expect(evaluateCharacterAcquisition('aegir',eligible)).toMatchObject({ok:false,reason:'ALREADY_OWNED'});
   });
 });

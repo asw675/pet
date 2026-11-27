@@ -6,8 +6,8 @@ export const builtinCharacterIdSchema = z.enum(builtinCharacterIds);
 export type BuiltinCharacterId = z.infer<typeof builtinCharacterIdSchema>;
 
 const builtinVersions: Readonly<Record<BuiltinCharacterId, string>> = {
-  'aegir-island': '1.0.0',
-  'aegir-dorm': '1.0.0',
+  'aegir-island': '1.0.1',
+  'aegir-dorm': '1.0.1',
 };
 
 export function builtinPackVersion(characterId: string): string | undefined {

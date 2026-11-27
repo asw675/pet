@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "characterId": "aegir-dorm",
-  "packVersion": "1.0.0",
+  "packVersion": "1.0.1",
   "minAppVersion": "0.0.0",
   "displayName": {
     "zh-CN": "埃吉尔·宿舍"
@@ -87,8 +87,8 @@
     },
     {
       "path": "assets/portrait.png",
-      "bytes": 141953,
-      "sha256": "f16fcb36b9e4dd0cc545ab3c51d950edb8a1228c7a124d8d6e4ca973ee0a91bf"
+      "bytes": 134646,
+      "sha256": "a8eff29d029ebb270722c69e7b1ff63971f2b615f4fe5b4228edf65e10b7b284"
     }
   ]
 }

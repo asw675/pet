@@ -41,7 +41,7 @@ describe('versioned built-in character fixtures', () => {
     const resolved = await resolvePack(manifest, {
       paths: () => expected.filter((path) => path !== 'manifest.json'),
       read: async (path) => new Uint8Array(readFileSync(join(directory, path))),
-    }, { characterId, packVersion: '1.0.0', appVersion: '0.0.0' });
+    }, { characterId, packVersion: '1.0.1', appVersion: '0.0.0' });
     expect(resolved.manifest.characterId).toBe(characterId);
     expect(resolved.manifest.logicalSize).toEqual({ w: 400, h: 600 });
     expect(resolved.variants.map((variant) => variant.renderer)).toEqual(['gltf', 'static']);

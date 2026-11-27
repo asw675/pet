@@ -1,4 +1,4 @@
-import { DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer } from 'three';
+import { AmbientLight, DirectionalLight, OrthographicCamera, Scene, WebGLRenderer } from 'three';
 import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-character-pack';
 import { ActionController, type AnimationClip } from './action-controller';
 import type { VisualRenderer } from './adaptive-renderer-host';
@@ -90,10 +90,11 @@ export class GltfRenderer implements VisualRenderer {
     this.context = context;
     this.profile = { ...profile };
     this.camera.position.z = 10_000;
-    const key = new DirectionalLight(0xfff4e9, 1.55), fill = new DirectionalLight(0xc9e1ff, 0.55);
-    key.position.set(3, 5, 6);
-    fill.position.set(-4, 2, 3);
-    this.scene.add(new HemisphereLight(0xf7fbff, 0x74687f, 2.15), key, fill);
+    // Keep the texture's painted colours while adding a soft front light for depth.
+    const fill = new AmbientLight(0xffffff, 1.5);
+    const key = new DirectionalLight(0xffffff, 1.15);
+    key.position.set(0, 2, 5);
+    this.scene.add(fill, key);
     canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('webglcontextrestored', this.onRestored);
   }

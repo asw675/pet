@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "characterId": "aegir-island",
-  "packVersion": "1.0.0",
+  "packVersion": "1.0.1",
   "minAppVersion": "0.0.0",
   "displayName": {
     "zh-CN": "埃吉尔·岛屿"
@@ -87,8 +87,8 @@
     },
     {
       "path": "assets/portrait.png",
-      "bytes": 187142,
-      "sha256": "6edcea16156afd9202f83e5965215c4dc9da4bb1b8a7edb00de08bc8f57a1bdf"
+      "bytes": 173013,
+      "sha256": "ed5fef82b21547e9a3e0c3ade98895079e8f38e1c8958c7809e871c47ed21771"
     }
   ]
 }

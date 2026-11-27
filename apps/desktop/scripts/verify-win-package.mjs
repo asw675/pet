@@ -51,7 +51,7 @@ for (const id of characterIds) {
   const pack = join(builtin, id);
   const manifest = JSON.parse(readFileSync(join(pack, 'manifest.json'), 'utf8'));
   assert.equal(manifest.characterId, id);
-  assert.equal(manifest.packVersion, '1.0.0');
+  assert.equal(manifest.packVersion, '1.0.1');
   assert.deepEqual(manifest.variants.map(variant => variant.renderer), ['gltf', 'static']);
   for (const path of [manifest.variants[0].entry, manifest.thumbnail]) {
     const contents = readFileSync(join(pack, path));

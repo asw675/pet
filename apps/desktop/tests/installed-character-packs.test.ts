@@ -55,7 +55,7 @@ async function rewriteManifest(update: (manifest: {
 
 describe('installed character pack storage', () => {
   test('installs a validated immutable version, reloads it by character and switches to prior versions', async () => {
-    expect((await store.list())[0]).toMatchObject({ characterId: 'aegir-island', activeVersion: '1.0.0', installedVersions: [] });
+    expect((await store.list())[0]).toMatchObject({ characterId: 'aegir-island', activeVersion: '1.0.1', installedVersions: [] });
     expect(await store.readActive('aegir-island')).toBeNull();
     const first = await store.prepare(source);
     await store.install(first);
@@ -70,7 +70,7 @@ describe('installed character pack storage', () => {
     expect(asset?.manifest.packVersion).toBe('1.2.0');
     expect(asset?.assets).toHaveLength(first.manifest.files.length);
     expect(characterPackResultSchema.safeParse({ ok: true, kind: 'read', pack: asset }).success).toBe(true);
-    await restarted.activate({ characterId: 'aegir-island', packVersion: '1.0.0' });
+    await restarted.activate({ characterId: 'aegir-island', packVersion: '1.0.1' });
     expect(await restarted.readActive('aegir-island')).toBeNull();
     expect((await restarted.list())[0]?.installedVersions).toEqual(['1.3.0', '1.2.0']);
     expect(await restarted.readActive('aegir-dorm')).toBeNull();
@@ -148,7 +148,7 @@ test('preload exposes separate pathless capabilities and the renderer reads type
 
 test('validates the built-in 3D model and its portrait fallback', async () => {
   const prepared = await store.prepare(fixture);
-  expect(prepared.manifest).toMatchObject({ characterId: 'aegir-island', packVersion: '1.0.0' });
+  expect(prepared.manifest).toMatchObject({ characterId: 'aegir-island', packVersion: '1.0.1' });
   expect(prepared.variants[0]).toMatchObject({ renderer: 'gltf', entry: 'assets/model.glb' });
   expect(prepared.variants[1]).toMatchObject({ renderer: 'static', imageSize: { w: 400, h: 600 } });
   expect(prepared.readAsset('assets/portrait.png')?.byteLength).toBe(prepared.manifest.files.find(file => file.path === 'assets/portrait.png')?.bytes);
@@ -190,15 +190,15 @@ test('ignores any saved legacy appearance at or below the new built-in version',
   const characterId = 'aegir-island';
   const characterDirectory = join(userData, 'character-packs', characterId);
   const selection = join(characterDirectory, 'active.json');
-  for (const packVersion of ['0.9.9', '1.0.0']) {
+  for (const packVersion of ['1.0.0', '1.0.1']) {
     await rewriteManifest(manifest => { manifest.packVersion = packVersion; });
     await cp(source, join(characterDirectory, packVersion), { recursive: true });
     await writeFile(selection, JSON.stringify({ characterId, packVersion }));
-    expect((await store.list())[0]).toEqual({ characterId, builtinVersion: '1.0.0', activeVersion: '1.0.0', installedVersions: [] });
+    expect((await store.list())[0]).toEqual({ characterId, builtinVersion: '1.0.1', activeVersion: '1.0.1', installedVersions: [] });
     expect(await store.readActive(characterId)).toBeNull();
   }
-  await expect(store.activate({ characterId, packVersion: '0.9.9' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  expect(await readFile(selection, 'utf8')).toBe(JSON.stringify({ characterId, packVersion: '1.0.0' }));
+  await expect(store.activate({ characterId, packVersion: '1.0.0' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  expect(await readFile(selection, 'utf8')).toBe(JSON.stringify({ characterId, packVersion: '1.0.1' }));
 });
 
 test('retired packs are deleted from the managed store while current packs and other data are kept', async () => {

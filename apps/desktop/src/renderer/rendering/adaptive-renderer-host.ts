@@ -7,6 +7,8 @@ export interface VisualRenderer extends PetRenderer {
   readonly activeCharacterId: string | null;
   readonly activeVariant: ResolvedPackVariant | null;
   readonly hasDrawnFrame?: boolean;
+  readonly sourceMotionCount?: number;
+  nextSourceMotion?(): string | undefined;
   setBaseAction(semanticId: string): void;
   setLook?(x: number, y: number): void;
   clearMouth(): void;
@@ -97,6 +99,11 @@ export class AdaptiveRendererHost {
   get backend(): RenderBackend | null { return this.current?.backend ?? null; }
   get hasFrame(): boolean { return !!this.current?.renderer && this.current.renderer.hasDrawnFrame !== false && this.activeCharacterId !== null; }
   get interactive(): boolean { return !this.disposed && !this.loading && this.hasFrame && this.wanted?.manifest.characterId === this.activeCharacterId; }
+  get sourceMotionCount(): number { return this.interactive ? this.current?.renderer?.sourceMotionCount ?? 0 : 0; }
+  nextSourceMotion(): string | undefined {
+    return this.interactive && !this.paused && !this.profile.reducedMotion
+      ? this.current?.renderer?.nextSourceMotion?.() : undefined;
+  }
 
   async loadPack(pack: ResolvedPack, signal: AbortSignal): Promise<void> {
     if (this.disposed) throw new Error('Render host destroyed');

@@ -521,6 +521,9 @@ function onModelTouch(region: string): void {
             :title="canChooseRandomPet ? '随机换一只在家的桌宠' : '当前没有可切换的桌宠'" @click="chooseRandomPet">随机</button>
           <button v-if="hasAlternateOutfits" data-hit data-menu-hit data-pet-outfit :disabled="!canUseMenu || !canAct"
             title="切换到当前角色的下一套服装" @click="cycleOutfit">换装</button>
+          <button v-if="petCanvas?.sourceMotionCount" data-hit data-menu-hit data-pet-motion
+            :disabled="!canAct || !canHit || reducedMotion"
+            title="依次播放当前服装可用的原版动作" @click="petCanvas?.playNextSourceMotion()">动作</button>
         </div>
       </div>
     </template>

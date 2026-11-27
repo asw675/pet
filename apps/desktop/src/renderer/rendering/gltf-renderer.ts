@@ -6,6 +6,7 @@ import type { ActionRequest, ActionResult, MouthSample, RenderPose, RenderProfil
 import { backingStoreSize, calculateModelGeometry, hitTestModel, modelToCss } from './geometry';
 import { prepareGltfAvatar, type GltfAvatar } from './gltf-animation';
 import { loadGltfAsset, type GltfAsset } from './gltf-asset';
+import { loadSourceMotions, SourceMotionPlayer } from './source-motions';
 import type { PixiHealth } from './pixi-renderer';
 
 type Variant = Extract<ResolvedPackVariant, { renderer: 'gltf' }>;
@@ -15,6 +16,7 @@ interface Active {
   readonly model: GltfAvatar;
   readonly asset: GltfAsset;
   readonly actions: ActionController;
+  readonly source?: SourceMotionPlayer;
 }
 
 const motionLengths: Readonly<Record<string, number>> = {
@@ -24,7 +26,7 @@ const motionLengths: Readonly<Record<string, number>> = {
 const motionClips: Readonly<Record<string, AnimationClip>> = Object.fromEntries(
   Object.entries(motionLengths).map(([key, durationMs]) => [key, { frames: [{ durationMs }] }]));
 
-function createActions(pack: ResolvedPack, variant: Variant): ActionController {
+function createActions(pack: ResolvedPack, variant: Variant, source?: SourceMotionPlayer): ActionController {
   const actions: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [semantic, variants] of Object.entries(pack.manifest.actions)) {
     const clip = variants[variant.id];
@@ -32,7 +34,15 @@ function createActions(pack: ResolvedPack, variant: Variant): ActionController {
   }
   actions.idle ??= 'idle';
   actions.wake ??= 'wake';
-  return new ActionController(motionClips, actions);
+  const clips = { ...motionClips };
+  if (source) {
+    for (const [key, motion] of source.motions) {
+      clips[key] = { frames: [{ durationMs: Math.ceil(motion.duration * 1000) }] };
+      actions[key] = key;
+    }
+    for (const key of Object.keys(actions)) actions[key] = source.motionFor(key) ?? actions[key]!;
+  }
+  return new ActionController(clips, actions);
 }
 
 function hasVisiblePixels(gl: WebGL2RenderingContext, width: number, height: number): boolean {
@@ -67,6 +77,8 @@ export class GltfRenderer implements VisualRenderer {
   private profile: RenderProfile = { maxFps: 30, resolutionScale: 1, reducedMotion: false };
   private pose: RenderPose = { x: 0, y: 0, scale: 1, facing: 1 };
   private base = 'idle';
+  private baseSince = 0;
+  private demoIndex = 0;
   private lookTarget = { x: 0, y: 0 };
   private look = { x: 0, y: 0 };
   private mouth: MouthSample | undefined;
@@ -78,6 +90,13 @@ export class GltfRenderer implements VisualRenderer {
   get activeCharacterId(): string | null { return this.active?.pack.manifest.characterId ?? null; }
   get activeVariant(): Variant | null { return this.active?.variant ?? null; }
   get hasDrawnFrame(): boolean { return this.frame; }
+  get sourceMotionCount(): number { return this.active?.source?.motions.size ?? 0; }
+
+  nextSourceMotion(): string | undefined {
+    const keys = [...this.active?.source?.motions.keys() ?? []];
+    if (!keys.length) return undefined;
+    return keys[this.demoIndex++ % keys.length];
+  }
 
   async init(canvas: HTMLCanvasElement, profile: RenderProfile): Promise<void> {
     if (this.destroyed || this.canvas) throw new Error('GLB surface cannot initialize');
@@ -114,15 +133,20 @@ export class GltfRenderer implements VisualRenderer {
     this.pending = load;
     let asset: GltfAsset | undefined;
     try {
+      const sourceData = loadSourceMotions(pack).catch(() => undefined);
       asset = await loadGltfAsset(bytes.buffer, load.signal);
+      const data = await sourceData;
       load.signal.throwIfAborted();
       if (this.pending !== load || this.destroyed || this.lost) throw new Error('GLB load was superseded');
       const model = prepareGltfAvatar(asset.model);
-      const actions = createActions(pack, variant);
+      const source = data ? new SourceMotionPlayer(data.data, asset.sourceJoints, data.preferBunny) : undefined;
+      const actions = createActions(pack, variant, source);
       actions.setPaused(this.paused || this.profile.reducedMotion);
-      this.active = { pack, variant, model, asset, actions };
+      this.active = { pack, variant, model, asset, actions, ...(source ? { source } : {}) };
       this.scene.add(model.avatar);
       this.time = 0;
+      this.baseSince = 0;
+      this.demoIndex = 0;
       this.look = { x: 0, y: 0 };
       this.mouth = undefined;
       this.draw(0);
@@ -146,6 +170,7 @@ export class GltfRenderer implements VisualRenderer {
   setBaseAction(semanticId: string): void {
     if (semanticId === this.base) return;
     this.base = Object.hasOwn(motionLengths, semanticId) ? semanticId : 'idle';
+    this.baseSince = this.time;
     if (this.profile.reducedMotion) this.refresh();
   }
   setExpression(): void { /* Facial morphs are driven by the current action and voice. */ }
@@ -262,14 +287,26 @@ export class GltfRenderer implements VisualRenderer {
     avatar.scale.set(scale * geometry.facing, scale, scale);
     avatar.position.set(feet.x - viewport.w / 2, viewport.h / 2 - feet.y, 0);
     const action = active.actions.current;
-    const override = action?.requestId !== null && action?.requestId !== undefined
-      ? { name: action.clipId, progress: action.elapsedInFrameMs / (motionLengths[action.clipId] ?? 1) } : undefined;
+    const override = action && action.requestId !== null ? action : undefined;
+    const source = active.source;
+    const sourceKey = source?.motionFor(override?.semanticId ?? this.base);
+    source?.restore();
     active.model.animate({ seconds: this.time, dt, lookX: this.look.x * geometry.facing, lookY: this.look.y,
-      base: override && !override.name.startsWith('tap.') ? override.name : this.base,
+      base: sourceKey ? 'idle' : override && !override.clipId.startsWith('tap.') ? override.clipId : this.base,
       still: this.profile.reducedMotion,
       mouth: !this.paused && this.mouth && this.time < this.mouthUntil ? this.mouth.open : 0,
-      ...(override ? { action: override } : {}),
+      ...(override && !sourceKey
+        ? { action: { name: override.clipId, progress: override.elapsedInFrameMs / (motionLengths[override.clipId] ?? 1) } }
+        : {}),
     });
+    if (!this.profile.reducedMotion && sourceKey && source) {
+      const duration = source.motions.get(sourceKey)!.duration;
+      const elapsed = override ? override.elapsedInFrameMs / 1000 : this.time - this.baseSince;
+      const time = override ? Math.min(duration, elapsed) : elapsed % duration;
+      const blend = override ? Math.min(1, elapsed / 0.10, (duration - time) / 0.12)
+        : Math.min(0.90, elapsed / 0.16);
+      source.pose(sourceKey, time, blend);
+    }
     gpu.render(this.scene, this.camera);
     if (!this.firstFrame) {
       if (!hasVisiblePixels(context, size.w, size.h)) throw new Error('GLB drew no visible pixels');

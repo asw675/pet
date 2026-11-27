@@ -2,9 +2,10 @@ import {
   ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter,
   LoadingManager, Mesh, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
   NearestMipmapNearestFilter, RepeatWrapping, SkinnedMesh, Texture,
-  type BufferGeometry, type Group, type Material, type Skeleton,
+  Object3D, type BufferGeometry, type Group, type Material, type Skeleton,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mapSourceJoints } from './source-motions';
 
 interface TextureDef { source?: number; sampler?: number }
 interface ImageDef { bufferView?: number; mimeType?: string; uri?: string }
@@ -57,7 +58,11 @@ function disposeModel(model: Group): void {
   for (const value of skeletons) value.dispose();
 }
 
-export interface GltfAsset { readonly model: Group; dispose(): void }
+export interface GltfAsset {
+  readonly model: Group;
+  readonly sourceJoints: ReturnType<typeof mapSourceJoints>;
+  dispose(): void;
+}
 
 /** Decode verified, self-contained GLB data in the renderer without loading any URL. */
 export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): Promise<GltfAsset> {
@@ -131,16 +136,22 @@ export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): P
         throw new Error('GLB loading was aborted');
       }
       model = gltf.scene;
-      return model;
+      const instances = new Map<number, Object3D>();
+      for (const [instance, association] of gltf.parser.associations) {
+        const index = (association as { nodes?: number }).nodes;
+        if (instance instanceof Object3D && index !== undefined) instances.set(index, instance);
+      }
+      const sourceJoints = mapSourceJoints(gltf.parser.json.nodes ?? [], instances);
+      return { model, sourceJoints, dispose };
     });
     const aborted = new Promise<never>((_resolve, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener('abort', cancel, { once: true });
       if (signal.aborted) cancel();
     });
-    model = await Promise.race([parsing, aborted]);
+    const asset = await Promise.race([parsing, aborted]);
     signal.throwIfAborted();
-    return { model, dispose };
+    return asset;
   } catch (error) {
     dispose();
     throw error;

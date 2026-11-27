@@ -29,6 +29,8 @@ const surface = ref<HTMLDivElement | null>(null);
 const hasFrame = ref(false);
 const loadState = ref<'loading' | 'ready' | 'failed'>('loading');
 const loadedOutfitId = ref<string>();
+const sourceMotionCount = ref(0);
+const selectedSourceMotion = ref<string>();
 
 // GPU/Canvas objects and clocks remain outside reactive state and Pinia.
 let renderer: AdaptiveRendererHost | null = null;
@@ -99,6 +101,7 @@ function acceptRenderState(state: AdaptiveRenderState): void {
   if (!mounted || state.characterId !== props.characterId) return;
   hasFrame.value = state.hasFrame;
   loadState.value = state.stage === 'fallback' ? 'failed' : state.stage;
+  sourceMotionCount.value = state.stage === 'ready' ? renderer?.sourceMotionCount ?? 0 : 0;
 }
 
 async function replacePack(): Promise<void> {
@@ -112,6 +115,7 @@ async function replacePack(): Promise<void> {
   const isCurrent = () => mounted && loadAbort === request && !request.signal.aborted;
   clearLook();
   loadedOutfitId.value = undefined;
+  selectedSourceMotion.value = undefined;
   instance.invalidate(characterId);
   try {
     const bridge = window.petDesktop?.role === 'pet' ? window.petDesktop : undefined;
@@ -174,6 +178,14 @@ function playSemantic(semanticId: string): void {
   void renderer.play({ requestId: crypto.randomUUID(), semanticId, loop: false, priority: 10, blendMs: 0 });
 }
 
+function playNextSourceMotion(): void {
+  if (props.dragging || !active() || loadState.value !== 'ready') return;
+  const motion = renderer?.nextSourceMotion();
+  if (!motion) return;
+  selectedSourceMotion.value = motion;
+  playSemantic(motion);
+}
+
 function setVoiceMouth(sample: MouthSample | null): void {
   if (!renderer) return;
   if (!sample || !active() || renderer.activeCharacterId !== props.characterId || loadState.value !== 'ready') {
@@ -182,7 +194,7 @@ function setVoiceMouth(sample: MouthSample | null): void {
   renderer.setMouth(sample);
 }
 
-defineExpose({ hitTestClient, playSemantic, setVoiceMouth });
+defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playNextSourceMotion, sourceMotionCount });
 
 watch([() => props.characterId, () => props.outfitId], () => { void replacePack(); });
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
@@ -265,7 +277,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pet-visual" :data-load-state="loadState" :data-outfit-id="loadedOutfitId">
+  <div class="pet-visual" :data-load-state="loadState" :data-outfit-id="loadedOutfitId"
+    :data-source-motion-count="sourceMotionCount" :data-source-motion="selectedSourceMotion">
     <div ref="surface" class="pet-stage" aria-label="角色动画" @click="onClick"
       @pointermove="onLook" @pointerleave="clearLook" @pointercancel="clearLook"></div>
     <div v-if="!hasFrame" class="initial-fallback" aria-hidden="true">

@@ -5,6 +5,7 @@ import { resolvePack } from '../../shared/resolve-character-pack';
 import { decodeDataUrl } from './builtin-registry';
 import placeholderPortrait from './model-placeholder.png?inline';
 import { loadModelPortrait, modelCharacter, modelOutfit } from './model-outfit-portraits';
+import { associateSourceMotions } from '../rendering/source-motions';
 
 const modelPath = 'assets/model.glb';
 const portraitPath = 'assets/portrait.png';
@@ -55,7 +56,7 @@ export async function loadModelOutfitPack(
       { path: portraitPath, bytes: portrait.byteLength, sha256: await sha256(portrait) },
     ],
   };
-  return resolvePack(manifest, {
+  const pack = await resolvePack(manifest, {
     paths: () => [modelPath, portraitPath],
     async read(path, readSignal) {
       readSignal.throwIfAborted();
@@ -67,4 +68,7 @@ export async function loadModelOutfitPack(
       return new Uint8Array(response.data);
     },
   }, { characterId, packVersion, appVersion, signal });
+  const family = outfit.source === 'island' ? 'island'
+    : characterId + '-dorm' + (outfit.outfitId.includes('bunny') ? '-bunny' : '');
+  return associateSourceMotions(pack, family);
 }

@@ -1,0 +1,173 @@
+import { Bone, Quaternion, type Object3D } from 'three';
+import type { ResolvedPack } from '../../shared/resolve-character-pack';
+
+interface MotionPart {
+  readonly duration: number;
+  readonly frames: number;
+  readonly paths: readonly number[];
+  readonly samples: string;
+  readonly clips: readonly string[];
+}
+export type SourceMotionData = Record<string, readonly MotionPart[]>;
+const files = import.meta.glob<string>('../asset-packs/model-motions/*.motion', {
+  query: '?url&inline', import: 'default',
+});
+const modelFamilies = new WeakMap<ResolvedPack, string>();
+
+export function associateSourceMotions(pack: ResolvedPack, family: string): ResolvedPack {
+  modelFamilies.set(pack, family);
+  return pack;
+}
+
+function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
+  const decoded = atob(data);
+  const bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+  return bytes;
+}
+
+export async function loadSourceMotions(pack: ResolvedPack): Promise<{ data: SourceMotionData; preferBunny: boolean } | undefined> {
+  const family = modelFamilies.get(pack);
+  const read = files['../asset-packs/model-motions/' + family + '.motion'];
+  if (!read) return undefined;
+  const url = await read();
+  const bytes = decodeBase64(url.slice(url.indexOf(',') + 1));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const data = await new Response(stream).json() as SourceMotionData;
+  return { data, preferBunny: family?.endsWith('-bunny') ?? false };
+}
+
+const pathEncoder = new TextEncoder();
+function crc32(path: string): number {
+  let hash = 0xffffffff;
+  for (const byte of pathEncoder.encode(path)) {
+    hash ^= byte;
+    for (let bit = 0; bit < 8; bit++) hash = (hash >>> 1) ^ ((hash & 1) ? 0xedb88320 : 0);
+  }
+  return (hash ^ 0xffffffff) >>> 0;
+}
+
+/** Unity bindings hash original hierarchy names; Three sanitizes those names on load. */
+export function mapSourceJoints(
+  nodes: readonly { name?: string; children?: readonly number[] }[],
+  instances: ReadonlyMap<number, Object3D>,
+): ReadonlyMap<number, Bone> {
+  const parents = new Map<number, number>();
+  nodes.forEach((node, index) => node.children?.forEach(child => parents.set(child, index)));
+  const matches = new Map<number, Bone | null>();
+  for (const [index, instance] of instances) {
+    if (!(instance instanceof Bone)) continue;
+    let parent: number | undefined = index;
+    let path = '';
+    while (parent !== undefined) {
+      const name = nodes[parent]?.name;
+      if (!name) break;
+      path = path ? name + '/' + path : name;
+      const hash = crc32(path);
+      if (!matches.has(hash)) matches.set(hash, instance);
+      else if (matches.get(hash) !== instance) matches.set(hash, null);
+      parent = parents.get(parent);
+    }
+  }
+  return new Map([...matches].filter((pair): pair is [number, Bone] => pair[0] !== 0 && pair[1] !== null));
+}
+
+interface Track { readonly joint: Bone; readonly offset: number }
+interface BoundPart extends MotionPart {
+  readonly tracks: readonly Track[];
+  decoded?: DataView;
+}
+interface BoundMotion {
+  readonly name: string;
+  readonly parts: readonly BoundPart[];
+  readonly duration: number;
+}
+
+const semanticPatterns: Readonly<Record<string, RegExp>> = {
+  idle: /^(?:bunny_|(?:0[123]_01_))?idle_?0?1(?:\.\d+)?$/u,
+  walk: /(?:^|_)walk_?0?1(?:\.\d+)?$/u,
+  happy: /(?:^|_)happy_?01$/u,
+  celebrate: /(?:^|_)happy_?02$/u,
+  talk: /(?:^|_)(?:talk|shuohua_idle)_?0?1$/u,
+  'tap.head': /(?:^|_)(?:hi|happy)_?01$/u,
+  'tap.body': /(?:^|_)(?:curious|amazed|doubt)_?01$/u,
+};
+
+/** Apply the verified-by-binding source pose over the regular desktop pose.
+ * Translations stay in the desktop window controller. */
+export class SourceMotionPlayer {
+  readonly motions = new Map<string, BoundMotion>();
+  private readonly selected = new Map<string, string>();
+  private readonly previous = new Map<Bone, Quaternion>();
+  private readonly sample = new Quaternion();
+  private readonly next = new Quaternion();
+  private readonly restorePool = new Map<Bone, Quaternion>();
+
+  constructor(data: SourceMotionData, joints: ReadonlyMap<number, Bone>, preferBunny: boolean) {
+    const npc = new Map<string, { key: string; score: number }>();
+    for (const [name, motion] of Object.entries(data)) {
+      const parts = motion.map(part => ({
+        ...part, tracks: part.paths.flatMap((path, index) => {
+          const joint = joints.get(path);
+          return joint ? [{ joint, offset: index * part.frames * 8 }] : [];
+        }),
+      }));
+      if (!parts.length || parts.some(part => part.tracks.length < 4)) continue;
+      const key = 'source.' + name;
+      const variant = /^(03_01_\w+)\.\d+$/u.exec(name);
+      if (variant) {
+        const previous = npc.get(variant[1]!);
+        const score = parts.reduce((sum, part) => sum + part.tracks.length, 0);
+        if (previous && previous.score >= score) continue;
+        if (previous) this.motions.delete(previous.key);
+        npc.set(variant[1]!, { key, score });
+      }
+      this.motions.set(key, { name, parts, duration: parts.reduce((sum, part) => sum + part.duration, 0) });
+    }
+    const names = [...this.motions.keys()].sort((a, b) => {
+      if (!preferBunny) return a.localeCompare(b);
+      return Number(b.startsWith('source.bunny_')) - Number(a.startsWith('source.bunny_')) || a.localeCompare(b);
+    });
+    for (const [semantic, pattern] of Object.entries(semanticPatterns)) {
+      const key = names.find(name => pattern.test(this.motions.get(name)!.name));
+      if (key) this.selected.set(semantic, key);
+    }
+  }
+
+  motionFor(semantic: string): string | undefined {
+    return this.motions.has(semantic) ? semantic : this.selected.get(semantic);
+  }
+
+  restore(): void {
+    for (const [joint, rotation] of this.previous) joint.quaternion.copy(rotation);
+    this.previous.clear();
+  }
+
+  pose(key: string, elapsed: number, weight: number): void {
+    const motion = this.motions.get(key);
+    if (!motion || weight <= 0) return;
+    let part: BoundPart | undefined;
+    for (part of motion.parts) {
+      if (elapsed <= part.duration) break;
+      elapsed -= part.duration;
+    }
+    if (!part) return;
+    const bytes = part.decoded ??= new DataView(decodeBase64(part.samples).buffer);
+    const coordinate = Math.min(part.frames - 1, Math.max(0, elapsed / part.duration * (part.frames - 1)));
+    const frame = Math.floor(coordinate);
+    const nextFrame = Math.min(frame + 1, part.frames - 1);
+    for (const { joint, offset } of part.tracks) {
+      let previous = this.restorePool.get(joint);
+      if (!previous) { previous = new Quaternion(); this.restorePool.set(joint, previous); }
+      this.previous.set(joint, previous.copy(joint.quaternion));
+      this.readQuaternion(bytes, offset + frame * 8, this.sample);
+      this.readQuaternion(bytes, offset + nextFrame * 8, this.next);
+      joint.quaternion.slerp(this.sample.slerp(this.next, coordinate - frame), weight);
+    }
+  }
+
+  private readQuaternion(view: DataView, position: number, target: Quaternion): void {
+    target.set(view.getInt16(position, true) / 32767, view.getInt16(position + 2, true) / 32767,
+      view.getInt16(position + 4, true) / 32767, view.getInt16(position + 6, true) / 32767).normalize();
+  }
+}

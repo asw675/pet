@@ -22,7 +22,7 @@ import { ServiceClient } from './service-client';
 import type { ServiceChild } from './service-client';
 import { clampBounds, InputLease, isCursorInBounds, rendererUrl } from './window-policy';
 import type { Point } from './window-policy';
-import { isCursorInResizeGrip, petSizeAtScale, petWindowScale, resizePetBounds } from './pet-resize-policy';
+import { clampPetBounds, isCursorInResizeGrip, maximumPetWindowScale, nextPetScalePreset, petSizeAtScale, petWindowScale, resizePetBounds } from './pet-resize-policy';
 import { desiredPetSurface, isCurrentVisualReport, planPetHandover, samePetSurface } from './pet-handover';
 import type { PetSurfaceIdentity, PetSurfaceInfo, PetSurfacePhase } from './pet-handover';
 import { canContinueWindowWalk, createWindowWalkPlan, walkPositionAt } from './walk-window-policy';
@@ -49,7 +49,7 @@ import { voiceSettingsRequestSchema, voiceSettingsResultSchema, voiceSettingsRes
 import type { VoiceSettingsResult } from '../shared/voice-settings-ipc';
 
 import { HostShortcutController } from './host-shortcuts';
-import { hostRendererRequestSchema, hostScalePercents, hostWindowAnchorSchema, managedBackupDirectory, petScaleDirectionSchema } from '../shared/host-settings-ipc';
+import { hostRendererRequestSchema, hostWindowAnchorSchema, managedBackupDirectory, petScaleDirectionSchema } from '../shared/host-settings-ipc';
 import type { BackupViewResult, HostPreferencesView, HostPreferencesViewResult, HostSettingsResult, PeriodicBackupStatus, RestoreBackupResult, RestoreBackupStatus } from '../shared/host-settings-ipc';
 import type { HostShortcutBindingsResult, HostShortcutBindingsView, HostWindowAnchor } from '../shared/host-settings-ipc';
 import type { DiagnosticsExportResult } from '../shared/diagnostics-ipc';
@@ -599,15 +599,18 @@ export class DesktopHost {
 
   private sendPetRenderPreferences(record: WindowRecord): void {
     if (!record.pet || !record.documentReady || !this.hostPreferences) return;
+    const bounds = record.window.getBounds();
+    const maximumScalePercent = maximumPetWindowScale(screen.getDisplayMatching(bounds).workArea);
     this.send(record, DESKTOP_IPC.hostRenderPreferences, {
-      reducedMotion: this.hostPreferences.values.reducedMotion, scalePercent: petWindowScale(record.window.getBounds()),
+      reducedMotion: this.hostPreferences.values.reducedMotion,
+      scalePercent: Math.min(petWindowScale(bounds), maximumScalePercent), maximumScalePercent,
     });
   }
 
   private resizePetToPreset(record: WindowRecord, percent: number, initial = false): void {
     const bounds = record.window.getBounds();
     const area = screen.getDisplayMatching(bounds).workArea;
-    const size = petSizeAtScale(percent);
+    const size = petSizeAtScale(percent, area);
     const x = initial ? bounds.x : bounds.x + Math.floor(bounds.width / 2) - Math.floor(size.width / 2);
     const y = initial ? bounds.y : bounds.y + Math.floor(bounds.height / 2) - Math.floor(size.height / 2);
     record.window.setBounds(clampBounds({ x, y, ...size }, area));
@@ -631,9 +634,8 @@ export class DesktopHost {
       if (!currentPet()) return forbidden;
       const previous = this.hostPreferences;
       if (!previous) return unavailable;
-      const current = petWindowScale(record.window.getBounds());
-      const scalePercent = direction.data === 'increase'
-        ? hostScalePercents.find(scale => scale > current) : [...hostScalePercents].reverse().find(scale => scale < current);
+      const bounds = record.window.getBounds();
+      const scalePercent = nextPetScalePreset(bounds, screen.getDisplayMatching(bounds).workArea, direction.data);
       if (scalePercent === undefined) return { ok: true };
       if (scalePercent === previous.values.scalePercent) {
         this.resizePetToPreset(record, scalePercent);
@@ -1448,12 +1450,16 @@ export class DesktopHost {
     const { window } = run.stamp.record;
     const cursor = screen.getCursorScreenPoint();
     const old = window.getBounds();
+    const oldDisplay = screen.getDisplayMatching(old);
+    const targetDisplay = run.resize ? oldDisplay : screen.getDisplayNearestPoint(cursor);
     const next = run.resize ? resizePetBounds(run.resize.start, run.resize.origin, cursor, run.resize.area, run.resize.grip)
-      : clampBounds({ ...old, x: cursor.x - run.offset.x, y: cursor.y - run.offset.y }, screen.getDisplayNearestPoint(cursor).workArea);
+      : clampPetBounds({ ...old, x: cursor.x - run.offset.x, y: cursor.y - run.offset.y }, targetDisplay.workArea);
     if (next.x === old.x && next.y === old.y && next.width === old.width && next.height === old.height) return;
     run.moved = true;
     window.setBounds(next, false);
-    if (next.width !== old.width || next.height !== old.height) this.sendPetRenderPreferences(run.stamp.record);
+    if (next.width !== old.width || next.height !== old.height || targetDisplay.id !== oldDisplay.id) {
+      this.sendPetRenderPreferences(run.stamp.record);
+    }
   }
 
   private finishPetDrag(run = this.dragRun): void {
@@ -1758,13 +1764,13 @@ export class DesktopHost {
     const area = display.workArea;
     // Saved window bounds include the exact per-pet drag size.
     const size = anchor ? { width: anchor.width, height: anchor.height }
-      : pet ? petSizeAtScale(this.hostPreferences?.values.scalePercent ?? 100) : { width: 900, height: 680 };
+      : pet ? petSizeAtScale(this.hostPreferences?.values.scalePercent ?? 100, area) : { width: 900, height: 680 };
     const offset = pet ? 30 * this.windows.size : 0;
     const x = anchor ? area.x + anchor.offsetX : pet ? area.x + area.width - size.width - 24 - offset
       : area.x + Math.round((area.width - size.width) / 2);
     const y = anchor ? area.y + anchor.offsetY : pet ? area.y + area.height - size.height - 24
       : area.y + Math.round((area.height - size.height) / 2);
-    return clampBounds({ x, y, ...size }, area);
+    return (pet ? clampPetBounds : clampBounds)({ x, y, ...size }, area);
   }
 
   private storeAnchor(record: WindowRecord, persist = true): void {
@@ -1838,7 +1844,7 @@ export class DesktopHost {
       const display = screen.getAllDisplays().find((candidate) => candidate.id === anchor?.displayId)
         ?? screen.getDisplayMatching(currentBounds);
       const area = display.workArea;
-      const bounds = clampBounds({
+      const bounds = (record.pet ? clampPetBounds : clampBounds)({
         ...currentBounds,
         ...(anchor ? { x: area.x + anchor.offsetX, y: area.y + anchor.offsetY } : {}),
       }, area);

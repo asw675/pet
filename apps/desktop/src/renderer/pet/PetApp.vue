@@ -5,6 +5,7 @@ import { useAppStore } from '../shared/store';
 import { petStatus, serviceStatusLabel } from '../shared/presentation';
 import PetCanvas from './PetCanvas.vue';
 import { createInteractionLease } from '../shared/interaction-lease';
+import { modelCharacter } from '../asset-packs/model-outfit-portraits';
 import { hostScalePercents } from '../../shared/host-settings-ipc';
 import { petResizeGrips, petResizeGripSchema } from '../../shared/protocol';
 import type { PetResizeGrip, PetVisualReady } from '../../shared/protocol';
@@ -30,14 +31,18 @@ const canUseMenu = computed(() => store.ready && !store.snapshot?.doNotDisturb
   && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
 const canChooseRandomPet = computed(() => canUseMenu.value && canAct.value
   && !!store.snapshot?.pets.some(candidate => candidate.petId !== petId && candidate.presence === 'HOME'));
+const hasAlternateOutfits = computed(() => !!pet.value && (modelCharacter(pet.value.characterId)?.outfits.length ?? 0) > 1);
 const menuVisible = ref(false);
 const dragging = ref(false);
 const resizing = ref(false);
 const scalePercent = ref<number | null>(null);
+const maximumScalePercent = ref<number | null>(null);
 const changingScale = ref(false);
-const canChangeScale = computed(() => !!bridge && canUseMenu.value && scalePercent.value !== null && !changingScale.value);
+const canChangeScale = computed(() => !!bridge && canUseMenu.value && scalePercent.value !== null
+  && maximumScalePercent.value !== null && !changingScale.value);
+const canIncreaseScale = computed(() => canChangeScale.value && scalePercent.value !== null
+  && maximumScalePercent.value !== null && scalePercent.value < maximumScalePercent.value);
 const minScale = hostScalePercents[0];
-const maxScale = hostScalePercents[hostScalePercents.length - 1];
 const proactiveBubble = ref<string | null>(null);
 let unsubscribeProactive: (() => void) | undefined;
 let proactiveTimeout: number | undefined;
@@ -351,6 +356,7 @@ watch([canUseMenu, canHit], ([canUse]) => {
 
 watch(() => store.serviceStatus?.generation, () => {
   scalePercent.value = null;
+  maximumScalePercent.value = null;
   cancelPointerDrag();
 }, { flush: 'sync' });
 
@@ -358,6 +364,7 @@ onMounted(() => {
   unsubscribeRenderPreferences = bridge?.subscribeHostRenderPreferences(value => {
     reducedMotion.value = value.reducedMotion;
     scalePercent.value = value.scalePercent;
+    maximumScalePercent.value = value.maximumScalePercent;
   });
   unsubscribeMouth = bridge?.subscribeVoiceMouth(onVoiceMouth);
   unsubscribeProactive = bridge?.subscribeProactiveBubble(showProactive);
@@ -423,6 +430,13 @@ async function chooseRandomPet(): Promise<void> {
   await store.dispatch({ type: 'PET_RANDOM_VISIBLE', payload: { petId: pet.value.petId } }, '已随机切换桌宠');
 }
 
+async function cycleOutfit(): Promise<void> {
+  if (!pet.value || !hasAlternateOutfits.value || !canUseMenu.value || !canAct.value || !menuVisible.value) return;
+  clearProactive();
+  hostError.value = null;
+  await store.dispatch({ type: 'PET_CYCLE_OUTFIT', payload: { petId: pet.value.petId } }, '已换装');
+}
+
 async function openControlCenter(): Promise<void> {
   if (openingCenter.value) return;
   hostError.value = null;
@@ -475,7 +489,7 @@ function onModelTouch(region: string): void {
             :disabled="!canChangeScale || (scalePercent !== null && scalePercent <= minScale)" @click="changeScale('decrease')">−</button>
           <span v-if="scalePercent !== null" class="scale-value">{{ scalePercent }}%</span>
           <button class="scale-button" type="button" data-pet-scale="increase" aria-label="放大桌宠" title="放大桌宠"
-            :disabled="!canChangeScale || scalePercent === maxScale" @click="changeScale('increase')">+</button>
+            :disabled="!canIncreaseScale" @click="changeScale('increase')">+</button>
         </div>
         <button class="more" aria-label="打开控制中心" title="控制中心" :disabled="openingCenter" @click="openControlCenter">···</button>
       </div>
@@ -505,6 +519,8 @@ function onModelTouch(region: string): void {
           <button v-else data-hit data-menu-hit :disabled="store.loading" title="重新查询本地宠物状态" @click="store.refresh()">刷新</button>
           <button v-if="store.ready" data-hit data-menu-hit :disabled="!canChooseRandomPet" aria-label="随机显示桌宠"
             :title="canChooseRandomPet ? '随机换一只在家的桌宠' : '当前没有可切换的桌宠'" @click="chooseRandomPet">随机</button>
+          <button v-if="hasAlternateOutfits" data-hit data-menu-hit data-pet-outfit :disabled="!canUseMenu || !canAct"
+            title="切换到当前角色的下一套服装" @click="cycleOutfit">换装</button>
         </div>
       </div>
     </template>

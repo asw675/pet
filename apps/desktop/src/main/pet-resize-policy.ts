@@ -1,22 +1,49 @@
-import { hostScalePercents } from '../shared/host-settings-ipc';
+import { hostScalePercents } from '@pet-desktop/contracts/host-scale';
 import type { PetResizeGrip } from '../shared/protocol';
-import { isCursorInBounds } from './window-policy';
+import type { PetScaleDirection } from '../shared/host-settings-ipc';
+import { clampBounds, isCursorInBounds } from './window-policy';
 import type { Bounds, Point } from './window-policy';
 
 export const petBaseSize = { width: 260, height: 295 } as const;
 const minimumScale = hostScalePercents[0] / 100;
-const maximumScale = hostScalePercents[hostScalePercents.length - 1]! / 100;
+const maximumScalePercent = Math.max(...hostScalePercents);
+const maximumScale = maximumScalePercent / 100;
 const gripExtent = 25;
+type Size = Pick<Bounds, 'width' | 'height'>;
 
-export function petSizeAtScale(percent: number): Pick<Bounds, 'width' | 'height'> {
-  return { width: Math.max(1, Math.round(petBaseSize.width * percent / 100)),
-    height: Math.max(1, Math.round(petBaseSize.height * percent / 100)) };
+function scaleSize(size: Size, factor: number): Size {
+  return {
+    width: Math.max(1, Math.round(size.width * factor)),
+    height: Math.max(1, Math.round(size.height * factor)),
+  };
 }
 
-export function petWindowScale(bounds: Pick<Bounds, 'width' | 'height'>): number {
-  return Math.max(1, Math.min(maximumScale * 100, Math.round(100 * Math.min(
+export function petSizeAtScale(percent: number, area?: Size): Size {
+  const factor = percent / 100;
+  return scaleSize(petBaseSize, area ? Math.min(factor, area.width / petBaseSize.width, area.height / petBaseSize.height) : factor);
+}
+
+export function petWindowScale(bounds: Size): number {
+  return Math.max(1, Math.min(maximumScalePercent, Math.round(100 * Math.min(
     bounds.width / petBaseSize.width, bounds.height / petBaseSize.height,
   ))));
+}
+
+export function maximumPetWindowScale(area: Size): number {
+  return petWindowScale(petSizeAtScale(maximumScalePercent, area));
+}
+
+export function nextPetScalePreset(current: Size, area: Size, direction: PetScaleDirection) {
+  const currentScale = petWindowScale(current);
+  const appliedScale = (preset: number) => petWindowScale(petSizeAtScale(preset, area));
+  return direction === 'increase'
+    ? hostScalePercents.find(preset => appliedScale(preset) > currentScale)
+    : [...hostScalePercents].reverse().find(preset => appliedScale(preset) < currentScale);
+}
+
+export function clampPetBounds(bounds: Bounds, area: Bounds): Bounds {
+  const factor = Math.min(1, area.width / bounds.width, area.height / bounds.height);
+  return clampBounds({ ...bounds, ...scaleSize(bounds, factor) }, area);
 }
 
 export function isCursorInResizeGrip(cursor: Point, bounds: Bounds, grip: PetResizeGrip): boolean {

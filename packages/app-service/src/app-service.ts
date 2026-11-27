@@ -560,12 +560,25 @@ export class AppService {
       this.revise(state);
     };
     switch (command.type) {
-      case 'PET_SET_OUTFIT': {
-        const { outfitId } = command.payload;
-        if (!getCharacterOutfits(pet.characterId).some(outfit => outfit.outfitId === outfitId)) {
-          return failure('NOT_FOUND', 'The outfit does not belong to this pet.');
+      case 'PET_SET_OUTFIT':
+      case 'PET_CYCLE_OUTFIT': {
+        const outfits = getCharacterOutfits(pet.characterId);
+        const currentOutfitId = getPetOutfitId(pet.characterId, pet.outfitId);
+        let outfitId: string;
+        if (command.type === 'PET_CYCLE_OUTFIT') {
+          if (pet.presence !== 'HOME' || pet.visibility !== 'VISIBLE' || preferences.doNotDisturb) {
+            return failure('BUSINESS_RULE', 'The current desktop pet must be visible and at home.');
+          }
+          if (outfits.length < 2) return;
+          const currentIndex = outfits.findIndex(outfit => outfit.outfitId === currentOutfitId);
+          outfitId = outfits[(currentIndex + 1) % outfits.length]!.outfitId;
+        } else {
+          outfitId = command.payload.outfitId;
+          if (!outfits.some(outfit => outfit.outfitId === outfitId)) {
+            return failure('NOT_FOUND', 'The outfit does not belong to this pet.');
+          }
         }
-        if (getPetOutfitId(pet.characterId, pet.outfitId) !== outfitId) {
+        if (currentOutfitId !== outfitId) {
           updatePet({ outfitId });
           this.event(state, 'PetOutfitChanged', pet.petId, command.commandId, at, { petId: pet.petId, outfitId });
         }

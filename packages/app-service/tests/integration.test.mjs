@@ -94,6 +94,55 @@ function readEvents(service, query = {}) {
 }
 
 describe.skipIf(!supported)('unified character outfits over real SQLite', () => {
+  it('cycles the active desktop outfit, wraps, and persists without changing the companion', () => {
+    const f = fixture();
+    let instance = f.open();
+    const initial = instance.service.getSnapshot();
+    const aegir = initial.pets.find(pet => pet.characterId === 'aegir');
+    expect(aegir).toMatchObject({ outfitId: 'island-00', visibility: 'VISIBLE' });
+    const { petId } = aegir;
+    const send = command => f.request(instance.service, command);
+    const initialCycle = f.command('PET_CYCLE_OUTFIT', { petId }, undefined, initial.revision);
+    const first = expectSuccess(send(initialCycle));
+    expect(first.pets.find(pet => pet.petId === petId)).toEqual({ ...aegir, outfitId: 'island-01', revision: aegir.revision + 1 });
+    expect(first.primaryPetId).toBe(initial.primaryPetId);
+    instance.close();
+    instance = f.open();
+    expect(instance.service.getSnapshot()).toEqual(first);
+
+    let current = first;
+    for (const outfitId of ['island-02', 'dorm-bunny', 'dorm-noshoes', 'island-00']) {
+      current = expectSuccess(send(f.command('PET_CYCLE_OUTFIT', { petId }, undefined, current.revision)));
+      expect(current.pets.find(pet => pet.petId === petId)?.outfitId).toBe(outfitId);
+    }
+    expect(expectSuccess(send(initialCycle))).toEqual(first);
+    expect(instance.service.getSnapshot()).toEqual(current);
+    const outfitEvents = instance.repo.transaction(tx => tx.listOutbox(0, 100)).map(row => row.event)
+      .filter(event => event.type === 'PetOutfitChanged');
+    expect(outfitEvents.map(event => event.payload)).toEqual(['island-01', 'island-02', 'dorm-bunny', 'dorm-noshoes', 'island-00']
+      .map(outfitId => ({ petId, outfitId })));
+  });
+
+  it('cycles only visible home companions outside quiet mode and keeps single-outfit companions as they are', () => {
+    const f = fixture();
+    const { service } = f.open();
+    const send = (type, payload, revision) => f.request(service, f.command(type, payload, undefined, revision));
+    const initial = service.getSnapshot();
+    const oneOutfit = modelRoster.find(character => character.outfits.length === 1
+      && !initial.pets.some(pet => pet.characterId === character.characterId));
+    const acquired = expectSuccess(send('PET_ACQUIRE', { characterId: oneOutfit.characterId, catalogVersion: CHARACTER_CATALOG_VERSION }, initial.revision));
+    const { petId } = acquired.pets.find(pet => pet.characterId === oneOutfit.characterId);
+    expect(send('PET_CYCLE_OUTFIT', { petId }, acquired.revision)).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    const aegirId = initial.pets.find(pet => pet.characterId === 'aegir').petId;
+    const quiet = expectSuccess(send('APP_SET_MODE', { flag: 'doNotDisturb', enabled: true }, acquired.revision));
+    expect(send('PET_CYCLE_OUTFIT', { petId: aegirId }, quiet.revision)).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    const active = expectSuccess(send('APP_SET_MODE', { flag: 'doNotDisturb', enabled: false }, quiet.revision));
+    const visible = expectSuccess(send('PET_SET_VISIBILITY', { petId, visibility: 'VISIBLE' }, active.revision));
+    expect(expectSuccess(send('PET_CYCLE_OUTFIT', { petId }, visible.revision))).toEqual(visible);
+    const away = expectSuccess(send('TRIP_START', { petId, routeId: DEMO_ROUTE.routeId }, visible.revision));
+    expect(send('PET_CYCLE_OUTFIT', { petId }, away.revision)).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+  });
+
   it('can claim exactly one companion for every model-library character in a fresh save', () => {
     const f = fixture();
     let instance = f.open();
@@ -154,7 +203,7 @@ describe.skipIf(!supported)('unified character outfits over real SQLite', () => 
     }
     const trip = previous.pets.find(pet => pet.petId === 'pet-1').trip;
     const oldSchema = new DatabaseSync(f.dbPath);
-    oldSchema.exec('DROP TABLE pet_outfits; DROP TABLE pet_identity_redirects; DELETE FROM schema_migrations WHERE version=17; PRAGMA user_version=16');
+    oldSchema.exec('DROP TABLE pet_outfits; DROP TABLE pet_identity_redirects; DELETE FROM schema_migrations WHERE version>=17; PRAGMA user_version=16');
     oldSchema.close();
 
     let instance = f.open(undefined, { beforeMigration: (_db, from, to) => expect([from, to]).toEqual([16, SCHEMA_VERSION]) });

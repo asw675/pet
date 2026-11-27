@@ -341,7 +341,7 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     const resized = { x: initial.x - 104, y: initial.y - 118, width: 364, height: 413 };
     expect(f.pet.getBounds()).toEqual(resized);
     expect(f.pet.webContents.sent).toContainEqual({
-      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: false, scalePercent: 140 },
+      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: false, scalePercent: 140, maximumScalePercent: 366 },
     });
     expect(f.callFrom(f.pet, DESKTOP_IPC.petDrag, { phase: 'end', gestureId })).toEqual({ ok: true });
     await vi.advanceTimersByTimeAsync(400);
@@ -420,7 +420,7 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     expect(await f.callFrom(f.pet, channel, 'increase')).toEqual({ ok: true });
     expect(f.pet.getBounds()).toEqual({ x: 868, y: 463, width: 325, height: 369 });
     expect(f.pet.webContents.sent).toContainEqual({
-      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: true, scalePercent: 125 },
+      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: true, scalePercent: 125, maximumScalePercent: 366 },
     });
     expect(await f.callFrom(f.pet, channel, 'decrease')).toEqual({ ok: true });
     expect(f.pet.getBounds()).toEqual(originalBounds);
@@ -432,22 +432,23 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     expect(f.service.requestHost.mock.calls).toHaveLength(writes);
   });
 
-  it('refreshes a conflicted scale write and does not save past a scale limit', async () => {
+  it('refreshes a conflicted scale write and stops at the fitted display limit', async () => {
     let preferences: HostPreferencesView = { revision: 1, updatedAt: null,
-      values: { hotkeysEnabled: true, reducedMotion: false, scalePercent: 150 } };
+      values: { hotkeysEnabled: true, reducedMotion: false, scalePercent: 200 } };
     f.service.requestHost.mockImplementation(async request => {
       if (request.kind === 'save') {
-        expect(request.edit).toEqual({ expectedRevision: 1, reducedMotion: false, scalePercent: 200 });
+        expect(request.edit).toEqual({ expectedRevision: 1, reducedMotion: false, scalePercent: 250 });
         preferences = { revision: 2, updatedAt: null,
-          values: { hotkeysEnabled: false, reducedMotion: true, scalePercent: 200 } };
+          values: { hotkeysEnabled: false, reducedMotion: true, scalePercent: 400 } };
         return { kind: 'preferences', result: { ok: false, code: 'REVISION_CONFLICT' } };
       }
       return { kind: 'preferences', result: { ok: true, preferences } };
     });
     expect(await f.callFrom(f.pet, DESKTOP_IPC.changePetScale, 'increase')).toEqual({ ok: false, code: 'SERVICE_UNAVAILABLE' });
     expect(f.pet.webContents.sent).toContainEqual({
-      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: true, scalePercent: 200 },
+      channel: DESKTOP_IPC.hostRenderPreferences, value: { reducedMotion: true, scalePercent: 366, maximumScalePercent: 366 },
     });
+    expect(f.pet.getBounds()).toMatchObject({ width: 952, height: 1080 });
     expect(await f.callFrom(f.pet, DESKTOP_IPC.changePetScale, 'increase')).toEqual({ ok: true });
     expect(f.service.requestHost.mock.calls.filter(([request]) => request.kind === 'save')).toHaveLength(1);
   });

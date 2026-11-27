@@ -40,7 +40,8 @@ export function authorizeRequest(binding: WindowBinding, request: IpcRequest, pe
   if (request.method === 'snapshot/get' || binding.role === 'control-center') return true;
   if (request.method !== 'command/dispatch') return false;
   const { command } = request.payload;
-  return petCommandsAllowed && (command.type === 'PET_INTERACT' || command.type === 'PET_SET_VISIBILITY' || command.type === 'PET_RANDOM_VISIBLE')
+  return petCommandsAllowed && (command.type === 'PET_INTERACT' || command.type === 'PET_SET_VISIBILITY'
+    || command.type === 'PET_RANDOM_VISIBLE' || command.type === 'PET_CYCLE_OUTFIT')
     && command.payload.petId === binding.petId;
 }
 

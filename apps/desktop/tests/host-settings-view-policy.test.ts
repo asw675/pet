@@ -22,11 +22,11 @@ describe('closed host preference renderer draft and actual-save confirmation', (
     expect(preferenceSavePayload(null, { scalePercent: 150, reducedMotion: true })).toBeNull();
     expect(preferenceSavePayload({ ...preferences, revision: -1 }, { scalePercent: 150, reducedMotion: true })).toBeNull();
   });
-  it.each([0, 49, 60, 125.5, 250, '100', NaN, Infinity, null])('rejects unsupported scale %j', scalePercent => {
+  it.each([0, 49, 60, 125.5, 225, 401, '100', NaN, Infinity, null])('rejects unsupported scale %j', scalePercent => {
     expect(preferenceSavePayload(preferences, { scalePercent, reducedMotion: false })).toBeNull();
   });
   it('accepts the exact fixed scale choices and strict boolean motion flag', () => {
-    expect(hostScalePercents).toEqual([50, 75, 100, 125, 150, 200]);
+    expect(hostScalePercents).toEqual([50, 75, 100, 125, 150, 200, 250, 300, 350, 400]);
     for (const scalePercent of hostScalePercents) {
       expect(hostPreferencesViewSchema.safeParse({ ...preferences, values: { ...preferences.values, scalePercent } }).success).toBe(true);
     }

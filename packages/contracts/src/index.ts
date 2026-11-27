@@ -140,6 +140,9 @@ export const domainCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     ...commerceCommandFields, type: z.literal('PET_SET_OUTFIT'), payload: z.strictObject({ petId: idSchema, outfitId: idSchema }),
   }),
+  z.strictObject({
+    ...commerceCommandFields, type: z.literal('PET_CYCLE_OUTFIT'), payload: z.strictObject({ petId: idSchema }),
+  }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('SHOP_PURCHASE'), payload: shopPurchasePayloadSchema }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('EQUIPMENT_EQUIP'), payload: equipmentEquipPayloadSchema }),
   z.strictObject({ ...commerceCommandFields, type: z.literal('EQUIPMENT_UNEQUIP'), payload: equipmentUnequipPayloadSchema }),

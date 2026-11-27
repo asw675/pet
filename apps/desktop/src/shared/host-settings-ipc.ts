@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '@pet-desktop/contracts';
+import { hostScalePercents, hostScaleSchema } from '@pet-desktop/contracts/host-scale';
 import { defaultHostShortcutBindings, hostShortcutAcceleratorSchema, hostShortcutBindingsSchema, hostShortcutIds } from '@pet-desktop/contracts/host-shortcuts';
 import type { HostShortcutId } from '@pet-desktop/contracts/host-shortcuts';
 
@@ -56,9 +57,8 @@ export const hostSettingsResultSchema = z.discriminatedUnion('ok', [
 export type HostSettingsResult = z.infer<typeof hostSettingsResultSchema>;
 export const hostSettingsToggleSchema = z.boolean();
 
-export const hostScalePercents = Object.freeze([50, 75, 100, 125, 150, 200] as const);
-const hostScaleSchema = z.union([z.literal(50), z.literal(75), z.literal(100), z.literal(125), z.literal(150), z.literal(200)]);
-export type HostScale = z.infer<typeof hostScaleSchema>;
+export { hostScalePercents };
+export type { HostScale } from '@pet-desktop/contracts/host-scale';
 export const petScaleDirectionSchema = z.enum(['increase', 'decrease']);
 export type PetScaleDirection = z.infer<typeof petScaleDirectionSchema>;
 const revision = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -109,9 +109,10 @@ export type HostPreferenceSave = z.infer<typeof hostPreferenceSaveSchema>;
 export type HostPreferencesViewResult = z.infer<typeof hostPreferencesViewResultSchema>;
 export type BackupViewResult = z.infer<typeof backupViewResultSchema>;
 // A live window can sit between its preset sizes after a corner resize.
+const renderScale = z.number().int().min(1).max(Math.max(...hostScalePercents));
 export const hostRenderPreferencesSchema = z.strictObject({
-  reducedMotion: z.boolean(), scalePercent: z.number().int().min(1).max(Math.max(...hostScalePercents)),
-});
+  reducedMotion: z.boolean(), scalePercent: renderScale, maximumScalePercent: renderScale,
+}).refine(value => value.scalePercent <= value.maximumScalePercent, 'Window scale fits the display work area');
 export type HostRenderPreferences = z.infer<typeof hostRenderPreferencesSchema>;
 
 const coordinate = z.number().int().min(-1_000_000).max(1_000_000);

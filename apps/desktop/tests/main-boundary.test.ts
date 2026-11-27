@@ -228,10 +228,10 @@ describe('Main request routing', () => {
     expect(forward).toHaveBeenCalledTimes(2);
   });
 
-  it('allows random display only from the bound active desktop pet at the current revision', async () => {
+  it.each(['PET_RANDOM_VISIBLE', 'PET_CYCLE_OUTFIT'] as const)('allows %s only from the bound active desktop pet at the current revision', async (type) => {
     const forward = relay();
-    const own = dispatch({ ...common, type: 'PET_RANDOM_VISIBLE', payload: { petId: 'pet-a' } });
-    const other = dispatch({ ...common, type: 'PET_RANDOM_VISIBLE', payload: { petId: 'pet-b' } });
+    const own = dispatch({ ...common, type, payload: { petId: 'pet-a' } });
+    const other = dispatch({ ...common, type, payload: { petId: 'pet-b' } });
     await expect(routeRequest(pet, sender(pet), [own], forward, undefined)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
     await expect(routeRequest(pet, sender(pet), [other], forward, snapshot.revision)).resolves.toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } });
     await expect(routeRequest(pet, sender(pet), [own], forward, snapshot.revision + 1)).resolves.toMatchObject({ ok: false, error: { code: 'REVISION_CONFLICT' } });

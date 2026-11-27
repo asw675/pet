@@ -372,14 +372,18 @@ describe('role-specific preload bridges', () => {
 
     const listener = vi.fn();
     const unsubscribe = pet.subscribeHostRenderPreferences(listener);
-    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 125 });
-    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 117 });
-    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 999 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 400, maximumScalePercent: 400 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 327, maximumScalePercent: 366 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 125, maximumScalePercent: 999 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 400, maximumScalePercent: 366 });
     ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true });
-    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 150, hotkeysEnabled: true });
-    expect(listener.mock.calls).toEqual([[{ reducedMotion: true, scalePercent: 125 }], [{ reducedMotion: true, scalePercent: 117 }]]);
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 150, maximumScalePercent: 400, hotkeysEnabled: true });
+    expect(listener.mock.calls).toEqual([
+      [{ reducedMotion: true, scalePercent: 400, maximumScalePercent: 400 }],
+      [{ reducedMotion: true, scalePercent: 327, maximumScalePercent: 366 }],
+    ]);
     unsubscribe();
-    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 75 });
+    ipc.emit(DESKTOP_IPC.hostRenderPreferences, { reducedMotion: true, scalePercent: 75, maximumScalePercent: 400 });
     expect(listener).toHaveBeenCalledTimes(2);
   });
 

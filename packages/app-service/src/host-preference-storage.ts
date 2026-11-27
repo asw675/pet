@@ -1,12 +1,13 @@
 import type { SqliteConnection } from './ports.js';
+import { hostScalePercents } from '@pet-desktop/contracts/host-scale';
 import { defaultHostShortcutBindings, hostShortcutBindingsSchema, hostShortcutIds } from '@pet-desktop/contracts/host-shortcuts';
 import type { HostShortcutBindings } from '@pet-desktop/contracts/host-shortcuts';
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const COORDINATE_LIMIT = 1_000_000;
 const EXTENT_LIMIT = 32_768;
-export const HOST_SCALE_CHOICES = Object.freeze([50,75,100,125,150,200] as const);
-export type HostScalePercent = typeof HOST_SCALE_CHOICES[number];
+export { hostScalePercents as HOST_SCALE_CHOICES };
+export type HostScalePercent = typeof hostScalePercents[number];
 export interface HostPreferenceValues { hotkeysEnabled: boolean; scalePercent: HostScalePercent; reducedMotion: boolean }
 export interface HostPreferences extends HostPreferenceValues { revision: number; updatedAt: number | null }
 export interface HostShortcutBindingPreferences { bindings: HostShortcutBindings; revision: number; updatedAt: number | null }
@@ -68,6 +69,33 @@ WHEN OLD.owner_key IS NOT NEW.owner_key OR OLD.role IS NOT NEW.role OR OLD.pet_i
 BEGIN SELECT RAISE(ABORT,'Host anchor identity and observation time are monotonic'); END;
 `;
 
+/** V18 expands the fixed preset list while preserving the existing singleton and revision. */
+export const HOST_SCALE_EXTENSION_MIGRATION_SQL = `
+CREATE TABLE host_preferences_next (
+  singleton INTEGER PRIMARY KEY NOT NULL CHECK(singleton=1),
+  revision INTEGER NOT NULL CHECK(revision BETWEEN 0 AND 9007199254740991),
+  hotkeys_enabled INTEGER NOT NULL CHECK(hotkeys_enabled IN (0,1)),
+  scale_percent INTEGER NOT NULL CHECK(scale_percent IN (50,75,100,125,150,200,250,300,350,400)),
+  reduced_motion INTEGER NOT NULL CHECK(reduced_motion IN (0,1)),
+  updated_at INTEGER CHECK(updated_at BETWEEN 0 AND 9007199254740991),
+  CHECK((revision=0 AND updated_at IS NULL AND hotkeys_enabled=1 AND scale_percent=100 AND reduced_motion=0)
+    OR (revision>0 AND updated_at IS NOT NULL))
+) STRICT;
+INSERT INTO host_preferences_next(singleton,revision,hotkeys_enabled,scale_percent,reduced_motion,updated_at)
+SELECT singleton,revision,hotkeys_enabled,scale_percent,reduced_motion,updated_at FROM host_preferences;
+DROP TABLE host_preferences;
+ALTER TABLE host_preferences_next RENAME TO host_preferences;
+CREATE TRIGGER host_preferences_no_replace BEFORE INSERT ON host_preferences
+WHEN EXISTS(SELECT 1 FROM host_preferences) BEGIN SELECT RAISE(ABORT,'Host preference singleton is not replaceable'); END;
+CREATE TRIGGER host_preferences_monotonic BEFORE UPDATE ON host_preferences
+WHEN OLD.singleton IS NOT NEW.singleton OR NEW.revision<>OLD.revision+1 OR NEW.updated_at IS NULL
+  OR (OLD.updated_at IS NOT NULL AND NEW.updated_at<OLD.updated_at)
+  OR (NEW.hotkeys_enabled=OLD.hotkeys_enabled AND NEW.scale_percent=OLD.scale_percent AND NEW.reduced_motion=OLD.reduced_motion)
+BEGIN SELECT RAISE(ABORT,'Host preferences require an explicit monotonic change'); END;
+CREATE TRIGGER host_preferences_no_delete BEFORE DELETE ON host_preferences
+BEGIN SELECT RAISE(ABORT,'Host preference singleton cannot be deleted'); END;
+`;
+
 /** V14 is separate from display settings so independent changes do not
  * conflict. Initial values remain fixed for migration checksum compatibility. */
 export const HOST_SHORTCUT_BINDINGS_MIGRATION_SQL = `
@@ -116,7 +144,7 @@ function integer(value:unknown,min=0,max=MAX_SAFE):number{
 function sqlInteger(value:unknown,min=0,max=MAX_SAFE):number{return integer(typeof value==='bigint'?Number(value):value,min,max);}
 function bool(value:unknown):boolean{if(typeof value!=='boolean')return fail('INVALID_RECORD');return value;}
 function sqlBool(value:unknown):boolean{return sqlInteger(value,0,1)===1;}
-function scale(value:unknown):HostScalePercent{if(!HOST_SCALE_CHOICES.includes(value as HostScalePercent))return fail('INVALID_RECORD');return value as HostScalePercent;}
+function scale(value:unknown):HostScalePercent{if(!hostScalePercents.includes(value as HostScalePercent))return fail('INVALID_RECORD');return value as HostScalePercent;}
 function pet(value:unknown):string{if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value))return fail('INVALID_RECORD');return value;}
 function identity(role:unknown,petId:unknown):{role:HostWindowRole;petId:string|null;key:string}{
   if(role==='control-center'&&petId===null)return {role,petId:null,key:'control-center'};

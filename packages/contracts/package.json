@@ -12,7 +12,8 @@
     "./workspace": "./src/workspace.ts",
     "./events": "./src/events.ts",
     "./proactive": "./src/proactive.ts",
-    "./host-shortcuts": "./src/host-shortcuts.ts"
+    "./host-shortcuts": "./src/host-shortcuts.ts",
+    "./host-scale": "./src/host-scale.ts"
   },
   "imports": {
     "#character-pack": "./src/character-pack.ts",

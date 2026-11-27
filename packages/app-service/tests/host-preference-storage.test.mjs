@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { SQLiteRepository } from '../src/sqlite-repository.ts';
-import { DEFAULT_HOST_PREFERENCES, HOST_SCALE_CHOICES } from '../src/host-preference-storage.ts';
+import { DEFAULT_HOST_PREFERENCES, HOST_PREFERENCES_MIGRATION_SQL, HOST_SCALE_CHOICES } from '../src/host-preference-storage.ts';
 import { defaultHostShortcutBindings } from '@pet-desktop/contracts/host-shortcuts';
 
 const AT=1_800_000_000_000;
@@ -19,7 +19,7 @@ function seed(repo){repo.transaction(tx=>{tx.savePet(pet());tx.savePet(pet('pet-
 
 describe('durable Main-observed host preferences/anchors',()=>{
   it('has fixed opt-in hotkeys, normal scale, ordinary motion and no invented window placement or OS login state',()=>withMemory((repo,db)=>{
-    expect(HOST_SCALE_CHOICES).toEqual([50,75,100,125,150,200]);
+    expect(HOST_SCALE_CHOICES).toEqual([50,75,100,125,150,200,250,300,350,400]);
     repo.transaction(tx=>{
       const store=tx.hostPreferences();expect(store.getPreferences()).toEqual(initial);expect(store.listAnchors()).toEqual([]);
       expect(store.getAnchor('control-center',null)).toBeNull();expect(store.getAnchor('pet','pet-a')).toBeNull();
@@ -103,6 +103,48 @@ describe('durable Main-observed host preferences/anchors',()=>{
       try{again.transaction(tx=>{expect(tx.hostPreferences().getPreferences()).toEqual({...values,revision:1,updatedAt:AT});expect(tx.hostPreferences().listAnchors()).toEqual([cc]);});}
       finally{again.close();}
     }finally{repo.close();rmSync(dir,{recursive:true,force:true});}
+  });
+
+  it('upgrades the 200% preset without changing existing settings, anchors or revision', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pet-host-scale-')), path = join(dir, 'game.sqlite3');
+    const savedAnchor = anchor('pet', 'pet-a', { width: 520, height: 590 });
+    const previous = { ...values, scalePercent: 200, revision: 1, updatedAt: AT };
+    try {
+      const source = new DatabaseSync(path), repo = new SQLiteRepository(source, { persistent: true });
+      try {
+        seed(repo);
+        repo.transaction(tx => tx.hostPreferences().saveAnchor(savedAnchor));
+        const originalPreferencesTable = HOST_PREFERENCES_MIGRATION_SQL.split('CREATE TABLE host_window_anchors')[0];
+        source.exec(`DROP TABLE host_preferences; ${originalPreferencesTable}
+          DELETE FROM schema_migrations WHERE version>=18; PRAGMA user_version=17;`);
+        source.prepare('UPDATE host_preferences SET revision=1,hotkeys_enabled=0,scale_percent=200,reduced_motion=1,updated_at=?').run(AT);
+        expect(() => source.prepare('UPDATE host_preferences SET revision=2,scale_percent=400,updated_at=?').run(AT + 1))
+          .toThrow(/CHECK constraint/);
+      } finally { repo.close(); }
+
+      const backup = join(dir, 'before-upgrade.sqlite3');
+      const upgraded = new DatabaseSync(path);
+      const next = new SQLiteRepository(upgraded, { persistent: true, beforeMigration: (from, to) => {
+        expect([from, to]).toEqual([17, 18]);
+        upgraded.prepare('VACUUM INTO ?').run(backup);
+      } });
+      try {
+        next.transaction(tx => {
+          const storage = tx.hostPreferences();
+          expect(storage.getPreferences()).toEqual(previous);
+          expect(storage.listAnchors()).toEqual([savedAnchor]);
+          const expanded = { ...values, scalePercent: 400 };
+          expect(storage.savePreferences(expanded, 1, AT + 1)).toEqual({ ...expanded, revision: 2, updatedAt: AT + 1 });
+          expect(() => storage.savePreferences({ ...expanded, scalePercent: 450 }, 2, AT + 2)).toThrow(/INVALID_RECORD/);
+        });
+        expect(() => upgraded.exec('DELETE FROM host_preferences')).toThrow(/cannot be deleted/);
+      } finally { next.close(); }
+      const reopened = new SQLiteRepository(new DatabaseSync(path), { persistent: true });
+      try {
+        expect(reopened.transaction(tx => tx.hostPreferences().getPreferences()))
+          .toEqual({ ...previous, scalePercent: 400, revision: 2, updatedAt: AT + 1 });
+      } finally { reopened.close(); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   it('persists hotkey combinations through WAL reopen with a separate revision, and restores defaults', () => {

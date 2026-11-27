@@ -829,6 +829,33 @@ describe('SQLite repository — genuine v2 acquisition migration', () => {
   }));
 });
 
+describe('SQLite repository — retired character appearance migration', () => {
+  it('keeps existing instances, progression, frozen travel and immutable receipts when replacing their appearances', () => {
+    using db = new DatabaseSync(':memory:');
+    const fixture = createV3Archive(db);
+    db.prepare('UPDATE pets SET character_id=?,nickname=? WHERE pet_id=?').run('star-singer', '星咏', 'pet-a');
+    db.prepare('UPDATE pets SET character_id=?,nickname=? WHERE pet_id=?').run('fluffy-ranger', '旅伴自定义昵称', 'pet-b');
+    const before = db.prepare('SELECT * FROM pet_progression ORDER BY pet_id').all();
+    const repo = new SQLiteRepository(db, { persistent: false });
+    repo.transaction(tx => {
+      expect(tx.getPet('pet-a')).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔·岛屿', legacyCharacterId: 'star-singer' });
+      expect(tx.getPet('pet-b')).toMatchObject({ characterId: 'aegir-dorm', nickname: '旅伴自定义昵称', legacyCharacterId: 'fluffy-ranger' });
+      expect(tx.getPet('pet-c')).toMatchObject({ characterId: 'character-a', nickname: 'pinned pet' });
+      expect(tx.getPet(fixture.acquired.petId)).toMatchObject({ characterId: 'aegir-island', nickname: '埃吉尔·岛屿',
+        legacyCharacterId: 'nova', power: 28 });
+      expect(tx.getPetAcquisition(fixture.acquired.petId)).toEqual(fixture.acquired);
+      expect(tx.getCommandReceipt(fixture.acquireCommand.commandId)).toEqual(fixture.acquireCommand);
+      expect(tx.getTrip('trip-legacy')).toEqual(fixture.active);
+      expect(tx.getCgUnlock('pet-c', 'postcard', 'default')).toEqual(fixture.cg);
+      expect(tx.getWalletCoins()).toBe(42);
+    });
+    expect(db.prepare('SELECT * FROM pet_progression ORDER BY pet_id').all()).toEqual(before);
+    expect(() => db.prepare('UPDATE pet_character_origins SET legacy_character_id=? WHERE pet_id=?').run('nova', 'pet-a')).toThrow();
+    expect(() => db.prepare('UPDATE pets SET character_id=? WHERE pet_id=?').run('aegir-dorm', 'pet-a')).toThrow();
+    expect(() => db.prepare('INSERT OR REPLACE INTO pets VALUES (?,?,?,?)').run('pet-a', 'aegir-dorm', '替换', 4)).toThrow();
+  });
+});
+
 describe('SQLite repository — genuine v3 home-clock migration', () => {
   it('upgrades v3 with one verified pre-backup and no invented clocks or changes to acquisition, CG, trip and receipt history', () => withFile(path=>{
     const db=new DatabaseSync(path), fixture=createV3Archive(db), backupPath=`${path}.v3-copy`;

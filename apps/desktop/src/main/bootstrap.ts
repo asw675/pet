@@ -1965,11 +1965,14 @@ if (!app.requestSingleInstanceLock()) {
     diagnostics?.record({ event: 'child-exited', role: type === 'utility' || type === 'gpu' ? type : 'other',
       reason: diagnosticExitReason(details.reason) });
   });
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     const directory = app.getPath('userData');
     mkdirSync(directory, { recursive: true });
     diagnostics = new DesktopDiagnostics({ userDataDirectory: directory, appVersion });
     diagnostics.start();
+    await new InstalledCharacterPacks(directory, appVersion).removeRetiredPacks().catch(() => {
+      devLog('retired character pack cleanup failed');
+    });
     host = new DesktopHost(join(directory, 'pet-desktop.sqlite3'), { diagnostics });
     host.start();
   }).catch(async () => {

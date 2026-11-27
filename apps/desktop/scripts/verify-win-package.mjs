@@ -43,19 +43,27 @@ for (const [key, relative] of Object.entries(packaged)) {
 verifyExecutable(join(release, `Pet-Desktop-${version}-win-x64.exe`), false);
 verifyExecutable(join(unpacked, 'Pet Desktop.exe'), true);
 assert(statSync(join(resources, 'native/voice/win-x64/whisper-LICENSE.txt')).size > 0, 'Whisper license is missing');
-const builtin = join(desktop, 'src/renderer/asset-packs/builtin/star-singer');
-const manifest = JSON.parse(readFileSync(join(builtin, 'manifest.json'), 'utf8'));
-assert.equal(manifest.characterId, 'star-singer');
-assert.equal(manifest.packVersion, '1.1.0');
-const portrait = readFileSync(join(builtin, manifest.thumbnail));
-const portraitDigest = createHash('sha256').update(portrait).digest('hex');
-assert.equal(portraitDigest, manifest.files.find(file => file.path === manifest.thumbnail)?.sha256, 'Built-in portrait changed');
 const archive = readFileSync(join(resources, 'app.asar'));
-assert(archive.includes(portrait) && archive.includes(portraitDigest), 'Desktop and control center must bundle the new Star Singer');
-assert(!archive.includes('332e062fa42e201514790222245b6bfac67659a467ec37b330c6187ecf113a3e'), 'Retired Star Singer atlas was packaged');
+const builtin = join(desktop, 'src/renderer/asset-packs/builtin');
+const characterIds = ['aegir-dorm', 'aegir-island'];
+assert.deepEqual(readdirSync(builtin).sort(), characterIds, 'Unexpected built-in character pack');
+for (const id of characterIds) {
+  const pack = join(builtin, id);
+  const manifest = JSON.parse(readFileSync(join(pack, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.characterId, id);
+  assert.equal(manifest.packVersion, '1.0.0');
+  assert.deepEqual(manifest.variants.map(variant => variant.renderer), ['gltf', 'static']);
+  for (const path of [manifest.variants[0].entry, manifest.thumbnail]) {
+    const contents = readFileSync(join(pack, path));
+    const digest = createHash('sha256').update(contents).digest('hex');
+    assert.equal(digest, manifest.files.find(file => file.path === path)?.sha256, `Built-in asset changed: ${id}/${path}`);
+    assert(archive.includes(digest), `Missing manifest digest: ${id}/${path}`);
+    assert(archive.includes(contents) || archive.includes(contents.toString('base64')), `Missing packaged asset: ${id}/${path}`);
+  }
+}
 const nativeAddonRoot = join(resources, 'app.asar.unpacked');
 const sqliteAddons = readdirSync(nativeAddonRoot, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile() && entry.name === 'better_sqlite3.node');
 assert(sqliteAddons.length > 0, 'The packaged better-sqlite3 addon is missing');
 for (const addon of sqliteAddons) verifyExecutable(join(addon.parentPath, addon.name), true);
-console.log('Verified Windows installer, x64 runtime, built-in Star Singer, SQLite addon and helper digests.');
+console.log('Verified Windows installer, x64 runtime, both Aegir models and portraits, SQLite addon and helper digests.');

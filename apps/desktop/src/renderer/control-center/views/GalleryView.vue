@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { galleryIpcResultSchema, galleryLimits, galleryQuerySchema } from '@pet-desktop/contracts';
 import type { GalleryFilter, GalleryQuery, GalleryRarity, GalleryRow, UnlockedGalleryRow } from '@pet-desktop/contracts';
+import { CHARACTER_CATALOG } from '@pet-desktop/domain/character-catalog';
 import { BUILTIN_CG_CATALOG, EVENT_CG_CATALOG } from '@pet-desktop/domain/cg-catalog';
 import { cgFailureText, cgRowKey, resolveBuiltinCg } from '../../cg-assets/registry';
 import type { CgAssetResult } from '../../cg-assets/registry';
@@ -32,16 +33,14 @@ const rarities: readonly { value: GalleryRarity; label: string }[] = [
 ];
 
 const petOptions = computed(() => store.snapshot?.pets ?? []);
-const charactersSeen = ref<string[]>([]);
 const routesSeen = ref<string[]>([]);
 const eventsSeen = ref<string[]>([]);
 const options = (...sets: readonly (readonly string[])[]) => [...new Set(sets.flat().filter(Boolean))].sort();
 const allCgEntries = [...BUILTIN_CG_CATALOG, ...EVENT_CG_CATALOG];
-const characterOptions = computed(() => options(allCgEntries.map(x => x.characterId), petOptions.value.map(x => x.characterId), charactersSeen.value, [characterFilter.value]));
+const characterOptions = CHARACTER_CATALOG;
 const routeOptions = computed(() => options(allCgEntries.flatMap(x => x.routeId === null ? [] : [x.routeId]), routesSeen.value, [routeFilter.value]));
 const eventOptions = computed(() => options(allCgEntries.map(x => x.eventDefId), eventsSeen.value, [eventFilter.value]));
 const eventName = (id: string) => id === 'dew-postcard' ? '晨露明信片' : allCgEntries.find(x => x.eventDefId === id)?.title ?? id;
-const characterName = (id: string) => id === 'star-singer' ? '星咏' : id === 'fluffy-ranger' ? '绒绒' : id;
 const nickname = (row: GalleryRow) => petOptions.value.find(pet => pet.petId === row.petId)?.nickname ?? row.petId;
 
 const filterKey = computed(() => JSON.stringify([filter.value, petFilter.value, characterFilter.value, routeFilter.value, eventFilter.value, rarityFilter.value]));
@@ -108,7 +107,6 @@ async function refreshGallery(): Promise<void> {
       offset.value = Math.max(0, Math.floor(Math.max(0, returned.total - 1) / pageSize) * pageSize);
       return;
     }
-    charactersSeen.value = options(charactersSeen.value, returned.rows.map(row => row.characterId));
     routesSeen.value = options(routesSeen.value, returned.rows.flatMap(row => row.routeId ? [row.routeId] : []));
     eventsSeen.value = options(eventsSeen.value, returned.rows.flatMap(row => row.eventDefId ? [row.eventDefId] : []));
     page.value = { generation: ownGeneration, queryKey: ownKey, gallery: returned };
@@ -240,7 +238,7 @@ watch([selectedRow, imageLoaded, allowCommands], () => {
 watch(queryKey, closeScene, { flush: 'sync' });
 watch(generation, (next, previous) => {
   if (next !== previous) {
-    closeScene(); page.value = null; charactersSeen.value = []; routesSeen.value = []; eventsSeen.value = [];
+    closeScene(); page.value = null; routesSeen.value = []; eventsSeen.value = [];
   }
 }, { flush: 'sync' });
 watch(currentPage, (next) => {
@@ -265,7 +263,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeScene(); });
     </div>
     <div class="gallery-fields">
       <label>宠物 <select v-model="petFilter"><option value="">全部伙伴</option><option v-for="pet in petOptions" :key="pet.petId" :value="pet.petId">{{ pet.nickname }}</option></select></label>
-      <label>角色 <select v-model="characterFilter"><option value="">全部角色</option><option v-for="character in characterOptions" :key="character" :value="character">{{ characterName(character) }}</option></select></label>
+      <label>角色 <select v-model="characterFilter"><option value="">全部角色</option><option v-for="character in characterOptions" :key="character.characterId" :value="character.characterId">{{ character.displayName }}</option></select></label>
       <label>路线 <select v-model="routeFilter"><option value="">全部路线</option><option v-for="route in routeOptions" :key="route" :value="route">{{ routeName(route) }}</option></select></label>
       <label>事件 <select v-model="eventFilter"><option value="">全部事件</option><option v-for="event in eventOptions" :key="event" :value="event">{{ eventName(event) }}</option></select></label>
       <label>稀有度 <select v-model="rarityFilter"><option value="">全部稀有度</option><option v-for="rarity in rarities" :key="rarity.value" :value="rarity.value">{{ rarity.label }}</option></select></label>

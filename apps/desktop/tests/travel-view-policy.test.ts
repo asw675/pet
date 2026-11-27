@@ -89,7 +89,7 @@ describe('travel catalog and query coherence', () => {
 describe('closed supply intent and exact authority preview', () => {
   it('offers supply-free meadow and explicit unfilled forest without inventing costs or consuming stock', () => {
     const meadow = createTripPreparationPayload(catalog, snapshot, ranger.petId, 'morning-dew-meadow', []);
-    expect(meadow).toEqual({ petId: 'ranger', routeId: 'morning-dew-meadow', routeCatalogVersion: 1, selectedSupplies: [] });
+    expect(meadow).toEqual({ petId: 'ranger', routeId: 'morning-dew-meadow', routeCatalogVersion: ROUTE_CATALOG_VERSION, selectedSupplies: [] });
     const unfilled = createTripPreparationPayload(catalog, snapshot, star.petId, 'mist-forest', [{ itemId: 'ration', value: '0' }])!;
     expect(unfilled.selectedSupplies).toEqual([]);
     const before = JSON.stringify([catalog, snapshot]);
@@ -100,7 +100,7 @@ describe('closed supply intent and exact authority preview', () => {
     expect(JSON.stringify([catalog, snapshot])).toBe(before);
   });
   it('records explicit exact ruins supply in configured route order, independent of UI input order', () => {
-    expect(ruinsPayload).toEqual({ petId: 'star', routeId: 'starfall-ruins', routeCatalogVersion: 1,
+    expect(ruinsPayload).toEqual({ petId: 'star', routeId: 'starfall-ruins', routeCatalogVersion: ROUTE_CATALOG_VERSION,
       selectedSupplies: [{ itemId: 'ration', quantity: 2 }, { itemId: 'healing-potion', quantity: 1 }] });
     expect(preparationKey(ruinsPayload)).toBe(preparationKey({ ...ruinsPayload, selectedSupplies: [...ruinsPayload.selectedSupplies].reverse() }));
   });

@@ -1,6 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it, beforeAll } from 'vitest';
-import { loadBuiltinPack } from '../src/renderer/asset-packs/builtin-registry';
+import { makeSpriteTestPack } from './fixtures/sprite-pack';
 import type { ResolvedPack } from '../src/shared/resolve-character-pack';
 import { authoredMouthPatch } from '../src/renderer/rendering/authored-mouth';
 import { VoiceMouthProjection, MOUTH_STALE_MS } from '../src/renderer/rendering/voice-mouth-projection';
@@ -71,7 +71,7 @@ describe('Pet visual-only authoritative audio-clock projection', () => {
 });
 
 let packs: ResolvedPack[];
-beforeAll(async () => { packs = await Promise.all(['fluffy-ranger', 'nova'].map(id => loadBuiltinPack(id))); });
+beforeAll(async () => { packs = await Promise.all([makeSpriteTestPack('fluffy-ranger'), makeSpriteTestPack('nova')]); });
 
 // Independent verification of the generated RGBA8/filter-zero engineering
 // PNG's actual bytes: this is not a canvas/device/window integration test.
@@ -90,7 +90,7 @@ function pixels(pack: ResolvedPack, rect: readonly [number, number, number, numb
   }
   return Buffer.concat(result);
 }
-describe('Authored mouth crop from pinned original heroine assets', () => {
+describe('Authored mouth crop with synthetic atlas pixels', () => {
   it('maps each actual RMS level to different real same-character mouth pixels and a true closed idle patch', () => {
     for (const pack of packs) {
       const variant = pack.variants.find(v => v.renderer === 'sprite')!;

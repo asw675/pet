@@ -1,4 +1,5 @@
 import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-character-pack';
+import type { CubismMotionFile } from '../../shared/cubism-model-settings';
 import type { ModelGeometry } from './geometry';
 import { modelToCss } from './geometry';
 
@@ -59,8 +60,13 @@ interface Motion {
   setWeight(weight: number): void;
   release(): void;
 }
+interface ActionMotion extends Motion {
+  setEffectIds(eyeBlink: unknown[], lipSync: unknown[]): void;
+}
 interface MotionManager {
   startMotionPriority(motion: Motion, autoDelete: boolean, priority: number): unknown;
+  isFinishedByHandle(handle: unknown): boolean;
+  setEventCallback(callback: () => void): void;
   updateMotion(model: FrameworkModel, seconds: number): boolean;
   stopAllMotions(): void;
   release(): void;
@@ -80,6 +86,7 @@ export interface CubismSdkBindings {
     isInitialized(): boolean;
     startUp(): boolean;
     initialize(): void;
+    getIdManager(): { getId(name: string): unknown };
   };
   readonly moc: { create(bytes: ArrayBuffer, checkConsistency: true): Moc | null };
   readonly Renderer: new (width: number, height: number) => SdkRenderer;
@@ -90,7 +97,7 @@ export interface CubismSdkBindings {
   } };
   readonly physics: { create(bytes: ArrayBuffer, length: number): Physics | null };
   readonly pose: { create(bytes: ArrayBuffer, length: number): Pose | null };
-  readonly motion: { create(bytes: ArrayBuffer, size: number, finish: undefined, begin: undefined, checkConsistency: true): Motion | null };
+  readonly motion: { create(bytes: ArrayBuffer, size: number, finish: undefined, begin: undefined, checkConsistency: true): ActionMotion | null };
   readonly MotionManager: new () => MotionManager;
   readonly expression: { create(bytes: ArrayBuffer, length: number): Motion | null };
   readonly ExpressionManager: new () => ExpressionManager;
@@ -114,6 +121,40 @@ export interface CubismSession {
 }
 export interface CubismRuntime {
   load(gl: WebGL2RenderingContext, pack: ResolvedPack, variant: CubismVariant, signal: AbortSignal): Promise<CubismSession>;
+}
+
+interface MotionTakes {
+  readonly files: Map<string, CubismMotionFile>;
+  remaining: CubismMotionFile[];
+  lastPath?: string;
+}
+interface PlayingTake {
+  readonly handle: unknown;
+  readonly parameters: ReadonlySet<string>;
+}
+
+function shuffleTakes(takes: MotionTakes): CubismMotionFile[] {
+  const files = [...takes.files.values()];
+  for (let i = files.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [files[i], files[j]] = [files[j]!, files[i]!];
+  }
+  if (files.length > 1 && files.at(-1)?.path === takes.lastPath) files.unshift(files.pop()!);
+  return files;
+}
+
+function authoredParameters(resource: ArrayBuffer, eyeIds: readonly string[], mouthIds: readonly string[]): ReadonlySet<string> {
+  // The pack loader already checked the shape, counters and size of the motion JSON.
+  const { Curves } = JSON.parse(new TextDecoder().decode(resource)) as {
+    Curves: readonly { Target?: string; Id?: string }[];
+  };
+  const parameters = new Set<string>();
+  for (const { Target, Id } of Curves) {
+    if (Target === 'Parameter' && Id) parameters.add(Id);
+    if (Target === 'Model' && Id === 'EyeBlink') for (const id of eyeIds) parameters.add(id);
+    if (Target === 'Model' && Id === 'LipSync') for (const id of mouthIds) parameters.add(id);
+  }
+  return parameters;
 }
 
 function guarded(callback: () => void): void { try { callback(); } catch { /* independent cleanup */ } }
@@ -251,6 +292,8 @@ export function createCubismRuntime(sdk: CubismSdkBindings, shaderPath: string):
           pose = sdk.pose.create(resource, resource.byteLength);
         }
         const motions = motionManager = new sdk.MotionManager();
+        // R5 invokes this on authored timeline events. They have no desktop side effects.
+        motions.setEventCallback(() => {});
         const expressions = expressionManager = new sdk.ExpressionManager();
         activeModel.saveParameters();
         r.loadShaders(shaderPath);
@@ -266,24 +309,87 @@ export function createCubismRuntime(sdk: CubismSdkBindings, shaderPath: string):
         };
         const eyeIds = variant.model.eyeBlink.length ? variant.model.eyeBlink : ['ParamEyeLOpen', 'ParamEyeROpen'];
         const mouthIds = variant.model.lipSync.length ? variant.model.lipSync : ['ParamMouthOpenY'];
+        const idManager = sdk.framework.getIdManager();
+        const eyeEffects = eyeIds.map(id => idManager.getId(id));
+        const mouthEffects = mouthIds.map(id => idManager.getId(id));
+        const motionTakes = new Map<string, MotionTakes>();
+        for (const [name, files] of Object.entries(variant.model.motions)) {
+          const unique = new Map(files.map(file => [file.path, file]));
+          motionTakes.set(name, { files: unique, remaining: [] });
+        }
+        const parameterCache = new Map<string, ReadonlySet<string>>();
+        let playing: PlayingTake | undefined, fading: PlayingTake | undefined;
+        let repeatGroup: string | undefined;
+        const stopMotions = () => {
+          motions.stopAllMotions();
+          playing = fading = undefined;
+          repeatGroup = undefined;
+        };
+        const startTake = (group: string, loop: boolean): number | null => {
+          const takes = motionTakes.get(group);
+          if (!takes) return null;
+          while (takes.files.size) {
+            if (takes.remaining.length === 0) takes.remaining = shuffleTakes(takes);
+            const file = takes.remaining.pop()!;
+            let motion: ActionMotion | null = null;
+            let parameters: ReadonlySet<string>;
+            let duration: number;
+            try {
+              const resource = bytes(pack, file.path);
+              parameters = parameterCache.get(file.path) ?? authoredParameters(resource, eyeIds, mouthIds);
+              parameterCache.set(file.path, parameters);
+              motion = sdk.motion.create(resource, resource.byteLength, undefined, undefined, true);
+              duration = motion?.getLoopDuration() ?? 0;
+            } catch {
+              duration = 0;
+              parameters = new Set();
+            }
+            if (motion && Number.isFinite(duration) && duration > 0 && duration <= 60) {
+              const cycle = loop && takes.files.size > 1;
+              motion.setLoop(loop && !cycle);
+              motion.setEffectIds(eyeEffects, mouthEffects);
+              if (file.fadeInTime !== undefined && file.fadeInTime >= 0) motion.setFadeInTime(file.fadeInTime);
+              if (file.fadeOutTime !== undefined && file.fadeOutTime >= 0) motion.setFadeOutTime(file.fadeOutTime);
+              // The SDK fades out the previous take. Keep the queue bounded even
+              // when several interactions arrive before another frame is drawn.
+              if (fading && !motions.isFinishedByHandle(fading.handle)) stopMotions();
+              fading = playing && !motions.isFinishedByHandle(playing.handle) ? playing : undefined;
+              playing = { handle: motions.startMotionPriority(motion, true, 1), parameters };
+              repeatGroup = cycle ? group : undefined;
+              takes.lastPath = file.path;
+              return duration;
+            }
+            if (motion) guarded(() => motion?.release());
+            takes.files.delete(file.path);
+          }
+          return null;
+        };
         let ready = false;
         return {
           draw(geometry, width, height, frame) {
             if (disposed || gl.isContextLost()) throw new Error('Cubism surface unavailable');
             activeModel.loadParameters();
-            const authoredMotion = !frame.still && motions.updateMotion(activeModel, frame.dt);
-            const blink = Math.abs(frame.seconds % 4.6 - 4.1) / 0.10;
-            if (!authoredMotion || frame.sleep) {
-              const eyes = frame.sleep ? 0 : frame.still ? 1 : Math.min(1, blink);
-              for (const id of eyeIds) set(id, eyes);
+            if (!frame.still) {
+              if (playing && motions.isFinishedByHandle(playing.handle)) playing = undefined;
+              if (fading && motions.isFinishedByHandle(fading.handle)) fading = undefined;
+              if (!playing && repeatGroup && frame.dt > 0 && startTake(repeatGroup, true) === null) repeatGroup = undefined;
+            }
+            const updated = !frame.still && motions.updateMotion(activeModel, frame.dt);
+            const owns = (id: string) => updated && (playing?.parameters.has(id) === true || fading?.parameters.has(id) === true);
+            const blink = Math.min(1, Math.abs(frame.seconds % 4.6 - 4.1) / 0.10);
+            for (const id of eyeIds) {
+              if (!owns(id) && (frame.sleep || !frame.still)) set(id, frame.sleep ? 0 : blink);
             }
             if (!frame.still) {
-              set('ParamBreath', 0.5 + Math.sin(frame.seconds * 1.7) * 0.45);
-              // Gaze layers over authored motion and leaves its base pose in control.
-              const sway = authoredMotion ? 0 : 1;
-              set('ParamAngleX', frame.look.x * 18 + sway * Math.sin(frame.seconds * 1.05) * 2, true);
-              set('ParamAngleY', frame.look.y * 12 + sway * Math.sin(frame.seconds * 0.8) * 1.5, true);
+              if (!owns('ParamBreath')) set('ParamBreath', 0.5 + Math.sin(frame.seconds * 1.7) * 0.45);
+              const sway = updated || frame.sleep ? 0 : 1;
+              const x = frame.sleep ? 0 : frame.look.x;
+              const y = frame.sleep ? 0 : frame.look.y;
+              set('ParamAngleX', x * (owns('ParamAngleX') ? 10 : 18) + sway * Math.sin(frame.seconds * 1.05) * 2, true);
+              set('ParamAngleY', y * (owns('ParamAngleY') ? 7 : 12) + sway * Math.sin(frame.seconds * 0.8) * 1.5, true);
               set('ParamAngleZ', sway * Math.sin(frame.seconds * 0.7) * 2.5, true);
+              set('ParamEyeBallX', x * (owns('ParamEyeBallX') ? 0.6 : 1), true);
+              set('ParamEyeBallY', y * (owns('ParamEyeBallY') ? 0.6 : 1), true);
               if (frame.tap) {
                 const strength = frame.tap.strength;
                 if (frame.tap.area === 'head') set('ParamAngleY', -8 * strength, true);
@@ -293,13 +399,18 @@ export function createCubismRuntime(sdk: CubismSdkBindings, shaderPath: string):
                 }
                 set('ParamMouthForm', 0.65 * strength, true);
               }
-              set('ParamEyeBallX', frame.look.x);
-              set('ParamEyeBallY', frame.look.y);
               expressions.updateMotion(activeModel, frame.dt);
+              // Voiced speech can open the mouth further while keeping the
+              // authored pose when no voice is currently opening it.
+              if (frame.mouth > 0) {
+                for (const id of mouthIds) {
+                  const index = parameterIds.get(id);
+                  if (index !== undefined) set(id, Math.max(frame.mouth, activeModel.getParameterValueByIndex(index)));
+                }
+              }
               if (frame.dt > 0) physics?.evaluate(activeModel, frame.dt);
               if (frame.dt > 0) pose?.updateParameters(activeModel, frame.dt);
             }
-            for (const id of mouthIds) set(id, frame.still ? 0 : frame.mouth);
             activeModel.update();
             fitMatrix(matrix, info, geometry);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -316,22 +427,9 @@ export function createCubismRuntime(sdk: CubismSdkBindings, shaderPath: string):
             }
           },
           play(group, loop) {
-            if (disposed) return null;
-            const file = variant.model.motions[group]?.[0];
-            if (!file) return null;
-            const resource = bytes(pack, file.path);
-            const motion = sdk.motion.create(resource, resource.byteLength, undefined, undefined, true);
-            if (!motion) return null;
-            const duration = motion.getLoopDuration();
-            if (!Number.isFinite(duration) || duration <= 0 || duration > 60) { motion.release(); return null; }
-            motions.stopAllMotions();
-            if (file.fadeInTime !== undefined && file.fadeInTime >= 0) motion.setFadeInTime(file.fadeInTime);
-            if (file.fadeOutTime !== undefined && file.fadeOutTime >= 0) motion.setFadeOutTime(file.fadeOutTime);
-            motion.setLoop(loop);
-            motions.startMotionPriority(motion, true, 1);
-            return duration;
+            return disposed ? null : startTake(group, loop);
           },
-          stopMotions() { if (!disposed) motions.stopAllMotions(); },
+          stopMotions() { if (!disposed) stopMotions(); },
           expression(name, weight) {
             if (disposed) return;
             const path = variant.model.expressions[name];

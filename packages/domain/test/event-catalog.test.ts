@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_CATALOG, EVENT_CATALOG_VERSION } from '@pet-desktop/domain/event-catalog';
+import { EVENT_CATALOG, EVENT_CATALOG_VERSION, eventCatalogForPet } from '@pet-desktop/domain/event-catalog';
 import { findCharacterDefinition } from '@pet-desktop/domain/character-catalog';
 import { findItemDefinition } from '@pet-desktop/domain/item-catalog';
 import { findRouteDefinition } from '@pet-desktop/domain/route-catalog';
-import { findBuiltinEventCg } from '@pet-desktop/domain/cg-catalog';
 import { resolveEventOccurrence, selectEvent, validateEventCatalog, validateFrozenOccurrence } from '@pet-desktop/domain/event-engine';
 import type {
   EventHistoryEntry, EventSelectionInput, EventTrigger, FrozenEventOccurrence,
@@ -23,8 +22,8 @@ function selection(
   return { trigger, triggerKey: `${petId}:${trigger}:day-5`, occurrenceId: `occ-${characterId}-${trigger}`,
     seed: 8, at: NOW, chanceBps: 10000, context, history: [], ...extra };
 }
-function selected(input: EventSelectionInput): FrozenEventOccurrence {
-  const result = selectEvent(EVENT_CATALOG, input);
+function selected(input: EventSelectionInput, legacyCharacterId?: string): FrozenEventOccurrence {
+  const result = selectEvent(eventCatalogForPet(legacyCharacterId), input);
   expect(result.kind).toBe('OCCURRENCE');
   if (result.kind !== 'OCCURRENCE') throw new Error('Expected authored event');
   return result.occurrence;
@@ -40,7 +39,7 @@ function auto(event: FrozenEventOccurrence) {
 
 describe('actual built-in event-v1 authored content', () => {
   it('ships six canonical frozen definitions with real heroine/route/item references and no phantom art grant', () => {
-    expect(EVENT_CATALOG_VERSION).toBe(2);
+    expect(EVENT_CATALOG_VERSION).toBe(3);
     expect(EVENT_CATALOG.map((d) => d.eventId)).toEqual([
       'fluffy-ranger.forest-tea', 'fluffy-ranger.meadow-homecoming', 'nova.field-calibration',
       'nova.workshop-inventory', 'star-singer.shared-constellation', 'star-singer.starlight-notes',
@@ -48,7 +47,7 @@ describe('actual built-in event-v1 authored content', () => {
     expect(validateEventCatalog(EVENT_CATALOG)).toEqual(EVENT_CATALOG);
     const authoredCharacters = new Set<string>();
     for (const d of EVENT_CATALOG) {
-      expect(d.version).toBe(d.asset === null ? 1 : 2);
+      expect(d.version).toBe(['fluffy-ranger.meadow-homecoming', 'star-singer.shared-constellation'].includes(d.eventId) ? 3 : 2);
       expect(Object.isFrozen(d)).toBe(true);
       expect(Object.isFrozen(d.conditions)).toBe(true);
       expect(Object.isFrozen(d.narrative)).toBe(true);
@@ -71,32 +70,29 @@ describe('actual built-in event-v1 authored content', () => {
       }
       for (const effect of [...d.effects, ...d.choices.flatMap((c) => c.effects)]) {
         if (effect.kind === 'ITEM') expect(findItemDefinition(effect.itemId)?.storage).toBe('STACK');
-        if (effect.kind === 'CG_UNLOCK') expect(d.asset?.state).toBe('PINNED');
+        expect(effect.kind).not.toBe('CG_UNLOCK');
       }
-      if (d.asset !== null) {
-        expect(d.asset.state).toBe('PINNED');
-        if (d.asset.state === 'PINNED') expect(findBuiltinEventCg(d.asset.characterId, d.asset.cgId, d.asset.variant, d.asset.assetVersion)?.assetHash).toBe(d.asset.assetHash);
-      }
+      expect(d.asset).toBeNull();
     }
-    expect([...authoredCharacters].sort()).toEqual(['fluffy-ranger', 'nova', 'star-singer']);
+    expect([...authoredCharacters].sort()).toEqual(['aegir-dorm', 'aegir-island']);
     expect(JSON.stringify(EVENT_CATALOG)).not.toContain('carefully');
   });
 
   it.each([
-    ['star-singer', 'HOME_DAILY', 'star-singer.starlight-notes'],
-    ['fluffy-ranger', 'AFTER_INTERACTION', 'fluffy-ranger.forest-tea'],
-    ['nova', 'HOME_DAILY', 'nova.workshop-inventory'],
-    ['fluffy-ranger', 'TRIP_RETURNED', 'fluffy-ranger.meadow-homecoming'],
-    ['nova', 'TRIP_RETURNED', 'nova.field-calibration'],
-  ] as const)('%s %s selects its correct authored scene', (characterId, trigger, eventId) => {
-    const event = selected(selection(characterId, trigger));
+    ['aegir-island', 'HOME_DAILY', 'star-singer.starlight-notes', undefined],
+    ['aegir-dorm', 'AFTER_INTERACTION', 'fluffy-ranger.forest-tea', undefined],
+    ['aegir-island', 'HOME_DAILY', 'nova.workshop-inventory', 'nova'],
+    ['aegir-dorm', 'TRIP_RETURNED', 'fluffy-ranger.meadow-homecoming', undefined],
+    ['aegir-island', 'TRIP_RETURNED', 'nova.field-calibration', 'nova'],
+  ] as const)('%s %s selects its correct authored scene', (characterId, trigger, eventId, origin) => {
+    const event = selected(selection(characterId, trigger), origin);
     expect(event.eventId).toBe(eventId);
     expect(event.characterId).toBe(characterId);
     expect(validateFrozenOccurrence(JSON.parse(JSON.stringify(event)))).toEqual(event);
   });
 
   it('star-singer first story returns distinct meaningful branch effects', () => {
-    const story = selected(selection('star-singer', 'HOME_DAILY'));
+    const story = selected(selection('aegir-island', 'HOME_DAILY'));
     expect(story.narrative.title).toBe('星光笔记的空白页');
     expect(story.defaultChoiceId).toBe('share-notes');
     expect(story.deadlineAt).toBe(NOW + DAY);
@@ -109,7 +105,7 @@ describe('actual built-in event-v1 authored content', () => {
   });
 
   it('star-singer rare follow-up requires its actual predecessor choice, level/bond and same pet', () => {
-    const first = selected(selection('star-singer', 'HOME_DAILY'));
+    const first = selected(selection('aegir-island', 'HOME_DAILY'));
     const answer = choice(first, 'share-notes');
     if (!answer.ok || answer.status !== 'RESOLVED') throw new Error('Precondition fixture not resolved');
     const receipt: EventHistoryEntry = {
@@ -117,13 +113,11 @@ describe('actual built-in event-v1 authored content', () => {
       eventVersion: first.eventVersion, occurredAt: first.occurredAt, status: answer.status,
       resolvedAt: answer.resolvedAt, choiceId: answer.choiceId,
     };
-    const next = selection('star-singer', 'BOND_MILESTONE', { at: NOW + 200, history: [receipt] });
+    const next = selection('aegir-island', 'BOND_MILESTONE', { at: NOW + 200, history: [receipt] });
     const follow = selected(next);
     expect(follow.eventId).toBe('star-singer.shared-constellation');
     expect(follow.rarity).toBe('RARE');
-    expect(follow.asset).toMatchObject({
-      state: 'PINNED', characterId: 'star-singer', eventDefId: follow.eventId, cgId: follow.eventId, variant: 'default',
-    });
+    expect(follow.asset).toBeNull();
     expect(resolveEventOccurrence(follow, { kind: 'CHOICE', occurrenceId: follow.occurrenceId, petId: follow.petId,
       status: 'PENDING', choiceId: 'name-constellation', at: NOW + 300 })).toMatchObject({
       ok: true, effects: { moodDelta10: 20, bondDelta10: 30, cgUnlock: follow.asset },
@@ -139,16 +133,16 @@ describe('actual built-in event-v1 authored content', () => {
   });
 
   it('fluffy-ranger tea time shares mood/bond or distinct real materials', () => {
-    const story = selected(selection('fluffy-ranger', 'AFTER_INTERACTION'));
-    expect(story.narrative.title).toBe('林地游侠的午后茶会');
+    const story = selected(selection('aegir-dorm', 'AFTER_INTERACTION'));
+    expect(story.narrative.title).toBe('宿舍里的午后茶会');
     expect(choice(story, 'tea-together')).toMatchObject({ ok: true, effects: { moodDelta10: 40, bondDelta10: 12, items: [] } });
     expect(choice(story, 'prepare-trail')).toMatchObject({ ok: true, effects: { moodDelta10: 0, bondDelta10: 5,
       items: [{ itemId: 'herb', quantity: 2 }] } });
   });
 
   it('nova workshop provides different verified effects, with explicit default branch', () => {
-    const story = selected(selection('nova', 'HOME_DAILY'));
-    expect(story.narrative.title).toBe('工坊里的小小清单');
+    const story = selected(selection('aegir-island', 'HOME_DAILY'), 'nova');
+    expect(story.narrative.title).toBe('旅行箱里的小小清单');
     expect(choice(story, 'polish-tools')).toMatchObject({
       ok: true, effects: { coins: 2, moodDelta10: 25, bondDelta10: 3, items: [], cgUnlock: null },
     });
@@ -163,12 +157,12 @@ describe('actual built-in event-v1 authored content', () => {
   });
 
   it('ranger return story is linked to the exact completed meadow trip, not the currently selected route or future CG', () => {
-    const source = selection('fluffy-ranger', 'TRIP_RETURNED');
+    const source = selection('aegir-dorm', 'TRIP_RETURNED');
     const story = selected(source);
     expect(story.routeId).toBe('morning-dew-meadow');
     expect(story.sourceTripId).toBe('demo-finished-trip');
     expect(story.narrative.title).toBe('归家后的草原故事');
-    expect(story.asset).toMatchObject({ state: 'PINNED', cgId: 'fluffy-ranger.meadow-homecoming' });
+    expect(story.asset).toBeNull();
     expect(choice(story, 'listen-to-story')).toMatchObject({ ok: true, effects: { bondDelta10: 15, moodDelta10: 30, cgUnlock: story.asset } });
     expect(choice(story, 'save-keepsake')).toMatchObject({ ok: true,
       effects: { moodDelta10: 10, items: [{ itemId: 'herb', quantity: 1 }], cgUnlock: story.asset } });
@@ -178,8 +172,8 @@ describe('actual built-in event-v1 authored content', () => {
   });
 
   it('nova field calibration is automatic, separate from already-settled trip reward records', () => {
-    const story = selected(selection('nova', 'TRIP_RETURNED'));
-    expect(story.narrative.title).toBe('归家后的例行校准');
+    const story = selected(selection('aegir-island', 'TRIP_RETURNED'), 'nova');
+    expect(story.narrative.title).toBe('归家后的行囊整理');
     expect(story.sourceTripId).toBe('demo-finished-trip');
     expect(story.deadlineAt).toBeNull();
     expect(story.choices).toEqual([]);
@@ -188,7 +182,7 @@ describe('actual built-in event-v1 authored content', () => {
   });
 
   it.each([
-    ['fluffy-ranger', 'HOME_DAILY'], ['star-singer', 'AFTER_INTERACTION'], ['nova', 'AFTER_INTERACTION'],
+    ['aegir-dorm', 'HOME_DAILY'], ['aegir-island', 'AFTER_INTERACTION'], ['nova', 'AFTER_INTERACTION'],
   ] as const)('does not borrow another heroine event for %s %s', (characterId, trigger) => {
     expect(selectEvent(EVENT_CATALOG, selection(characterId, trigger))).toMatchObject({ kind: 'NO_EVENT', reason: 'NO_ELIGIBLE', drawCount: 0 });
   });

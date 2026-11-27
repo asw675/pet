@@ -2,7 +2,7 @@ import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-cha
 import type { PetRenderer, RenderProfile, HitRegion, MouthSample, ActionRequest, ActionResult, RenderPose } from './contract';
 import type { PixiHealth } from './pixi-renderer';
 
-export type RenderBackend = 'cubism-webgl' | 'pixi-webgl' | 'canvas2d';
+export type RenderBackend = 'gltf-webgl' | 'cubism-webgl' | 'pixi-webgl' | 'canvas2d';
 export interface VisualRenderer extends PetRenderer {
   readonly activeCharacterId: string | null;
   readonly activeVariant: ResolvedPackVariant | null;
@@ -112,8 +112,10 @@ export class AdaptiveRendererHost {
     signal.addEventListener('abort', relay, { once: true });
     this.pending = job; this.loading = true; this.emit('loading');
     try {
-      const backends: readonly RenderBackend[] = pack.variants.some(variant => variant.renderer === 'cubism')
-        ? ['cubism-webgl', 'pixi-webgl', 'canvas2d'] : ['pixi-webgl', 'canvas2d'];
+      const backends: RenderBackend[] = [];
+      if (pack.variants.some(variant => variant.renderer === 'gltf')) backends.push('gltf-webgl');
+      if (pack.variants.some(variant => variant.renderer === 'cubism')) backends.push('cubism-webgl');
+      backends.push('pixi-webgl', 'canvas2d');
       await this.tryBackends(job, backends);
     } finally {
       signal.removeEventListener('abort', relay);

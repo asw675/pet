@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHARACTER_CATALOG, CHARACTER_CATALOG_VERSION, MAX_CHARACTER_NICKNAME_LENGTH, MAX_INSTANCES_PER_CHARACTER,
-  MAX_OWNED_PETS, STARTER_CHARACTER_IDS, evaluateCharacterAcquisition, findCharacterDefinition,
+  MAX_OWNED_PETS, STARTER_CHARACTER_IDS, evaluateCharacterAcquisition, findCharacterBattleProfile, findCharacterDefinition,
   isValidCharacterNickname, normalizeCharacterNickname, type CharacterAcquisitionContext,
 } from '../src/character-catalog.js';
-import { DEMO_ROUTE } from '../src/index.js';
-
-const starters = ['star-singer', 'fluffy-ranger'];
+const starters = ['aegir-island', 'aegir-dorm'];
 const eligible: CharacterAcquisitionContext = { ownedCharacterIds: starters, settledTrips: 3, walletCoins: 16 };
 const definition = (id: string) => {
   const result = findCharacterDefinition(id);
@@ -14,27 +12,20 @@ const definition = (id: string) => {
   return result;
 };
 
-describe('original, immutable heroine character definitions', () => {
-  it('retains stable existing template IDs, names and POC starter power, with Nova separately locked', () => {
-    expect(CHARACTER_CATALOG_VERSION).toBe(1);
+describe('the two immutable character variants', () => {
+  it('defines both Aegir templates with the existing starter power', () => {
+    expect(CHARACTER_CATALOG_VERSION).toBe(2);
     expect(CHARACTER_CATALOG.map(c => [c.characterId,c.displayName,c.basePower])).toEqual([
-      ['star-singer','星咏',30], ['fluffy-ranger','绒绒',25], ['nova','诺瓦',28],
+      ['aegir-island','埃吉尔·岛屿',30], ['aegir-dorm','埃吉尔·宿舍',25],
     ]);
     expect(STARTER_CHARACTER_IDS).toEqual(starters);
-    expect(definition('star-singer').unlock).toEqual({ kind:'STARTER' });
-    expect(definition('fluffy-ranger').unlock).toEqual({ kind:'STARTER' });
-    expect(definition('nova').unlock).toEqual({ kind:'EXPLORATION_COINS',requiredSettledTrips:3,coinCost:16 });
+    for (const id of starters) expect(definition(id).unlock).toEqual({ kind:'STARTER' });
   });
 
-  it('uses explicitly humanoid original heroines and distinct profession/personality/voice style metadata', () => {
-    const mage = definition('star-singer'), ranger = definition('fluffy-ranger'), nova = definition('nova');
-    expect([mage.species,ranger.species,nova.species]).toEqual(['魔族','人类','仿生机械人']);
-    expect(mage.background).toContain('人形星术师');
-    expect(ranger.background).toContain('人形少女');
-    expect(nova.background).toContain('人形少女');
-    expect(new Set(CHARACTER_CATALOG.map(c => c.profession)).size).toBe(3);
-    expect(new Set(CHARACTER_CATALOG.map(c => c.voiceStyleId)).size).toBe(3);
-    expect(new Set(CHARACTER_CATALOG.map(c => c.personality.summary)).size).toBe(3);
+  it('uses distinct profession, personality and voice style metadata', () => {
+    expect(new Set(CHARACTER_CATALOG.map(c => c.profession)).size).toBe(2);
+    expect(new Set(CHARACTER_CATALOG.map(c => c.voiceStyleId)).size).toBe(2);
+    expect(new Set(CHARACTER_CATALOG.map(c => c.personality.summary)).size).toBe(2);
     for (const c of CHARACTER_CATALOG) {
       expect(c.voiceStyleId).toMatch(/^voice\.[a-z0-9.-]+$/u);
       expect(c.personality.speechStyle.length).toBeGreaterThan(0);
@@ -44,8 +35,10 @@ describe('original, immutable heroine character definitions', () => {
     }
   });
 
-  it('provides real specialization: mage attack, ranger speed/luck, mechanical defense and health', () => {
-    const mage = definition('star-singer'), ranger = definition('fluffy-ranger'), nova = definition('nova');
+  it('preserves both specializations and the original combat profile for migrated Nova instances', () => {
+    const mage = definition('aegir-island'), ranger = definition('aegir-dorm');
+    const nova = findCharacterBattleProfile('aegir-island', 'nova')!;
+    expect(nova.profession).toBe('MECHANICAL_SUPPORT');
     expect(mage.baseStats.atk).toBeGreaterThan(Math.max(ranger.baseStats.atk,nova.baseStats.atk));
     expect(ranger.baseStats.spd).toBeGreaterThan(Math.max(mage.baseStats.spd,nova.baseStats.spd));
     expect(ranger.baseStats.luk).toBeGreaterThan(Math.max(mage.baseStats.luk,nova.baseStats.luk));
@@ -68,8 +61,8 @@ describe('original, immutable heroine character definitions', () => {
       expect([c,c.personality,c.personality.traits,c.personality.likes,c.adventureFocus,c.baseStats,c.growthPerLevel,c.unlock].every(Object.isFrozen)).toBe(true);
       expect(findCharacterDefinition(c.characterId)).toBe(c);
     }
-    expect(() => Object.assign(definition('star-singer').baseStats,{ atk:999 })).toThrow();
-    expect(definition('star-singer').baseStats.atk).toBe(22);
+    expect(() => Object.assign(definition('aegir-island').baseStats,{ atk:999 })).toThrow();
+    expect(definition('aegir-island').baseStats.atk).toBe(22);
   });
 
   it('does not confuse instance IDs or prototype keys with templates', () => {
@@ -85,22 +78,12 @@ describe('pure character acquisition gate', () => {
     for (const id of starters) expect(evaluateCharacterAcquisition(id,fresh)).toEqual({ ok:true,definition:definition(id),coinCost:0 });
   });
 
-  it('requires Nova exploration first and coin balance second, accepting exact boundaries', () => {
-    expect(evaluateCharacterAcquisition('nova',{...eligible,settledTrips:2,walletCoins:1000})).toEqual({
-      ok:false,reason:'UNMET_REQUIREMENT',settledTrips:2,requiredSettledTrips:3,
-    });
-    expect(evaluateCharacterAcquisition('nova',{...eligible,settledTrips:3,walletCoins:15})).toEqual({
-      ok:false,reason:'INSUFFICIENT_COINS',walletCoins:15,coinCost:16,
-    });
-    expect(evaluateCharacterAcquisition('nova',eligible)).toEqual({ ok:true, definition:definition('nova'),coinCost:16 });
-    expect(evaluateCharacterAcquisition('nova',{...eligible,settledTrips:20,walletCoins:200})).toEqual({ ok:true,definition:definition('nova'),coinCost:16 });
-  });
-
-  it('makes Nova attainable from ordinary completed travel and current in-game coin rewards', () => {
-    const winCoins = DEMO_ROUTE.nodes.reduce((sum,node) => sum+(node.kind === 'BATTLE' ? node.winCoins : 0),0);
-    expect(winCoins).toBe(8);
-    const twoVictoriesAndOneOtherTrip = { ownedCharacterIds:starters, settledTrips:3, walletCoins:2*winCoins };
-    expect(evaluateCharacterAcquisition('nova',twoVictoriesAndOneOtherTrip)).toMatchObject({ ok:true, coinCost:16 });
+  it('excludes all three retired templates even when an older unlock requirement would have been satisfied', () => {
+    for (const id of ['star-singer', 'fluffy-ranger', 'nova']) {
+      expect(evaluateCharacterAcquisition(id, {...eligible, settledTrips:20, walletCoins:200})).toEqual({
+        ok:false,reason:'UNKNOWN_CHARACTER',
+      });
+    }
   });
 
   it('reports unknown templates before all other product restrictions', () => {
@@ -110,32 +93,28 @@ describe('pure character acquisition gate', () => {
 
   it('enforces V1 one instance per known template before capacity or prerequisites', () => {
     expect(MAX_INSTANCES_PER_CHARACTER).toBe(1);
-    const full = { ownedCharacterIds:['nova','nova',...Array.from({length:98},(_,i)=>`old-${i}`)],settledTrips:0,walletCoins:0 };
-    expect(evaluateCharacterAcquisition('nova',full)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:2,maxInstances:1});
-    expect(evaluateCharacterAcquisition('star-singer',eligible)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:1,maxInstances:1});
+    const full = { ownedCharacterIds:['aegir-island','aegir-island',...Array.from({length:98},(_,i)=>`old-${i}`)],settledTrips:0,walletCoins:0 };
+    expect(evaluateCharacterAcquisition('aegir-island',full)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:2,maxInstances:1});
+    expect(evaluateCharacterAcquisition('aegir-dorm',eligible)).toEqual({ok:false,reason:'ALREADY_OWNED',ownedInstances:1,maxInstances:1});
   });
 
   it('counts every stored instance and old/unknown template toward the 100 pet capacity', () => {
     expect(MAX_OWNED_PETS).toBe(100);
     const almost = Array.from({length:99},(_,i)=>`old-${i}`);
-    expect(evaluateCharacterAcquisition('nova',{...eligible,ownedCharacterIds:almost})).toMatchObject({ok:true});
+    expect(evaluateCharacterAcquisition('aegir-island',{...eligible,ownedCharacterIds:almost})).toMatchObject({ok:true});
     const full = [...almost,'old-99'];
-    expect(evaluateCharacterAcquisition('nova',{ownedCharacterIds:full,settledTrips:0,walletCoins:0})).toEqual({
+    expect(evaluateCharacterAcquisition('aegir-island',{ownedCharacterIds:full,settledTrips:0,walletCoins:0})).toEqual({
       ok:false,reason:'CAPACITY_REACHED',ownedPets:100,maxPets:100,
     });
-    expect(evaluateCharacterAcquisition('star-singer',{...eligible,ownedCharacterIds:[...full,'old-100']})).toEqual({
+    expect(evaluateCharacterAcquisition('aegir-dorm',{...eligible,ownedCharacterIds:[...full,'old-100']})).toEqual({
       ok:false,reason:'CAPACITY_REACHED',ownedPets:101,maxPets:100,
     });
-  });
-
-  it('keeps unmet exploration ahead of insufficient currency when both conditions fail', () => {
-    expect(evaluateCharacterAcquisition('nova',{...eligible,settledTrips:0,walletCoins:0})).toMatchObject({ ok:false,reason:'UNMET_REQUIREMENT' });
   });
 
   it('returns deterministic decisions and never debits or rewrites supplied authoritative context', () => {
     const ctx = Object.freeze({ ownedCharacterIds:Object.freeze([...starters]),settledTrips:3,walletCoins:16 });
     const before = JSON.stringify(ctx);
-    for (let i=0;i<100;i++) expect(evaluateCharacterAcquisition('nova',ctx)).toEqual(evaluateCharacterAcquisition('nova',ctx));
+    for (let i=0;i<100;i++) expect(evaluateCharacterAcquisition('aegir-island',ctx)).toEqual(evaluateCharacterAcquisition('aegir-island',ctx));
     expect(JSON.stringify(ctx)).toBe(before);
   });
 
@@ -178,9 +157,9 @@ describe('nickname normalization independently of stable template IDs', () => {
   );
 
   it('does not make a valid nickname into a stable character ID or impose global nickname uniqueness', () => {
-    const nickname = normalizeCharacterNickname('星咏');
-    expect(nickname).toBe(definition('star-singer').displayName);
+    const nickname = normalizeCharacterNickname('埃吉尔·岛屿');
+    expect(nickname).toBe(definition('aegir-island').displayName);
     expect(findCharacterDefinition(nickname)).toBeUndefined();
-    expect(evaluateCharacterAcquisition('nova',eligible)).toMatchObject({ok:true});
+    expect(evaluateCharacterAcquisition('aegir-island',eligible)).toMatchObject({ok:false,reason:'ALREADY_OWNED'});
   });
 });

@@ -5,7 +5,7 @@ import type {
   EquipmentEquipPayload, EquipmentSalvagePayload, EquipmentUnequipPayload, EquipmentUpgradePayload,
   InventoryEquipmentInstance, InventoryPage, InventoryPet, ItemUsePayload, ShopPurchasePayload,
 } from '@pet-desktop/contracts/inventory';
-import { findCharacterDefinition } from '@pet-desktop/domain/character-catalog';
+import { findCharacterBattleProfile } from '@pet-desktop/domain/character-catalog';
 import { quotePurchase } from '@pet-desktop/domain/commerce-rules';
 import { computeEquipmentBonuses, equipmentBonus, EQUIPMENT_SLOTS, evaluateSalvage, evaluateUpgrade } from '@pet-desktop/domain/equipment-rules';
 import type { EquippedInstance, EquipmentDefinition, MaterialAmount } from '@pet-desktop/domain/equipment-rules';
@@ -61,7 +61,7 @@ export function battleProjection(tx: AppTransaction, pet: PetRecord): InventoryP
     if (definition) loadout.push({ instanceId: instance.instanceId, slot: binding.slot, definition, enhancement: instance.enhancement });
   }
   const bonus = computeEquipmentBonuses(loadout);
-  const profile = findCharacterDefinition(pet.characterId);
+  const profile = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
   return { petId: pet.petId, characterId: pet.characterId, nickname: pet.nickname, progression,
     stats: profile ? computeBattleStats(profile, progression.level, bonus) : null,
     battlePower: profile ? computeBattlePower(profile, progression.level, bonus) : pet.power,

@@ -99,6 +99,60 @@ const modelFile = (extra: Record<string, unknown> = {}) => ({
 });
 const encode = (data: unknown) => new TextEncoder().encode(JSON.stringify(data));
 
+function minimalGlb(changes: Record<string, unknown> = {}): Uint8Array {
+  const document = JSON.stringify({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: 36 }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    nodes: [{ mesh: 0 }],
+    scenes: [{ nodes: [0] }],
+    ...changes,
+  });
+  const json = Buffer.from(document.padEnd(Math.ceil(Buffer.byteLength(document) / 4) * 4));
+  const contents = Buffer.alloc(28 + json.length + 36);
+  contents.write('glTF', 0);
+  contents.writeUInt32LE(2, 4);
+  contents.writeUInt32LE(contents.length, 8);
+  contents.writeUInt32LE(json.length, 12);
+  contents.write('JSON', 16);
+  json.copy(contents, 20);
+  contents.writeUInt32LE(36, 20 + json.length);
+  contents.write('BIN\0', 24 + json.length);
+  return new Uint8Array(contents);
+}
+
+describe('GLB pack data', () => {
+  const path = 'assets/model.glb';
+
+  function glbFixture(bytes: Uint8Array) {
+    const f = fixture();
+    f.setFile(path, bytes);
+    f.manifest.variants.unshift({ id: 'model', renderer: 'gltf', entry: path });
+    Object.assign(f.manifest.actions.idle, { model: 'idle' });
+    return f;
+  }
+
+  it('resolves an embedded GLB only with a static fallback', async () => {
+    const f = glbFixture(minimalGlb());
+    const resolved = await resolvePack(f.manifest, f.source, options);
+    expect(resolved.variants[0]).toEqual({ renderer: 'gltf', id: 'model', entry: path });
+    f.manifest.variants.pop();
+    delete (f.manifest.actions.idle as { still?: string }).still;
+    await expect(resolvePack(f.manifest, f.source, options)).rejects.toMatchObject({ code: 'NO_STATIC_FALLBACK' });
+  });
+
+  it.each([
+    ['external buffers', { buffers: [{ byteLength: 36, uri: 'https://invalid.example/model.bin' }] }],
+    ['node cycles', { nodes: [{ mesh: 0, children: [1] }, { children: [0] }] }],
+    ['out-of-range accessors', { accessors: [{ bufferView: 0, componentType: 5126, count: 4, type: 'VEC3' }] }],
+  ] as const)('rejects GLBs with %s even when their manifest hash matches', async (_case, changes) => {
+    const f = glbFixture(minimalGlb(changes));
+    await expect(resolvePack(f.manifest, f.source, options)).rejects.toMatchObject({ code: 'INVALID_GLTF' });
+  });
+});
+
 function cubismFixture(model: ReturnType<typeof modelFile> = modelFile()) {
   const f = fixture();
   const moc = new Uint8Array(64); // Only the outer signature is validated without licensed Core.

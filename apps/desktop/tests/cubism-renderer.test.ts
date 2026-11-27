@@ -38,6 +38,94 @@ function mockRuntime() {
   return { load, session };
 }
 
+interface TestTake {
+  readonly name: string;
+  readonly curves?: readonly { readonly Target: 'Parameter' | 'Model'; readonly Id: string }[];
+  readonly values?: Record<string, number>;
+  readonly unusable?: boolean;
+}
+
+async function createTestSession(groups: Record<string, readonly TestTake[]>, defaults: Record<string, number> = {}) {
+  const ids = Object.keys(defaults), values = { ...defaults };
+  const noop = () => {};
+  const assets = new Map([[variant.model.moc, new Uint8Array(64)]]);
+  const motions = Object.fromEntries(Object.entries(groups).map(([group, takes]) => [group, takes.map(take => {
+    const path = `assets/live2d/${take.name}.motion3.json`;
+    assets.set(path, new TextEncoder().encode(JSON.stringify({ ...take, Curves: take.curves ?? [] })));
+    return { path };
+  })]));
+  const model = {
+    getModel: () => ({ canvasinfo: { CanvasWidth: 4, CanvasHeight: 4, PixelsPerUnit: 1 }, parameters: { ids } }),
+    getParameterCount: () => ids.length, getParameterValueByIndex: (index: number) => values[ids[index]!]!,
+    getParameterMinimumValue: () => -30, getParameterMaximumValue: () => 30,
+    getDrawableCount: () => 1, getDrawableVertexCount: () => 3,
+    setParameterValueByIndex: (index: number, value: number) => { values[ids[index]!] = value; },
+    loadParameters: () => { Object.assign(values, defaults); }, saveParameters: noop, update: noop,
+  };
+  type ActionMotion = NonNullable<ReturnType<CubismSdkBindings['motion']['create']>>;
+  const starts: Array<{ name: string; loop: boolean; eyeEffects: unknown[]; lipEffects: unknown[] }> = [];
+  const available = new Set<ActionMotion>();
+  const started = new WeakMap<ActionMotion, { readonly data: TestTake; readonly info: typeof starts[number] }>();
+  let last: ActionMotion | undefined;
+  const sdk: CubismSdkBindings = {
+    framework: { isStarted: () => true, isInitialized: () => true, startUp: () => true, initialize: noop,
+      getIdManager: () => ({ getId: name => name }) },
+    moc: { create: () => ({ createModel: () => model, deleteModel: noop, release: noop }) },
+    Renderer: class {
+      initialize = noop; startUp = noop; bindTexture = noop; setIsPremultipliedAlpha = noop;
+      setRenderTargetSize = noop; setMvpMatrix = noop; setRenderState = noop; loadShaders = noop;
+      drawModel = noop; release = noop;
+    },
+    Matrix: class { getArray = () => new Float32Array(16); },
+    shaders: { getInstance: () => ({ getShader: () => ({ _isShaderLoaded: true, release: noop }), _shaderMap: new Map() }) },
+    physics: { create: () => null }, pose: { create: () => null },
+    motion: { create(resource) {
+      const data = JSON.parse(new TextDecoder().decode(resource)) as TestTake;
+      if (data.unusable) return null;
+      const info = { name: data.name, loop: false, eyeEffects: [], lipEffects: [] } as typeof starts[number];
+      const motion = {
+        getLoopDuration: () => 0.6,
+        setLoop: (loop: boolean) => { info.loop = loop; },
+        setEffectIds: (eye: unknown[], lip: unknown[]) => { info.eyeEffects = eye; info.lipEffects = lip; },
+        setFadeInTime: noop, setFadeOutTime: noop, setWeight: noop, release: noop,
+      };
+      started.set(motion, { data, info });
+      return motion;
+    } },
+    MotionManager: class {
+      startMotionPriority(motion: ActionMotion) {
+        starts.push(started.get(motion)!.info);
+        available.add(motion);
+        return last = motion;
+      }
+      isFinishedByHandle(handle: unknown) { return !available.has(handle as ActionMotion); }
+      setEventCallback = noop;
+      updateMotion() {
+        for (const motion of available) Object.assign(values, started.get(motion)!.data.values);
+        return available.size > 0;
+      }
+      stopAllMotions() { available.clear(); }
+      release = noop;
+    },
+    expression: { create: () => null },
+    ExpressionManager: class { startMotion = noop; updateMotion = () => false; stopAllMotions = noop; release = noop; },
+  };
+  const gl = {
+    isContextLost: () => false, bindFramebuffer: noop, viewport: noop, clearColor: noop, clear: noop,
+    readPixels: (_x: number, _y: number, _w: number, _h: number, _format: number, _type: number, row: Uint8Array) => row.fill(255),
+  } as unknown as WebGL2RenderingContext;
+  const session = await createCubismRuntime(sdk, 'test-shaders').load(gl,
+    { ...pack, readAsset: path => assets.get(path) }, { ...variant, model: { ...variant.model, motions } }, new AbortController().signal);
+  const geometry = calculateModelGeometry({ w: 120, h: 120 }, pack.manifest.logicalSize, pack.manifest.anchor,
+    { x: 0, y: 0, scale: 1, facing: 1 })!;
+  return {
+    session, values, starts, finishTake: () => { if (last) available.delete(last); },
+    draw: (frame: Partial<Parameters<CubismSession['draw']>[3]> = {}) => session.draw(geometry, 120, 120, {
+      seconds: 0.5, dt: 0.1, look: { x: 0, y: 0 }, mouth: 0, sleep: false, still: false, ...frame,
+    }),
+  };
+}
+
 describe('Cubism renderer', () => {
   it('draws an isolated surface and advances look, lip-sync, reduced motion and actions', async () => {
     const { surface, gl } = canvas();
@@ -114,6 +202,7 @@ describe('Cubism renderer', () => {
   it('uses bounded parameter feedback when an authored tap is absent', async () => {
     const { surface } = canvas();
     const { load, session } = mockRuntime();
+    session.play.mockReturnValue(1);
     const renderer = new CubismRenderer({ load }, vi.fn());
     await renderer.init(surface, profile);
     renderer.resize(100, 120, 1);
@@ -124,53 +213,116 @@ describe('Cubism renderer', () => {
     renderer.tick(0.20);
     await expect(action).resolves.toEqual({ requestId: 'tap', status: 'completed' });
     expect(session.draw.mock.lastCall?.[3]?.tap).toBeUndefined();
+    renderer.setQuality({ ...profile, maxFps: 15 });
+    expect(session.play.mock.calls).toEqual([['idle', true]]);
     renderer.destroy();
   });
 
-  it('applies mouse gaze over an authored idle pose and fades tap changes back to it', async () => {
-    const ids = ['ParamAngleX', 'ParamAngleY', 'ParamAngleZ', 'ParamEyeBallX', 'ParamBodyAngleX', 'ParamMouthForm'];
-    const values = ids.map(() => 0);
-    const noop = () => {};
-    const model = {
-      getModel: () => ({ canvasinfo: { CanvasWidth: 4, CanvasHeight: 4, PixelsPerUnit: 1 }, parameters: { ids } }),
-      getParameterCount: () => ids.length, getParameterValueByIndex: (index: number) => values[index]!,
-      getParameterMinimumValue: () => -30, getParameterMaximumValue: () => 30,
-      getDrawableCount: () => 1, getDrawableVertexCount: () => 3,
-      setParameterValueByIndex: (index: number, value: number) => { values[index] = value; },
-      loadParameters: () => { values.fill(0); }, saveParameters: noop, update: noop,
+  it('allows an authored wake to finish even while the underlying activity still says sleep', async () => {
+    const { surface } = canvas();
+    const { load, session } = mockRuntime();
+    const sleepPack = { ...pack, manifest: { ...pack.manifest, actions: {
+      ...pack.manifest.actions, sleep: { live2d: 'sleep' }, wake: { live2d: 'wake' },
+    } } };
+    const renderer = new CubismRenderer({ load }, vi.fn());
+    await renderer.init(surface, profile);
+    renderer.resize(100, 120, 1);
+    await renderer.loadPack(sleepPack, new AbortController().signal);
+    const tap = renderer.play({ requestId: 'tap', semanticId: 'tap.head', loop: false, priority: 1, blendMs: 0 });
+    renderer.setBaseAction('sleep');
+    await expect(tap).resolves.toMatchObject({ status: 'interrupted' });
+    renderer.setLook(1, 1);
+    renderer.tick(0.1);
+    expect(session.draw.mock.lastCall?.[3]).toMatchObject({ sleep: true, look: { x: 0, y: 0 } });
+    const wake = renderer.play({ requestId: 'wake', semanticId: 'wake', loop: false, priority: 10, blendMs: 0 });
+    renderer.tick(0.1);
+    await expect(renderer.play({ requestId: 'low', semanticId: 'tap.head', loop: false, priority: 1, blendMs: 0 }))
+      .resolves.toMatchObject({ status: 'interrupted' });
+    expect(session.draw.mock.lastCall?.[3]?.sleep).toBe(false);
+    renderer.tick(0.25);
+    await expect(wake).resolves.toMatchObject({ status: 'completed' });
+    expect(session.play).toHaveBeenLastCalledWith('sleep', true);
+    expect(session.draw.mock.lastCall?.[3]?.sleep).toBe(true);
+    renderer.destroy();
+  });
+
+  it('shuffles every idle take, avoids repeats between bags and stops cycling on an override', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const idle = ['a', 'b', 'c', 'd'];
+      const { session, starts, finishTake, draw } = await createTestSession({
+        idle: idle.map(name => ({ name })), tap: [{ name: 'tap-a' }, { name: 'tap-b' }],
+        sleep: [{ name: 'sleep' }],
+      });
+      expect(session.play('idle', true)).toBe(0.6);
+      draw();
+      for (let i = 1; i < 8; i++) { finishTake(); draw(); }
+      const choices = starts.map(take => take.name);
+      expect(choices.slice(0, 4).sort()).toEqual(idle);
+      expect(choices.slice(4, 8).sort()).toEqual(idle);
+      expect(choices[3]).not.toBe(choices[4]);
+      expect(starts.every(take => !take.loop)).toBe(true);
+
+      session.play('tap', false);
+      finishTake();
+      draw();
+      expect(starts).toHaveLength(9);
+      session.play('tap', false);
+      expect(starts[8]?.name).not.toBe(starts[9]?.name);
+      session.play('sleep', true);
+      draw();
+      expect(starts.at(-1)).toMatchObject({ name: 'sleep', loop: true });
+      session.stopMotions();
+      draw();
+      expect(starts).toHaveLength(11);
+      session.destroy();
+    } finally { random.mockRestore(); }
+  });
+
+  it('skips an unusable take and keeps the remaining single take looping', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const { session, starts, draw } = await createTestSession({ idle: [
+        { name: 'broken', unusable: true }, { name: 'working' },
+      ] });
+      expect(session.play('idle', true)).toBe(0.6);
+      draw();
+      expect(starts).toEqual([expect.objectContaining({ name: 'working', loop: true })]);
+      session.destroy();
+    } finally { random.mockRestore(); }
+  });
+
+  it('layers gaze and tap over the keyed pose while preserving authored eyes, breath and mouth', async () => {
+    const defaults = {
+      ParamAngleX: 0, ParamAngleY: 0, ParamAngleZ: 0, ParamEyeBallX: 0, ParamBodyAngleX: 0,
+      ParamMouthForm: 0, ParamBreath: 0.5, ParamEyeLOpen: 1, ParamEyeROpen: 1, ParamMouthOpenY: 0,
     };
-    const sdk: CubismSdkBindings = {
-      framework: { isStarted: () => true, isInitialized: () => true, startUp: () => true, initialize: noop },
-      moc: { create: () => ({ createModel: () => model, deleteModel: noop, release: noop }) },
-      Renderer: class {
-        initialize = noop; startUp = noop; bindTexture = noop; setIsPremultipliedAlpha = noop;
-        setRenderTargetSize = noop; setMvpMatrix = noop; setRenderState = noop; loadShaders = noop;
-        drawModel = noop; release = noop;
-      },
-      Matrix: class { getArray = () => new Float32Array(16); },
-      shaders: { getInstance: () => ({ getShader: () => ({ _isShaderLoaded: true, release: noop }), _shaderMap: new Map() }) },
-      physics: { create: () => null }, pose: { create: () => null }, motion: { create: () => null },
-      MotionManager: class {
-        startMotionPriority = noop;
-        updateMotion = () => { values[0] = 6; values[1] = 4; values[4] = 1; return true; };
-        stopAllMotions = noop; release = noop;
-      },
-      expression: { create: () => null },
-      ExpressionManager: class { startMotion = noop; updateMotion = () => false; stopAllMotions = noop; release = noop; },
+    const keyedPose = {
+      ParamAngleX: 6, ParamAngleY: 4, ParamEyeBallX: 0.2, ParamBodyAngleX: 1,
+      ParamBreath: 0.25, ParamEyeLOpen: 0.4, ParamMouthOpenY: 0.55,
     };
-    const gl = {
-      isContextLost: () => false, bindFramebuffer: noop, viewport: noop, clearColor: noop, clear: noop,
-      readPixels: (_x: number, _y: number, _w: number, _h: number, _format: number, _type: number, row: Uint8Array) => row.fill(255),
-    } as unknown as WebGL2RenderingContext;
-    const session = await createCubismRuntime(sdk, 'test-shaders').load(gl,
-      { ...pack, readAsset: () => new Uint8Array(64) }, variant, new AbortController().signal);
-    const geometry = calculateModelGeometry({ w: 120, h: 120 }, pack.manifest.logicalSize, pack.manifest.anchor,
-      { x: 0, y: 0, scale: 1, facing: 1 })!;
-    const frame = { seconds: 0.5, dt: 0.1, look: { x: 0.5, y: -0.25 }, mouth: 0, sleep: false, still: false };
-    session.draw(geometry, 120, 120, { ...frame, tap: { area: 'body', strength: 0.5 } });
-    expect(values).toEqual([15, 1, -2.5, 0.5, 4, 0.325]);
-    session.draw(geometry, 120, 120, { ...frame, look: { x: 0, y: 0 } });
-    expect(values).toEqual([6, 4, 0, 0, 1, 0]);
+    const { session, values, starts, draw } = await createTestSession({
+      idle: [{ name: 'idle', values: keyedPose, curves: Object.keys(keyedPose).map(Id => ({ Target: 'Parameter', Id })) }],
+      blink: [{ name: 'blink', values: { ParamEyeLOpen: 0.25, ParamEyeROpen: 0.3 }, curves: [{ Target: 'Model', Id: 'EyeBlink' }] }],
+    }, defaults);
+    session.play('idle', true);
+    expect(starts[0]).toMatchObject({ eyeEffects: ['ParamEyeLOpen', 'ParamEyeROpen'], lipEffects: ['ParamMouthOpenY'] });
+    draw({ look: { x: 0.5, y: -0.25 }, tap: { area: 'body', strength: 0.5 } });
+    expect(values).toEqual({ ...defaults, ...keyedPose, ParamAngleX: 11, ParamAngleY: 2.25, ParamAngleZ: -2.5,
+      ParamEyeBallX: 0.5, ParamBodyAngleX: 4, ParamMouthForm: 0.325 });
+    draw({ mouth: 0.2 });
+    expect(values).toEqual({ ...defaults, ...keyedPose });
+    draw({ mouth: 0.8 });
+    expect(values.ParamMouthOpenY).toBe(0.8);
+    draw({ sleep: true, look: { x: 1, y: 1 } });
+    expect(values).toEqual({ ...defaults, ...keyedPose, ParamEyeROpen: 0 });
+    session.stopMotions();
+    session.play('blink', false);
+    draw();
+    expect(values).toMatchObject({ ParamEyeLOpen: 0.25, ParamEyeROpen: 0.3 });
+    session.stopMotions();
+    draw({ still: true, mouth: 1 });
+    expect(values).toEqual(defaults);
     session.destroy();
   });
 

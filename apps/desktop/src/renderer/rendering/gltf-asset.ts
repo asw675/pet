@@ -1,0 +1,150 @@
+import {
+  ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter,
+  LoadingManager, Mesh, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
+  NearestMipmapNearestFilter, RepeatWrapping, SkinnedMesh, Texture,
+  type BufferGeometry, type Group, type Material, type Skeleton,
+} from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+interface TextureDef { source?: number; sampler?: number }
+interface ImageDef { bufferView?: number; mimeType?: string; uri?: string }
+interface SamplerDef { magFilter?: number; minFilter?: number; wrapS?: number; wrapT?: number }
+
+const magFilter = { 9728: NearestFilter, 9729: LinearFilter } as const;
+const minFilter = { ...magFilter, 9984: NearestMipmapNearestFilter, 9985: LinearMipmapNearestFilter,
+  9986: NearestMipmapLinearFilter, 9987: LinearMipmapLinearFilter } as const;
+const wrapping = { 33071: ClampToEdgeWrapping, 33648: MirroredRepeatWrapping, 10497: RepeatWrapping } as const;
+
+function choice<T extends number>(choices: Readonly<Record<number, T>>, key: number | undefined, fallback: T): T {
+  return key === undefined ? fallback : choices[key] ?? fallback;
+}
+
+async function decodeTexture(buffer: ArrayBuffer): Promise<ImageBitmap> {
+  const header = new DataView(buffer);
+  if (buffer.byteLength < 33 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a
+    || header.getUint32(12) !== 0x49484452) throw new Error('GLB image is not a PNG');
+  const width = header.getUint32(16), height = header.getUint32(20);
+  if (width < 1 || height < 1 || width > 2048 || height > 2048) throw new RangeError('GLB PNG dimensions exceed limits');
+  // The pet runs in a small viewport. Cap the uploaded texture while retaining the original GLB.
+  const scale = Math.min(1, 1024 / Math.max(width, height));
+  return createImageBitmap(new Blob([buffer], { type: 'image/png' }), {
+    imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+    ...(scale < 1 ? {
+      resizeWidth: Math.max(1, Math.round(width * scale)), resizeHeight: Math.max(1, Math.round(height * scale)),
+      resizeQuality: 'high' as const,
+    } : {}),
+  });
+}
+
+function disposeModel(model: Group): void {
+  const geometries = new Set<BufferGeometry>();
+  const materials = new Set<Material>();
+  const textures = new Set<Texture>();
+  const skeletons = new Set<Skeleton>();
+  model.traverse(object => {
+    if (!(object instanceof Mesh)) return;
+    geometries.add(object.geometry);
+    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+      if (materials.has(material)) continue;
+      materials.add(material);
+      for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value);
+    }
+    if (object instanceof SkinnedMesh) skeletons.add(object.skeleton);
+  });
+  for (const value of textures) value.dispose();
+  for (const value of materials) value.dispose();
+  for (const value of geometries) value.dispose();
+  for (const value of skeletons) value.dispose();
+}
+
+export interface GltfAsset { readonly model: Group; dispose(): void }
+
+/** Decode verified, self-contained GLB data in the renderer without loading any URL. */
+export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): Promise<GltfAsset> {
+  signal.throwIfAborted();
+  const manager = new LoadingManager();
+  manager.setURLModifier(() => { throw new Error('GLB external resources are disabled'); });
+  const loader = new GLTFLoader(manager);
+  const images = new Map<number, Promise<ImageBitmap>>();
+  const bitmaps = new Set<ImageBitmap>();
+  const textures = new Set<Texture>();
+  let model: Group | undefined;
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    if (model) disposeModel(model);
+    else for (const texture of textures) texture.dispose();
+    for (const bitmap of bitmaps) bitmap.close();
+    images.clear();
+    bitmaps.clear();
+    textures.clear();
+  };
+  loader.register(parser => ({
+    name: 'pet-desktop-embedded-png',
+    async loadTexture(index: number): Promise<Texture> {
+      signal.throwIfAborted();
+      const json = parser.json as { textures?: TextureDef[]; images?: ImageDef[]; samplers?: SamplerDef[] };
+      const settings = json.textures?.[index];
+      const imageIndex = settings?.source;
+      const image = imageIndex === undefined ? undefined : json.images?.[imageIndex];
+      if (imageIndex === undefined || image?.bufferView === undefined || image.uri !== undefined || image.mimeType !== 'image/png') {
+        throw new Error('GLB requires an embedded PNG');
+      }
+      let cached = images.get(imageIndex);
+      if (!cached) {
+        cached = (parser.getDependency('bufferView', image.bufferView) as Promise<ArrayBuffer>)
+          .then(async bytes => {
+            signal.throwIfAborted();
+            const bitmap = await decodeTexture(bytes);
+            if (signal.aborted || disposed) {
+              bitmap.close();
+              throw new Error('GLB texture decode was aborted');
+            }
+            bitmaps.add(bitmap);
+            return bitmap;
+          });
+        images.set(imageIndex, cached);
+      }
+      const bitmap = await cached;
+      signal.throwIfAborted();
+      if (disposed) throw new Error('GLB textures were disposed');
+      const texture = new Texture(bitmap);
+      textures.add(texture);
+      const sampler = settings?.sampler === undefined ? undefined : json.samplers?.[settings.sampler];
+      texture.flipY = false;
+      texture.magFilter = choice(magFilter, sampler?.magFilter, LinearFilter);
+      texture.minFilter = choice(minFilter, sampler?.minFilter, LinearMipmapLinearFilter);
+      texture.wrapS = choice(wrapping, sampler?.wrapS, RepeatWrapping);
+      texture.wrapT = choice(wrapping, sampler?.wrapT, RepeatWrapping);
+      texture.generateMipmaps = texture.minFilter !== LinearFilter && texture.minFilter !== NearestFilter;
+      texture.needsUpdate = true;
+      parser.associations.set(texture, { textures: index });
+      return texture;
+    },
+  }));
+  let cancel: (() => void) | undefined;
+  try {
+    const parsing = loader.parseAsync(buffer, '').then(gltf => {
+      if (disposed) {
+        disposeModel(gltf.scene);
+        throw new Error('GLB loading was aborted');
+      }
+      model = gltf.scene;
+      return model;
+    });
+    const aborted = new Promise<never>((_resolve, reject) => {
+      cancel = () => reject(signal.reason);
+      signal.addEventListener('abort', cancel, { once: true });
+      if (signal.aborted) cancel();
+    });
+    model = await Promise.race([parsing, aborted]);
+    signal.throwIfAborted();
+    return { model, dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  } finally {
+    if (cancel) signal.removeEventListener('abort', cancel);
+  }
+}

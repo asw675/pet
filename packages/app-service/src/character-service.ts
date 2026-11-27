@@ -17,14 +17,14 @@ export function createCharacterPet(definition: CharacterDefinition, petId: strin
   };
 }
 
-/** Fixed original starter instance IDs and defaults, only for an empty save. */
+/** Fixed starter instance IDs and defaults, only for an empty save. */
 export function createStarterPets(): PetRecord[] {
-  const star = findCharacterDefinition('star-singer');
-  const fluffy = findCharacterDefinition('fluffy-ranger');
-  if (!star || !fluffy || star.unlock.kind !== 'STARTER' || fluffy.unlock.kind !== 'STARTER') {
+  const island = findCharacterDefinition('aegir-island');
+  const dorm = findCharacterDefinition('aegir-dorm');
+  if (!island || !dorm || island.unlock.kind !== 'STARTER' || dorm.unlock.kind !== 'STARTER') {
     throw new Error('Starter catalog definitions are missing');
   }
-  return [createCharacterPet(star, 'pet-1', 'VISIBLE'), createCharacterPet(fluffy, 'pet-2', 'HIDDEN')];
+  return [createCharacterPet(island, 'pet-1', 'VISIBLE'), createCharacterPet(dorm, 'pet-2', 'HIDDEN')];
 }
 
 /** Eligibility is derived from the current authoritative transaction, not from

@@ -26,7 +26,7 @@ export function freezeTripCgAssets(pet: PetRecord, snapshot: TripSnapshot): Trip
   if (snapshot.petId !== pet.petId) throw new Error('Trip CG identity does not match pet');
   const pins = new Map<string, TripCgAssetPin>();
   for (const node of snapshot.nodes) {
-    if (node.kind !== 'EVENT') continue;
+    if (node.kind !== 'EVENT' || node.cgId === null) continue;
     const previous = pins.get(node.cgId);
     if (previous) {
       // The V1 ledger can represent each CG/variant once per trip; it must not
@@ -120,8 +120,8 @@ export function findAnyCgUnlock(tx: AppTransaction, petId: string, cgId: string,
 
 function rowKey(row: { cgId: string; variant: string }): string { return JSON.stringify([row.cgId, row.variant]); }
 
-function matches(row: GalleryRow, query: GalleryQuery): boolean {
-  if (query.characterId !== undefined && row.characterId !== query.characterId) return false;
+function matches(pet: PetRecord, row: GalleryRow, query: GalleryQuery): boolean {
+  if (query.characterId !== undefined && pet.characterId !== query.characterId && row.characterId !== query.characterId) return false;
   if (query.routeId !== undefined && row.routeId !== query.routeId) return false;
   if (query.eventDefId !== undefined && row.eventDefId !== query.eventDefId) return false;
   if (query.rarity !== undefined && row.rarity !== query.rarity) return false;
@@ -156,7 +156,7 @@ export function projectGallery(tx: AppTransaction, query: GalleryQuery, revision
         ?? findBuiltinEventCg(pet.characterId, entry.cgId, entry.variant);
       if (latest) byUnlockKey.set(rowKey(entry), lockedRow(pet, latest));
     }
-    for (const row of byUnlockKey.values()) if (matches(row, query)) rows.push(row);
+    for (const row of byUnlockKey.values()) if (matches(pet, row, query)) rows.push(row);
   }
   // The primary pet, acquisition timestamps and favorites cannot shift rows
   // within the same filter. Consumers can restart paging on revision changes.

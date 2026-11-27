@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { loadBuiltinPack } from '../src/renderer/asset-packs/builtin-registry';
+import { makeSpriteTestPack } from './fixtures/sprite-pack';
 import type { ResolvedPack } from '../src/shared/resolve-character-pack';
 import { CanvasRenderer, type BitmapDecoder } from '../src/renderer/rendering/canvas-renderer';
 import type { ActionRequest, RenderProfile } from '../src/renderer/rendering/contract';
@@ -9,7 +9,7 @@ const profile: RenderProfile = { maxFps: 30, resolutionScale: 1, reducedMotion: 
 let fluffy: ResolvedPack;
 let nova: ResolvedPack;
 beforeAll(async () => {
-  [fluffy, nova] = await Promise.all([loadBuiltinPack('fluffy-ranger'), loadBuiltinPack('nova')]);
+  [fluffy, nova] = await Promise.all([makeSpriteTestPack('fluffy-ranger'), makeSpriteTestPack('nova')]);
 });
 
 function mockBitmap(w: number, h: number) {
@@ -104,7 +104,7 @@ describe('Canvas2D verified sprite fallback adapter', () => {
     renderer.setMouth({ generation: 3, atMs: 60, open: .9 }); expect(context.drawImage.mock.lastCall?.[3]).toBe(128);
     renderer.destroy();
   });
-  it('decodes the built-in atlas and actually draws changing source rects with frame durations', async () => {
+  it('decodes a verified atlas and draws changing source rects with frame durations', async () => {
     const { decode, images } = decoder();
     const { renderer, context } = await setup(decode);
     await renderer.loadPack(fluffy, signal());

@@ -18,7 +18,7 @@ export interface PixiRendererOptions {
 }
 interface Active {
   pack: ResolvedPack;
-  variant: Exclude<ResolvedPackVariant, { renderer: 'cubism' }>;
+  variant: Extract<ResolvedPackVariant, { renderer: 'sprite' | 'static' }>;
   bitmap: ImageBitmap;
   resource: PixiAtlasResource;
   actions: ActionController;

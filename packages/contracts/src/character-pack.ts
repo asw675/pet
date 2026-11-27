@@ -5,6 +5,7 @@ export const CHARACTER_PACK_SCHEMA_VERSION = 1 as const;
 
 export const characterPackLimits = Object.freeze({
   fileBytes: 16 * 1024 * 1024,
+  glbBytes: 24 * 1024 * 1024,
   packBytes: 64 * 1024 * 1024,
   files: 256,
   textureEdge: 2048,
@@ -44,7 +45,7 @@ function rejectPrototypeKeys(input: unknown): unknown {
 // Paths are canonical and portable across case-insensitive Windows file systems.
 // Neither resource URLs nor arbitrary downloadable/executable formats are data paths.
 // Reserved future model extensions do not imply an installed model adapter.
-const resourceExtensions = new Set(['png', 'webp', 'json', 'moc3', 'vrm', 'skel', 'atlas']);
+const resourceExtensions = new Set(['png', 'webp', 'json', 'moc3', 'glb', 'vrm', 'skel', 'atlas']);
 const deviceName = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/u;
 export const assetPathSchema = z.string().min(8).max(240)
   .regex(/^assets\/(?:[a-z0-9][a-z0-9._-]{0,63}\/)*[a-z0-9][a-z0-9._-]{0,63}$/u)
@@ -69,7 +70,7 @@ const displayNameSchema = z.object({ 'zh-CN': labelSchema }).catchall(labelSchem
   }
 });
 
-export const characterRendererSchema = z.enum(['sprite', 'static', 'cubism', 'vrm', 'spine']);
+export const characterRendererSchema = z.enum(['sprite', 'static', 'cubism', 'gltf', 'vrm', 'spine']);
 export type CharacterRenderer = z.infer<typeof characterRendererSchema>;
 
 const variantSchema = z.strictObject({
@@ -81,6 +82,7 @@ const variantSchema = z.strictObject({
     sprite: /\.json$/u,
     static: /\.(?:png|webp)$/u,
     cubism: /\.model3\.json$/u,
+    gltf: /\.glb$/u,
     vrm: /\.vrm$/u,
     spine: /\.(?:json|skel)$/u,
   };
@@ -97,8 +99,12 @@ const textureDimensionSchema = z.number().int().min(1).max(characterPackLimits.t
 const dimensionsSchema = z.strictObject({ w: textureDimensionSchema, h: textureDimensionSchema });
 const declaredFileSchema = z.strictObject({
   path: assetPathSchema,
-  bytes: z.number().int().min(1).max(characterPackLimits.fileBytes),
+  bytes: z.number().int().min(1).max(characterPackLimits.glbBytes),
   sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+}).superRefine(({ path, bytes }, context) => {
+  if (!path.endsWith('.glb') && bytes > characterPackLimits.fileBytes) context.addIssue({
+    code: 'custom', path: ['bytes'], message: 'Asset byte budget exceeded',
+  });
 });
 const actionVariantMapSchema = z.record(assetIdSchema, assetIdSchema).refine(
   (map) => Object.keys(map).length > 0 && Object.keys(map).length <= 8,

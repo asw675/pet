@@ -1,18 +1,18 @@
-# 星咏 Cubism 桌宠预览
+# Cubism Web 本机外观预览
 
-桌宠接受包含 `cubism` 变体和静态保底图的资源包。Cubism Web 预览通过官方 Framework 渲染模型，接入呼吸、眨眼、窗口内跟视、语音口型和睡眠状态。有对应导出动作组时，桌宠会播放动作组中的第一个动作。
+桌宠接受包含 `cubism` 变体和静态保底图的资源包。Cubism Web 预览通过官方 Framework 渲染模型，接入呼吸、眨眼、窗口内跟视、语音口型和睡眠状态。同一动作组有多个动作时，桌宠会打乱顺序并避免连续重复。待机动作会自动轮换。跟视叠加到动作的头部角度上，语音可进一步张开动画中的嘴形。
 
-## 导出星咏
+## 准备资源包
 
-从 Cubism Editor 导出模型到 `work/live2d/export/star-singer`，并保留相对目录结构。入口文件是 `star-singer.model3.json`，同目录包含 `.moc3`，贴图使用 8 位 RGBA PNG，单张边长最多 2048 像素。需要物理、姿势、动作或表情时，把对应文件一起导出并在 `.model3.json` 引用。模型参数可使用 `ParamAngleX/Y/Z`、`ParamEyeLOpen`、`ParamEyeROpen`、`ParamEyeBallX/Y`、`ParamBreath` 和 `ParamMouthOpenY`。眼睛和口型也支持模型配置中声明的 `EyeBlink` 与 `LipSync` 参数组。[Cubism 官方模型读取文档](https://docs.live2d.com/en/cubism-sdk-manual/model-web/)
+从 Cubism Editor 导出 `.model3.json` 和同目录的 `.moc3`，保留贴图与动作的相对目录结构。贴图使用 8 位 RGBA PNG，单张边长最多 2048 像素。眼睛和口型支持模型配置中声明的 `EyeBlink` 与 `LipSync` 参数组。 [Cubism 官方模型读取文档](https://docs.live2d.com/en/cubism-sdk-manual/model-web/)
 
-在 `work/pet` 执行以下 PowerShell 命令。输出版本目录应为新目录。
+在项目根目录运行以下命令，为当前角色生成可选外观，输出目录须尚未存在。
 
 ```powershell
-node apps/desktop/scripts/prepare-cubism-pack.mjs '../live2d/export/star-singer/star-singer.model3.json' '../live2d/star-singer-1.2.0' 1.2.0
+node apps/desktop/scripts/prepare-cubism-pack.mjs '<model3.json>' '<new-pack-directory>' 1.2.0 aegir-island
 ```
 
-桌宠设置中的「导入资源包目录」可导入上面生成的版本目录。随后在星咏的资源包版本中选择 `1.2.0`。准备工具会复用星咏已有静态图和点击区域。模型导出图尺寸、裁切或站姿有差异时，请在 `manifest.json` 复核 `logicalSize`、`anchor` 和 `hitRegions`。
+桌宠设置中的「导入资源包目录」可导入生成的版本。准备工具会复用当前角色的静态图和点击区域。模型尺寸、裁切或站姿有差异时，请在 `manifest.json` 复核 `logicalSize`、`anchor` 和 `hitRegions`。内置角色更换与已移除的星咏预览包见 [埃吉尔 3D 桌宠](004j-aegir-desktop-3d.md)。
 
 ## 启用本机预览
 

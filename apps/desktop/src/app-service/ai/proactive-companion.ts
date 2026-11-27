@@ -9,9 +9,8 @@ import type { ProactiveNoticeReady, ProactiveRequest, ProactiveResult } from '..
 import type { AiControlService } from './ai-control-service';
 
 const phrases: Readonly<Record<string, Record<ProactiveTrigger, string>>> = {
-  'star-singer': { RETURNED: '我从旅途中回来了，等有空再一起看看记录吧。', LOW_ENERGY: '今天的星光有点远，我想先歇一会儿。', IDLE: '刚记下了一点星光。你有空的时候，我们再聊聊。' },
-  'fluffy-ranger': { RETURNED: '我回来啦！路上的见闻可以慢慢讲给你。', LOW_ENERGY: '有点困啦，让我先找个舒服的地方歇一会儿吧。', IDLE: '嗨！我就在这里，你忙完再来找我也行。' },
-  nova: { RETURNED: '行程已结束。回顾已保存在旅行报告中。', LOW_ENERGY: '当前精力偏低，建议留一点休息时间。', IDLE: '例行问候。你有空时可以和我聊聊。' },
+  'aegir-island': { RETURNED: '我回来了。一路上的见闻都记下来了，有空一起看看吧。', LOW_ENERGY: '海风有点凉，我想先歇一会儿。', IDLE: '我刚听了一会儿海浪。你有空的话，就来陪我聊聊吧。' },
+  'aegir-dorm': { RETURNED: '我到家了。等我坐下来，再慢慢讲给你听。', LOW_ENERGY: '我想眯一会儿，醒了再叫你。', IDLE: '我在这里。等你忙完，我们就聊一会儿。' },
 };
 
 type Source = { trigger: ProactiveTrigger; sourceKey: string; sourceAt: number };

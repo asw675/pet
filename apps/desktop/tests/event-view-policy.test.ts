@@ -3,7 +3,7 @@ import { appSnapshotSchema, domainCommandSchema, eventsIpcResultSchema } from '@
 import type { AppSnapshot, PetSnapshot } from '@pet-desktop/contracts';
 import { eventOccurrenceViewSchema, eventPageSchema } from '@pet-desktop/contracts/events';
 import type { EventListQuery, EventOccurrenceView, EventPage, EventReward } from '@pet-desktop/contracts/events';
-import { EVENT_CATALOG } from '@pet-desktop/domain/event-catalog';
+import { eventCatalogForPet } from '@pet-desktop/domain/event-catalog';
 import { resolveEventOccurrence, selectEvent } from '@pet-desktop/domain/event-engine';
 import type { EventTrigger, FrozenEventOccurrence } from '@pet-desktop/domain/event-engine';
 import {
@@ -18,18 +18,18 @@ const pet = (petId: string, characterId: string, nickname: string, edits: Partia
   petId, characterId, nickname, level: 2, xp: 100, revision: 3, presence: 'HOME', activity: 'IDLE', mood: 'CALM',
   healthStatus: 'NORMAL', visibility: petId === 'star' ? 'VISIBLE' : 'HIDDEN', moodScore: 95, healthPoints: 100, energy: 75, bond: 20, ...edits,
 });
-const star = pet('star', 'star-singer', '星咏');
-const ranger = pet('ranger', 'fluffy-ranger', '绒绒', { presence: 'AWAY', activity: null, trip: {
+const star = pet('star', 'aegir-island', '埃吉尔·岛屿');
+const ranger = pet('ranger', 'aegir-dorm', '埃吉尔·宿舍', { presence: 'AWAY', activity: null, trip: {
   tripId: 'current-trip', routeId: 'mist-forest', status: 'TRAVELING', expectedReturnAt: NOW + 3_600_000,
 } });
-const nova = pet('nova', 'nova', '诺瓦');
+const nova = pet('nova', 'aegir-island', '旧旅伴');
 const snapshot = appSnapshotSchema.parse({ revision: 9, walletCoins: 20, primaryPetId: star.petId,
   doNotDisturb: false, pausedRender: false, pets: [star, ranger, nova] });
 const query: EventListQuery = { filter: 'PENDING', offset: 0, limit: 2 };
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-function occurrence(character: PetSnapshot, trigger: EventTrigger, at: number): FrozenEventOccurrence {
-  const outcome = selectEvent(EVENT_CATALOG, { trigger, triggerKey: `${character.petId}:${trigger}:test`,
+function occurrence(character: PetSnapshot, trigger: EventTrigger, at: number, legacyCharacterId?: string): FrozenEventOccurrence {
+  const outcome = selectEvent(eventCatalogForPet(legacyCharacterId), { trigger, triggerKey: `${character.petId}:${trigger}:test`,
     occurrenceId: `occ-${character.petId}-${trigger}`, seed: 8, at, chanceBps: 10000, history: [],
     context: { petId: character.petId, characterId: character.characterId, presence: 'HOME',
       level: character.level, bond10: character.bond * 10,
@@ -65,7 +65,7 @@ function settled(frozen: FrozenEventOccurrence, kind: 'CHOICE' | 'EXPIRE' | 'AUT
 }
 const starStory = occurrence(star, 'HOME_DAILY', NOW - 1000);
 const rangerStory = occurrence(ranger, 'TRIP_RETURNED', NOW - 100);
-const novaStory = occurrence(nova, 'TRIP_RETURNED', NOW - 2100);
+const novaStory = occurrence(nova, 'TRIP_RETURNED', NOW - 2100, 'nova');
 const r = pending(rangerStory), s = pending(starStory);
 const page = eventPageSchema.parse({ revision: snapshot.revision, petId: null, filter: 'PENDING', offset: 0, limit: 2,
   pendingTotal: 2, total: 2, rows: [r, s] });
@@ -91,7 +91,7 @@ describe('authoritative event list and revision scope', () => {
     expect(snapshot.pets[1]!.trip?.tripId).toBe('current-trip');
     expect(s.choices.every(choice => Object.keys(choice).sort().join(',') === 'choiceId,label')).toBe(true);
     expect(s.rewards).toEqual([]);
-    expect(r.artState).toBe('LOCKED');
+    expect(r.artState).toBe('NONE');
   });
   it('uses the actual event IPC payload with the same source revision and identities', () => {
     expect(eventsIpcResultSchema.safeParse({ schemaVersion: 1, ok: true, requestId: 'req', snapshot, events: page }).success).toBe(true);
@@ -190,7 +190,7 @@ describe('explicit choice confirmation', () => {
   });
   it('rejects missing pet, mismatched character or unknown occurrence/choice', () => {
     for (const source of [{ ...snapshot, pets: [ranger, nova] },
-      { ...snapshot, pets: [{ ...star, characterId: 'nova' }, ranger, nova] }]) {
+      { ...snapshot, pets: [{ ...star, characterId: 'aegir-dorm' }, ranger, nova] }]) {
       expect(create({ ...stamp, snapshot: source }, s, starChoice, GEN, source)).toBeUndefined();
     }
     expect(create(stamp, { ...s, occurrenceId: 'other-occurrence' })).toBeUndefined();

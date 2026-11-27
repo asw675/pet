@@ -38,7 +38,7 @@ function toggleVisibility() {
 
 <template>
   <article class="pet-card panel" :class="{ featured, 'pet-card-primary': primary }">
-    <div class="pet-card-art" :class="{ 'art-fluffy': pet.characterId === 'fluffy-ranger', 'art-away': pet.presence !== 'HOME' }">
+    <div class="pet-card-art" :class="{ 'art-dorm': pet.characterId === 'aegir-dorm', 'art-away': pet.presence !== 'HOME' }">
       <span class="art-stars" aria-hidden="true">✧　⋆　✧</span>
       <span v-if="primary" class="primary-badge"><Icon name="spark" />主宠</span>
       <div class="portrait-frame" aria-hidden="true">

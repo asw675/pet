@@ -12,7 +12,7 @@ interface Override {
   readonly request: ActionRequest;
   readonly end: number;
   readonly finish: (value: ActionResult) => void;
-  readonly tap?: { readonly area: 'head' | 'body'; readonly start: number };
+  readonly tap?: { readonly area: 'head' | 'body'; readonly start: number; readonly base: string };
 }
 
 /** One canvas/context is owned by one independent, cancelable Cubism slot. */
@@ -73,8 +73,9 @@ export class CubismRenderer implements VisualRenderer {
       if (this.destroyed || this.lost || this.pending !== job) throw new Error('Cubism load superseded');
       this.active = { pack, variant, session };
       this.time = 0;
-      this.look = { x: 0, y: 0 };
+      this.resetLook();
       this.mouth = undefined;
+      this.mouthGeneration = -1;
       this.startBase();
       this.draw(0);
       if (!this.frame) throw new Error('Cubism first frame unavailable');
@@ -95,12 +96,13 @@ export class CubismRenderer implements VisualRenderer {
   }
   setPose(pose: RenderPose): void { this.pose = { ...pose }; this.refresh(); }
   setLook(x: number, y: number): void {
+    if (this.paused || this.profile.reducedMotion || this.base === 'drag' || isResting(this.base)) return;
     if (Number.isFinite(x) && Number.isFinite(y)) this.lookTarget = { x: clampLook(x), y: clampLook(y) };
   }
   setBaseAction(semanticId: string): void {
     if (this.base === semanticId) return;
     this.base = semanticId;
-    if (semanticId === 'drag') {
+    if (semanticId === 'drag' || isResting(semanticId)) {
       this.resetLook();
       this.finish('interrupted');
     }
@@ -122,13 +124,16 @@ export class CubismRenderer implements VisualRenderer {
   setQuality(profile: RenderProfile): void {
     if (this.profile.reducedMotion === profile.reducedMotion && this.profile.maxFps === profile.maxFps
       && this.profile.resolutionScale === profile.resolutionScale) return;
+    const motionChanged = this.profile.reducedMotion !== profile.reducedMotion;
     this.profile = { ...profile };
-    if (profile.reducedMotion) {
-      this.finish('interrupted');
-      this.active?.session.stopMotions();
-      this.clearMouth();
+    if (motionChanged) {
+      if (profile.reducedMotion) {
+        this.finish('interrupted');
+        this.active?.session.stopMotions();
+        this.resetLook();
+        this.mouth = undefined;
+      } else this.startBase();
     }
-    else if (!this.override) this.startBase();
     this.refresh();
   }
   setPaused(paused: boolean): void {
@@ -142,10 +147,10 @@ export class CubismRenderer implements VisualRenderer {
   play(request: ActionRequest): Promise<ActionResult> {
     const reply = (status: ActionResult['status']) => Promise.resolve({ requestId: request.requestId, status });
     if (!this.active || this.destroyed || this.lost || this.paused) return reply('failed');
-    if (this.profile.reducedMotion || this.override && request.priority < this.override.request.priority) return reply('interrupted');
+    if (this.profile.reducedMotion || this.base === 'drag' || this.override && request.priority < this.override.request.priority) return reply('interrupted');
     const duration = this.playSemantic(request.semanticId, request.loop);
     const area = request.semanticId === 'tap.head' ? 'head' : request.semanticId === 'tap.body' ? 'body' : undefined;
-    const tap: Override['tap'] = duration === null && !request.loop && area ? { area, start: this.time } : undefined;
+    const tap: Override['tap'] = duration === null && !request.loop && area ? { area, start: this.time, base: this.base } : undefined;
     if (duration === null && !tap) return reply('unsupported');
     const restoreBase = tap && this.override && !this.override.tap;
     this.finish('interrupted');
@@ -160,7 +165,11 @@ export class CubismRenderer implements VisualRenderer {
     const response = Math.min(1, dt * 8);
     this.look.x += (this.lookTarget.x - this.look.x) * response;
     this.look.y += (this.lookTarget.y - this.look.y) * response;
-    if (this.override && this.time >= this.override.end) { this.finish('completed'); this.startBase(); }
+    if (this.override && this.time >= this.override.end) {
+      const { tap } = this.override;
+      this.finish('completed');
+      if (!tap || tap.base !== this.base) this.startBase();
+    }
     this.refresh(dt);
   }
   hitTest(x: number, y: number): HitRegion | null {
@@ -235,7 +244,7 @@ export class CubismRenderer implements VisualRenderer {
     active.session.draw(geometry, size.w, size.h, { seconds: this.time, dt,
       look: this.look, still: this.profile.reducedMotion,
       mouth: !this.paused && this.mouth && this.time < this.mouthUntil ? this.mouth.open : 0,
-      sleep: this.base === 'sleep',
+      sleep: isResting(this.base) && this.override?.request.semanticId !== 'wake',
       ...(tap ? { tap: { area: tap.area, strength: Math.sin(Math.PI * (this.time - tap.start) / tapDuration) } } : {}),
     });
     this.frame = true;
@@ -248,3 +257,4 @@ export class CubismRenderer implements VisualRenderer {
 }
 
 function clampLook(value: number) { return Math.max(-1, Math.min(1, value)); }
+function isResting(semanticId: string) { return semanticId === 'sleep' || semanticId === 'rest'; }

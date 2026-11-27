@@ -18,14 +18,14 @@ const legacyJson = '{"routeId":"morning-dew-meadow","contentVersion":1,"returnDu
 
 describe('versioned V1 route catalog', () => {
   it('exposes the three intended regions, metadata and exact entry costs', () => {
-    expect(ROUTE_CATALOG_VERSION).toBe(1);
+    expect(ROUTE_CATALOG_VERSION).toBe(2);
     expect(ROUTE_CATALOG.map((entry) => ({
       id: entry.routeId, version: entry.contentVersion, title: entry.title,
       min: entry.minLevel, recommendedMax: entry.recommendedMaxLevel,
       cost10: entry.energyCost10, risk: entry.risk, minutes: entry.durationMs / MINUTE,
       supplies: entry.requiredSupplies,
     }))).toEqual([
-      { id: 'morning-dew-meadow', version: 1, title: '晨露草原', min: 1, recommendedMax: 4, cost10: 150,
+      { id: 'morning-dew-meadow', version: 2, title: '晨露草原', min: 1, recommendedMax: 4, cost10: 150,
         risk: 'LOW', minutes: 15, supplies: [] },
       { id: 'mist-forest', version: 1, title: '迷雾森林', min: 4, recommendedMax: 9, cost10: 300,
         risk: 'MEDIUM', minutes: 60, supplies: [{ itemId: 'ration', quantity: 1 }] },
@@ -34,8 +34,10 @@ describe('versioned V1 route catalog', () => {
     ]);
   });
 
-  it('references the exact existing meadow object and source JSON, not a modified duplicate', () => {
-    expect(findRouteDefinition('morning-dew-meadow')).toBe(DEMO_ROUTE);
+  it('retains the exact historical meadow and departs on the current art-free revision', () => {
+    const active = findRouteDefinition('morning-dew-meadow')!;
+    expect(active.contentVersion).toBe(2);
+    expect(active.nodes.at(-1)).toMatchObject({ kind: 'EVENT', cgId: null, chanceBps: 0 });
     expect(findRouteCatalogEntry('morning-dew-meadow', 1)?.route).toBe(DEMO_ROUTE);
     expect(JSON.stringify(DEMO_ROUTE)).toBe(legacyJson);
     expect(JSON.stringify(findRouteDefinition('morning-dew-meadow', 1))).toBe(legacyJson);
@@ -56,7 +58,7 @@ describe('versioned V1 route catalog', () => {
       { itemId: 'slime-gel', quantity: 1 }], cgIds: ['morning-dew'] });
   });
 
-  it.each(['morning-dew-meadow', 'mist-forest', 'starfall-ruins'])('resolves %s latest and exact v1 without fallback to another revision', (id) => {
+  it.each(['mist-forest', 'starfall-ruins'])('resolves %s latest and exact v1 without fallback to another revision', (id) => {
     expect(findRouteCatalogEntry(id)).toBe(findRouteCatalogEntry(id, 1));
     expect(findRouteDefinition(id)).toBe(findRouteCatalogEntry(id)?.route);
     for (const version of [0, 2, 100, NaN]) {
@@ -110,7 +112,7 @@ describe('versioned V1 route catalog', () => {
   });
 
   it('does not invent unimplemented forest/ruins events, CG assets, or drops', () => {
-    expect(findRouteCatalogEntry('morning-dew-meadow')?.cgIds).toEqual(['morning-dew']);
+    expect(findRouteCatalogEntry('morning-dew-meadow')?.cgIds).toEqual([]);
     for (const route of [MIST_FOREST_ROUTE, STARFALL_RUINS_ROUTE]) {
       expect(route.nodes.every((node) => node.kind === 'GATHER' || node.kind === 'BATTLE')).toBe(true);
       expect(findRouteCatalogEntry(route.routeId)?.cgIds).toEqual([]);

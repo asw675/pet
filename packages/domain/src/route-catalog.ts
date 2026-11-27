@@ -2,7 +2,7 @@ import { DEMO_ROUTE, getTripDurationMs } from '@pet-desktop/domain';
 import type { RouteDefinition, RouteNode } from '@pet-desktop/domain';
 import { MAX_LEVEL } from '@pet-desktop/domain/progression';
 
-export const ROUTE_CATALOG_VERSION = 1 as const;
+export const ROUTE_CATALOG_VERSION = 2 as const;
 export const MAX_TRIP_SUPPLY_ENTRIES = 8;
 export const MAX_TRIP_SUPPLY_QUANTITY = 20;
 export type RouteRisk = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -113,7 +113,7 @@ function catalogEntry(route: RouteDefinition, metadata: RouteMetadata): RouteCat
   for (const node of route.nodes) {
     if (node.kind === 'GATHER') rewardItems.add(node.itemId);
     else if (node.kind === 'BATTLE' && node.drop !== null) rewardItems.add(node.drop.itemId);
-    else if (node.kind === 'EVENT') cgIds.add(node.cgId);
+    else if (node.kind === 'EVENT' && node.cgId !== null) cgIds.add(node.cgId);
   }
   return Object.freeze({
     routeId: route.routeId,
@@ -127,18 +127,19 @@ function catalogEntry(route: RouteDefinition, metadata: RouteMetadata): RouteCat
   });
 }
 
-/**
- * Versioned V1 balance fixtures. The meadow references DEMO_ROUTE itself and
- * retains its historic 15-point energy cost and supply-free entry. The source
- * route, RNG, seed goldens, and historical trip snapshots are unchanged.
- * Requirements/costs belong to preparation; trip-v1 needs no new algorithm.
- */
+const meadowMetadata = {
+  title: '晨露草原',
+  description: '在晨露草地采集草药，遭遇基础史莱姆，并记录旅途见闻。',
+  risk: 'LOW', minLevel: 1, recommendedMaxLevel: 4, energyCost10: 150, requiredSupplies: [],
+} as const;
+const legacyMeadow = catalogEntry(DEMO_ROUTE, {
+  ...meadowMetadata, description: '在晨露草地采集草药，遭遇基础史莱姆，并有机会获得入门旅行明信片。',
+});
+const currentMeadow = immutableRoute(DEMO_ROUTE.routeId, 2, 3, DEMO_ROUTE.nodes.map(node => node.kind === 'EVENT'
+  ? { ...node, cgId: null, chanceBps: 0 } : node));
+
 export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = Object.freeze([
-  catalogEntry(DEMO_ROUTE, {
-    title: '晨露草原',
-    description: '在晨露草地采集草药，遭遇基础史莱姆，并有机会获得入门旅行明信片。',
-    risk: 'LOW', minLevel: 1, recommendedMaxLevel: 4, energyCost10: 150, requiredSupplies: [],
-  }),
+  catalogEntry(currentMeadow, meadowMetadata),
   catalogEntry(MIST_FOREST_ROUTE, {
     title: '迷雾森林',
     description: '沿林间小径采集木材和草药，遭遇森林魔物。需要随行口粮。',
@@ -155,6 +156,7 @@ export const ROUTE_CATALOG: readonly RouteCatalogEntry[] = Object.freeze([
 
 /** Exact content revisions are never redirected to latest. */
 export function findRouteCatalogEntry(routeId: string, contentVersion?: number): RouteCatalogEntry | undefined {
+  if (routeId === legacyMeadow.routeId && contentVersion === legacyMeadow.contentVersion) return legacyMeadow;
   let latest: RouteCatalogEntry | undefined;
   for (const entry of ROUTE_CATALOG) {
     if (entry.routeId !== routeId) continue;

@@ -134,7 +134,7 @@ strong { font-weight: 650; }
 .pet-card.featured { grid-template-columns: minmax(135px, .8fr) minmax(0, 1.7fr); min-height: 270px; }
 .pet-card-primary { border-color: #785744; }
 .pet-card-art { background: radial-gradient(circle at 50% 35%, #72605d 0%, #4e414c 56%, #3b303a 90%); position: relative; isolation: isolate; min-height: 180px; display: grid; place-items: center; overflow: hidden; border-right: 1px solid #614d50; }
-.pet-card-art.art-fluffy { background: radial-gradient(circle at 50% 35%, #65706a 0%, #44524c 56%, #33413d 90%); border-color: #506458; }
+.pet-card-art.art-dorm { background: radial-gradient(circle at 50% 35%, #65706a 0%, #44524c 56%, #33413d 90%); border-color: #506458; }
 .pet-card-art.art-away { filter: saturate(.85); }
 .pet-card-art::before { content: ""; position: absolute; z-index: -1; width: 77%; aspect-ratio: 1; border: 1px solid #f0d1ac42; border-radius: 50%; box-shadow: 0 0 0 9px #f0d1ac10; transform: translateY(-3px); }
 .portrait-frame { width: 100%; height: 100%; min-height: 140px; display: flex; align-items: center; justify-content: center; padding: 16px 7px 10px; position: relative; }

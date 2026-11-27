@@ -14,7 +14,7 @@ const cloud={...cfg,providerId:'cloud-one',endpointKind:'OPENAI_COMPATIBLE',priv
 const pet=(petId,characterId,nickname)=>({petId,characterId,nickname,presence:'HOME',activity:'IDLE',healthStatus:'NORMAL',mood:'CALM',visibility:'VISIBLE',
   moodScore:50,healthPoints:100,energy:99,bond:20,xp:0,level:1,revision:1});
 const snapshot=()=>({revision:3,primaryPetId:'pet-1',walletCoins:21,doNotDisturb:false,pausedRender:false,
-  pets:[pet('pet-1','star-singer','星咏'),pet('pet-2','fluffy-ranger','绒绒')]});
+  pets:[pet('pet-1','aegir-island','埃吉尔·岛屿'),pet('pet-2','aegir-dorm','埃吉尔·宿舍')]});
 const page={offset:0,limit:50};
 const identity=(conversation,requestId='turn-one')=>({petId:conversation.petId,conversationId:conversation.conversationId,requestId});
 const basic={text:'我会陪伴你。',emotion:'calm',motionIntent:'talk',actionProposals:[],memoryCandidates:[]};
@@ -135,7 +135,7 @@ describe('AI utility closed IPC routing and actual provider selection',()=>{
     const [url,request]=f.fetch.mock.calls[0];
     expect(url).toBe('https://chosen.example/v1/chat/completions');
     expect(new Headers(request.headers).get('authorization')).toBe(`Bearer ${SECRET}`);
-    expect(request.redirect).toBe('error');expect(request.body).not.toContain(SECRET);expect(request.body).not.toContain('绒绒');
+    expect(request.redirect).toBe('error');expect(request.body).not.toContain(SECRET);expect(request.body).not.toContain('埃吉尔·宿舍');
     expect(JSON.stringify(f.events)).not.toContain(SECRET);
     expect(JSON.stringify(f.db.prepare('SELECT * FROM ai_messages').all())).not.toContain(SECRET);
   },{fetch:async()=>jsonReply(basic)}));

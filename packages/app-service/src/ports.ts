@@ -18,6 +18,8 @@ import type { RewardDraft, TripCheckpoint, TripFact, TripSnapshot } from '@pet-d
 export interface PetRecord {
   petId: string;
   characterId: string;
+  /** Previous identity for existing frozen event and battle rules. */
+  legacyCharacterId?: string;
   nickname: string;
   power: number;
   presence: Presence;

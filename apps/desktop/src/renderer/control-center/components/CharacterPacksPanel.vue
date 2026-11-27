@@ -9,7 +9,7 @@ const rows = ref<CharacterPackRow[]>([]);
 const busy = ref(false);
 const feedback = ref('');
 let revision = 0;
-const name: Record<CharacterPackRow['characterId'], string> = { 'star-singer': '星咏', 'fluffy-ranger': '绒绒', nova: '诺瓦' };
+const name: Record<CharacterPackRow['characterId'], string> = { 'aegir-island': '埃吉尔·岛屿', 'aegir-dorm': '埃吉尔·宿舍' };
 const failure: Record<CharacterPackFailure, string> = {
   INVALID_REQUEST: '此版本请求无效。',
   FORBIDDEN: '当前窗口或服务暂不可操作。',

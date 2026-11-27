@@ -16,7 +16,7 @@ export interface CanvasRendererOptions {
 
 interface LoadedVariant {
   readonly pack: ResolvedPack;
-  readonly variant: Exclude<ResolvedPackVariant, { renderer: 'cubism' }>;
+  readonly variant: Extract<ResolvedPackVariant, { renderer: 'sprite' | 'static' }>;
   readonly bitmap: ImageBitmap;
   readonly actions: ActionController;
 }

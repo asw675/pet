@@ -171,7 +171,13 @@ function setVoiceMouth(sample: MouthSample | null): void {
 defineExpose({ hitTestClient, playSemantic, setVoiceMouth });
 
 watch(() => props.characterId, () => { void replacePack(); });
-watch([() => props.activity, () => props.dragging], syncBaseAction);
+watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
+  syncBaseAction();
+  if ((renderer?.backend === 'cubism-webgl' || renderer?.backend === 'gltf-webgl') && !dragging && activity !== null
+    && (previous === 'REST' || previous === 'SLEEP') && activity !== 'REST' && activity !== 'SLEEP') {
+    playSemantic('wake');
+  }
+});
 watch([() => props.interactive, () => props.dragging], ([interactive, dragging]) => {
   if (!interactive || dragging) clearLook();
 }, { flush: 'sync' });
@@ -193,6 +199,10 @@ onMounted(() => {
     },
     createRenderer: async (backend, onHealth) => {
       if (backend === 'canvas2d') return new CanvasRenderer();
+      if (backend === 'gltf-webgl') {
+        const { GltfRenderer } = await import('../rendering/gltf-renderer');
+        return new GltfRenderer(onHealth);
+      }
       if (backend === 'cubism-webgl') {
         const [{ CubismRenderer }, { loadLocalCubismPreview }] = await Promise.all([
           import('../rendering/cubism-renderer'), import('../rendering/cubism-preview-runtime'),

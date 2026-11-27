@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 
 const maxFileBytes = 16 * 1024 * 1024;
 const maxPackBytes = 64 * 1024 * 1024;
-const baseline = new URL('../src/renderer/asset-packs/builtin/star-singer/', import.meta.url);
+const builtin = new URL('../src/renderer/asset-packs/builtin/', import.meta.url);
 const knownReferences = new Set(['Moc', 'Textures', 'Physics', 'Pose', 'DisplayInfo', 'UserData', 'Expressions', 'Motions']);
 const semanticMotionNames = new Map([
   ['idle', 'idle'], ['walk', 'walk'], ['drag', 'drag'], ['taphead', 'tap.head'], ['tapbody', 'tap.body'],
-  ['happy', 'happy'], ['talk', 'talk'], ['eat', 'eat'], ['sleep', 'sleep'], ['celebrate', 'celebrate'],
+  ['happy', 'happy'], ['talk', 'talk'], ['eat', 'eat'], ['sleep', 'sleep'], ['wake', 'wake'], ['celebrate', 'celebrate'],
 ]);
 
 function under(root, path) {
@@ -31,9 +31,12 @@ async function sourceFile(root, name, suffix, max = maxFileBytes) {
   return readFile(actual);
 }
 
-async function prepare(modelPath, outputPath, version) {
+async function prepare(modelPath, outputPath, version, characterId) {
+  if (!['aegir-island', 'aegir-dorm'].includes(characterId)) throw new Error('Choose a current built-in character ID');
+  const baseline = new URL(characterId + '/', builtin);
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', baseline), 'utf8'));
   if (!/^(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d{0,4})$/u.test(version)
-    || version.split('.').some(value => Number(value) > 65535) || version === '1.1.0') {
+    || version.split('.').some(value => Number(value) > 65535) || version === manifest.packVersion) {
     throw new Error('Choose a new supported resource-pack version');
   }
   const modelDirectory = await realpath(dirname(modelPath));
@@ -44,20 +47,20 @@ async function prepare(modelPath, outputPath, version) {
     || Object.keys(references).some(key => !knownReferences.has(key))) {
     throw new Error('Expected supported Cubism Model 3 export');
   }
-  const manifest = JSON.parse(await readFile(new URL('manifest.json', baseline), 'utf8'));
-  const files = new Map([['assets/portrait.png', await readFile(new URL('assets/portrait.png', baseline))]]);
+  const still = manifest.variants.find(variant => variant.renderer === 'static');
+  const files = new Map([[still.entry, await readFile(new URL(still.entry, baseline))]]);
   const copy = async (path, suffix, name) => {
     const target = 'live2d/' + name;
     files.set('assets/' + target, await sourceFile(modelDirectory, path, suffix, suffix.endsWith('.json') ? 1024 * 1024 : maxFileBytes));
     return target.slice('live2d/'.length);
   };
-  const mapped = { Moc: await copy(references.Moc, '.moc3', 'star-singer.moc3'), Textures: [] };
+  const mapped = { Moc: await copy(references.Moc, '.moc3', 'model.moc3'), Textures: [] };
   for (const [i, path] of references.Textures.entries()) {
     mapped.Textures.push(await copy(path, '.png', 'textures/texture-' + (i + 1) + '.png'));
   }
   for (const [key, suffix] of [['Physics', '.physics3.json'], ['Pose', '.pose3.json'],
     ['DisplayInfo', '.cdi3.json'], ['UserData', '.userdata3.json']]) {
-    if (references[key] !== undefined) mapped[key] = await copy(references[key], suffix, 'star-singer' + suffix);
+    if (references[key] !== undefined) mapped[key] = await copy(references[key], suffix, 'model' + suffix);
   }
   if (references.Expressions !== undefined) {
     if (!Array.isArray(references.Expressions) || references.Expressions.length > 32) throw new Error('Invalid expressions export');
@@ -66,7 +69,7 @@ async function prepare(modelPath, outputPath, version) {
       mapped.Expressions.push({ Name: expression.Name, File: await copy(expression.File, '.exp3.json', 'expressions/exp-' + (i + 1) + '.exp3.json') });
     }
   }
-  const actions = { idle: { still: 'idle', live2d: 'idle' } };
+  const actions = { idle: { [still.id]: 'idle', live2d: 'idle' } };
   if (references.Motions !== undefined) {
     if (typeof references.Motions !== 'object' || !references.Motions || Array.isArray(references.Motions)
       || Object.keys(references.Motions).length > 32) throw new Error('Invalid motions export');
@@ -92,11 +95,11 @@ async function prepare(modelPath, outputPath, version) {
       if (semantic) actions[semantic] = { ...actions[semantic], live2d: targetGroup };
     }
   }
-  const entry = 'assets/live2d/star-singer.model3.json';
+  const entry = 'assets/live2d/model.model3.json';
   files.set(entry, Buffer.from(JSON.stringify({ ...model, FileReferences: mapped }, null, 2)));
   let byteCount = 0;
   manifest.packVersion = version;
-  manifest.variants.unshift({ id: 'live2d', renderer: 'cubism', entry });
+  manifest.variants = [{ id: 'live2d', renderer: 'cubism', entry }, still];
   manifest.actions = actions;
   manifest.files = [...files].map(([path, data]) => {
     byteCount += data.length;
@@ -114,11 +117,11 @@ async function prepare(modelPath, outputPath, version) {
   return output;
 }
 
-const [model, output, version = '1.2.0', ...extra] = process.argv.slice(2);
+const [model, output, version = '1.2.0', characterId = 'aegir-island', ...extra] = process.argv.slice(2);
 if (!model || !output || extra.length > 0) {
-  console.error('Usage: node ' + fileURLToPath(import.meta.url) + ' <model3.json> <new-pack-directory> [pack-version]');
+  console.error('Usage: node ' + fileURLToPath(import.meta.url) + ' <model3.json> <new-pack-directory> [pack-version] [character-id]');
   process.exitCode = 2;
 } else {
-  try { console.log(await prepare(resolve(model), output, version)); }
+  try { console.log(await prepare(resolve(model), output, version, characterId)); }
   catch (error) { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; }
 }

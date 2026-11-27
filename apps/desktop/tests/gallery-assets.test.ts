@@ -1,18 +1,22 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { GalleryPage, GalleryQuery, LockedGalleryRow, UnlockedGalleryRow } from '@pet-desktop/contracts';
-import { BUILTIN_CG_CATALOG, EVENT_CG_CATALOG } from '@pet-desktop/domain/cg-catalog';
+import { BUILTIN_CG_CATALOG, EVENT_CG_CATALOG, serializeCgAssetDescriptor } from '@pet-desktop/domain/cg-catalog';
 import type { CgCatalogEntry } from '@pet-desktop/domain/cg-catalog';
 import { cgAcquisitionKey, createCgAssetRegistry, resolveBuiltinCg } from '../src/renderer/cg-assets/registry';
 import { confirmedViewPayload, exactGalleryRow, returnedGalleryMatchesQuery, usableGalleryPage } from '../src/renderer/cg-assets/gallery-view-policy';
 
-const first = BUILTIN_CG_CATALOG[0]!;
-const key = (entry: CgCatalogEntry, kind: 'image' | 'thumbnail') => `./builtin/${entry.characterId}/${entry.cgId}/${entry.variant}/${entry.assetVersion}/${kind}.png`;
-function readDataUrl(entry: CgCatalogEntry, kind: 'image' | 'thumbnail'): string {
-  const path = join(import.meta.dirname, '../src/renderer/cg-assets', key(entry, kind));
-  return `data:image/png;base64,${readFileSync(path).toString('base64')}`;
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSioAAAAASUVORK5CYII=';
+const hash = (contents: Buffer | string) => createHash('sha256').update(contents).digest('hex');
+const bytes = Buffer.from(png, 'base64');
+const file = { bytes: bytes.length, sha256: hash(bytes) };
+function syntheticEntry(base: CgCatalogEntry): CgCatalogEntry {
+  const entry = { ...base, characterId: 'aegir-island', image: file, thumbnail: file };
+  return { ...entry, assetHash: hash(serializeCgAssetDescriptor(entry)) };
 }
+const first = syntheticEntry(BUILTIN_CG_CATALOG[0]!);
+const key = (entry: CgCatalogEntry, kind: 'image' | 'thumbnail') => `./builtin/${entry.characterId}/${entry.cgId}/${entry.variant}/${entry.assetVersion}/${kind}.png`;
+const dataUrl = `data:image/png;base64,${png}`;
 const locked = (entry: CgCatalogEntry): LockedGalleryRow => ({
   petId: 'pet-1', characterId: entry.characterId, cgId: entry.cgId, variant: entry.variant, title: entry.title,
   hint: entry.hint, routeId: entry.routeId, eventDefId: entry.eventDefId, rarity: entry.rarity, unlockStatus: 'LOCKED',
@@ -22,7 +26,8 @@ describe('Gallery renderer projection and first-view policy', () => {
   const row = unlocked(first);
   const gallery: GalleryPage = { revision: 12, offset: 0, limit: 12, total: 1, rows: [row] };
   const query: GalleryQuery = { filter: 'UNLOCKED', offset: 0, limit: 12, petId: row.petId,
-    characterId: row.characterId, routeId: first.routeId, eventDefId: first.eventDefId, rarity: first.rarity };
+    characterId: row.characterId, ...(first.routeId === null ? {} : { routeId: first.routeId }),
+    eventDefId: first.eventDefId, rarity: first.rarity };
 
   it('withholds pages from old filters, old revisions and previous service generations', () => {
     const page = { generation: 3, queryKey: 'query-1', gallery };
@@ -48,8 +53,11 @@ describe('Gallery renderer projection and first-view policy', () => {
   });
 
   it('marks only the actually displayed, exact high-resolution image for a present pinned acquisition', async () => {
-    const image = await resolveBuiltinCg(row, 'image', signal());
-    const thumb = await resolveBuiltinCg(row, 'thumbnail', signal());
+    const resolve = createCgAssetRegistry([first], {
+      [key(first, 'image')]: async () => dataUrl, [key(first, 'thumbnail')]: async () => dataUrl,
+    });
+    const image = await resolve(row, 'image', signal());
+    const thumb = await resolve(row, 'thumbnail', signal());
     if (!image.ok || !thumb.ok) throw new Error('Expected authentic fixture assets');
     const context = { selected: row, current: row, selectedGeneration: 3, currentGeneration: 3,
       image: image.asset, imageLoaded: true, allowCommands: true };
@@ -72,18 +80,18 @@ const signal = () => new AbortController().signal;
 
 describe('Strict renderer CG asset registry', () => {
   it('loads event-source artwork only from the event catalog and never as fictitious trip history', async () => {
-    const entry = EVENT_CG_CATALOG[0]!;
+    const entry = syntheticEntry(EVENT_CG_CATALOG[0]!);
     const event = { ...unlocked(entry), sourceTripId: null, sourceEventId: 'event-1', assetRef: {
       state: 'PINNED', characterId: entry.characterId, eventDefId: entry.eventDefId, assetVersion: entry.assetVersion, assetHash: entry.assetHash,
     } } satisfies UnlockedGalleryRow;
-    const resolve = createCgAssetRegistry(BUILTIN_CG_CATALOG, { [key(entry, 'thumbnail')]: async () => readDataUrl(entry, 'thumbnail') }, EVENT_CG_CATALOG);
+    const resolve = createCgAssetRegistry([first], { [key(entry, 'thumbnail')]: async () => dataUrl }, [entry]);
     expect(await resolve(event, 'thumbnail', signal())).toMatchObject({ ok: true, asset: { entry: { cgId: entry.cgId } } });
     expect(await resolve(unlocked(entry), 'thumbnail', signal())).toEqual({ ok: false, code: 'VERSION_UNAVAILABLE' });
     expect(cgAcquisitionKey(event)).not.toBe(cgAcquisitionKey({ ...event, sourceEventId: 'event-2' }));
   });
   it('never imports any artwork for locked, unavailable, legacy or malformed rows', async () => {
-    const image = vi.fn(async () => readDataUrl(first, 'image'));
-    const thumbnail = vi.fn(async () => readDataUrl(first, 'thumbnail'));
+    const image = vi.fn(async () => dataUrl);
+    const thumbnail = vi.fn(async () => dataUrl);
     const resolve = createCgAssetRegistry([first], { [key(first, 'image')]: image, [key(first, 'thumbnail')]: thumbnail });
     for (const kind of ['image', 'thumbnail'] as const) {
       expect(await resolve(locked(first), kind, signal())).toEqual({ ok: false, code: 'LOCKED' });
@@ -99,14 +107,14 @@ describe('Strict renderer CG asset registry', () => {
 
   it('selects only exact version and chosen file, never substitutes newest or high-res for thumbnail', async () => {
     const newest = { ...first, assetVersion: '2.0.0' };
-    const thumb = vi.fn(async () => readDataUrl(first, 'thumbnail'));
-    const image = vi.fn(async () => readDataUrl(first, 'image'));
+    const thumb = vi.fn(async () => dataUrl);
+    const image = vi.fn(async () => dataUrl);
     const newer = vi.fn(async () => 'unused');
     const resolve = createCgAssetRegistry([first, newest], {
       [key(first, 'thumbnail')]: thumb, [key(first, 'image')]: image, [key(newest, 'thumbnail')]: newer,
     });
     expect(await resolve(unlocked(first), 'thumbnail', signal())).toMatchObject({
-      ok: true, asset: { kind: 'thumbnail', entry: { assetVersion: first.assetVersion }, width: 256, height: 144 },
+      ok: true, asset: { kind: 'thumbnail', entry: { assetVersion: first.assetVersion }, width: 1, height: 1 },
     });
     expect(thumb).toHaveBeenCalledOnce();
     expect(image).not.toHaveBeenCalled();
@@ -118,7 +126,7 @@ describe('Strict renderer CG asset registry', () => {
   });
 
   it('rejects pinned hash, event, route and canonical descriptor mismatch before import', async () => {
-    const load = vi.fn(async () => readDataUrl(first, 'image'));
+    const load = vi.fn(async () => dataUrl);
     const map = { [key(first, 'image')]: load };
     const resolve = createCgAssetRegistry([first], map);
     const wrongHash = { ...first, assetHash: '0'.repeat(64) };
@@ -131,7 +139,7 @@ describe('Strict renderer CG asset registry', () => {
   });
 
   it('does not release bytes on MIME, byte count or same-size content corruption', async () => {
-    const valid = readDataUrl(first, 'image');
+    const valid = dataUrl;
     const bytes = Buffer.from(valid.slice('data:image/png;base64,'.length), 'base64');
     bytes[bytes.length - 1] = (bytes[bytes.length - 1] ?? 0) ^ 1;
     for (const malformed of [valid.replace('image/png', 'text/html'), valid.slice(0, -4), `data:image/png;base64,${bytes.toString('base64')}`]) {
@@ -152,16 +160,18 @@ describe('Strict renderer CG asset registry', () => {
     controller.abort();
     const result = await pending;
     expect(result).toEqual({ ok: false, code: 'CANCELLED' });
-    release(readDataUrl(first, 'image'));
+    release(dataUrl);
     expect(await pending).toEqual(result);
     expect(await resolve(unlocked(first), 'image', controller.signal)).toEqual(result);
   });
 
-  it('resolves actual bundled lazy bytes for each catalog history and rejects different pins', async () => {
-    for (const entry of BUILTIN_CG_CATALOG) {
+  it('keeps retired pinned history available without loading retired artwork', async () => {
+    for (const entry of [...BUILTIN_CG_CATALOG, ...EVENT_CG_CATALOG]) {
+      const historical = entry.routeId !== null
+        ? unlocked(entry)
+        : { ...unlocked(entry), sourceTripId: null, sourceEventId: 'event-1' };
       for (const kind of ['image', 'thumbnail'] as const) {
-        const result = await resolveBuiltinCg(unlocked(entry), kind, signal());
-        expect(result).toMatchObject({ ok: true, asset: { kind, src: readDataUrl(entry, kind), entry } });
+        expect(await resolveBuiltinCg(historical, kind, signal())).toEqual({ ok: false, code: 'VERSION_UNAVAILABLE' });
       }
     }
     expect(cgAcquisitionKey({ ...unlocked(first), favorite: true, viewedAt: 31_000 })).toBe(cgAcquisitionKey(unlocked(first)));

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "characterId": "aegir-dorm",
+  "packVersion": "1.0.0",
+  "minAppVersion": "0.0.0",
+  "displayName": {
+    "zh-CN": "埃吉尔·宿舍"
+  },
+  "thumbnail": "assets/portrait.png",
+  "variants": [
+    {
+      "renderer": "gltf",
+      "entry": "assets/model.glb",
+      "id": "model"
+    },
+    {
+      "renderer": "static",
+      "entry": "assets/portrait.png",
+      "id": "still"
+    }
+  ],
+  "anchor": {
+    "x": 0.5,
+    "y": 1
+  },
+  "logicalSize": {
+    "w": 400,
+    "h": 600
+  },
+  "hitRegions": [
+    {
+      "id": "head",
+      "rect": [
+        0.378,
+        0.045,
+        0.26,
+        0.16
+      ]
+    },
+    {
+      "id": "body",
+      "rect": [
+        0.17,
+        0.205,
+        0.663,
+        0.76
+      ]
+    }
+  ],
+  "actions": {
+    "idle": {
+      "model": "idle",
+      "still": "idle"
+    },
+    "walk": {
+      "model": "walk"
+    },
+    "drag": {
+      "model": "drag"
+    },
+    "sleep": {
+      "model": "sleep"
+    },
+    "happy": {
+      "model": "happy"
+    },
+    "tap.head": {
+      "model": "tap.head"
+    },
+    "tap.body": {
+      "model": "tap.body"
+    },
+    "talk": {
+      "model": "talk"
+    }
+  },
+  "cgIds": [],
+  "license": {
+    "owner": "原素材权利人",
+    "reference": "用户提供的本地 GLB 样品"
+  },
+  "files": [
+    {
+      "path": "assets/model.glb",
+      "bytes": 22790116,
+      "sha256": "e144721ee4c5e1c1c6dd1d4a78e213f64e610eb76ea3ee83e9f229e88fc27e2a"
+    },
+    {
+      "path": "assets/portrait.png",
+      "bytes": 141953,
+      "sha256": "f16fcb36b9e4dd0cc545ab3c51d950edb8a1228c7a124d8d6e4ca973ee0a91bf"
+    }
+  ]
+}

@@ -31,9 +31,9 @@ const ruins: TripPreparationInput = Object.freeze({
 describe('pure trip preparation and exact route entry cost', () => {
   it('keeps historic Lv.1 meadow departure at 150 energy tenths and no supply at the exact boundary', () => {
     expect(previewTripPreparation(base)).toMatchObject({
-      routeCatalogVersion: 1, eligible: true, reasons: [], energyCost10: 150, durationMs: 15 * MINUTE, supplyConsumption: [],
+      routeCatalogVersion: ROUTE_CATALOG_VERSION, eligible: true, reasons: [], energyCost10: 150, durationMs: 15 * MINUTE, supplyConsumption: [],
     });
-    expect(previewTripPreparation(base).route?.route).toBe(DEMO_ROUTE);
+    expect(previewTripPreparation(base).route?.route).toBe(findRouteDefinition('morning-dew-meadow'));
   });
 
   it('rejects one tenth less than the required energy, without erasing the cost quote', () => {
@@ -162,29 +162,29 @@ describe('pure trip preparation and exact route entry cost', () => {
     };
     const quote = previewTripPreparation(hostile);
     expect(quote).toEqual(previewTripPreparation(base));
-    expect(quote.route?.route).toBe(DEMO_ROUTE);
+    expect(quote.route?.route).toBe(findRouteDefinition('morning-dew-meadow'));
     expect(Object.hasOwn(quote, 'power')).toBe(false);
     expect(Object.hasOwn(quote, 'seed')).toBe(false);
   });
 });
 
 describe('stale catalog versions and unavailable route identity', () => {
-  it.each([0, 2, 100])('denies stale/mismatched catalog version %d and does not return a spendable quote', (routeCatalogVersion) => {
+  it.each([0, 1, 100])('denies stale/mismatched catalog version %d and does not return a spendable quote', (routeCatalogVersion) => {
     const quote = previewTripPreparation({ ...ruins, routeCatalogVersion });
-    expect(quote).toEqual({ routeCatalogVersion: 1, route: null, eligible: false,
-      reasons: [{ code: 'ROUTE_CATALOG_VERSION_MISMATCH', expectedVersion: 1, receivedVersion: routeCatalogVersion }],
+    expect(quote).toEqual({ routeCatalogVersion: ROUTE_CATALOG_VERSION, route: null, eligible: false,
+      reasons: [{ code: 'ROUTE_CATALOG_VERSION_MISMATCH', expectedVersion: ROUTE_CATALOG_VERSION, receivedVersion: routeCatalogVersion }],
       energyCost10: 0, durationMs: 0, supplyConsumption: [] });
   });
 
   it('denies unknown route without fabricating a route or charging supply', () => {
     const quote = previewTripPreparation({ ...forest, routeId: 'unknown-route' });
-    expect(quote).toEqual({ routeCatalogVersion: 1, route: null, eligible: false,
+    expect(quote).toEqual({ routeCatalogVersion: ROUTE_CATALOG_VERSION, route: null, eligible: false,
       reasons: [{ code: 'ROUTE_NOT_FOUND', routeId: 'unknown-route' }],
       energyCost10: 0, durationMs: 0, supplyConsumption: [] });
   });
 
   it('reports both route and version mismatch if both are wrong', () => {
-    const quote = previewTripPreparation({ ...forest, routeId: 'unknown-route', routeCatalogVersion: 2 });
+    const quote = previewTripPreparation({ ...forest, routeId: 'unknown-route', routeCatalogVersion: 1 });
     expect(quote.reasons.map((reason) => reason.code)).toEqual(['ROUTE_CATALOG_VERSION_MISMATCH', 'ROUTE_NOT_FOUND']);
     expect(quote.route).toBeNull();
   });

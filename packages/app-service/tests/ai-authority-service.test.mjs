@@ -12,7 +12,7 @@ const cloud={...mock,providerId:'cloud-one',endpointKind:'OPENAI_COMPATIBLE',pri
 const pet=(petId,characterId,nickname)=>({petId,characterId,nickname,presence:'HOME',activity:'IDLE',mood:'CALM',healthStatus:'NORMAL',visibility:'VISIBLE',
   moodScore:50,healthPoints:100,energy:90,bond:20,level:1,xp:0,revision:2});
 const initialSnapshot=()=>({revision:5,primaryPetId:'pet-1',walletCoins:987,doNotDisturb:false,pausedRender:false,pets:[
-  pet('pet-1','star-singer','星咏1'),pet('pet-2','fluffy-ranger','绒绒2'),pet('pet-3','nova','诺瓦3'),pet('pet-4','star-singer','角色4'),
+  pet('pet-1','aegir-island','星咏1'),pet('pet-2','aegir-dorm','绒绒2'),pet('pet-3','aegir-island','诺瓦3'),pet('pet-4','aegir-island','角色4'),
 ]});
 const basicReply={text:'一起喝茶吧！',emotion:'happy',motionIntent:'talk',actionProposals:[],memoryCandidates:[]};
 const fields=({requestId,petId,conversationId})=>({requestId,petId,conversationId});
@@ -87,8 +87,8 @@ describe('authoritative read-only chat projection, identity and provider selecti
     assignMock(f);f.state.events=[{eventId:'event-1',petId:'pet-1',type:'TRIP_RETURNED',occurredAt:900,summary:'回家了'},
       {eventId:'event-2',petId:'pet-2',type:'TRIP_RETURNED',occurredAt:900,summary:'另一个角色'}];
     const result=start(f);
-    expect(result).toMatchObject({kind:'STARTED',providerId:mock.providerId,providerRevision:1,turn:{snapshotRevision:5,personaRevision:1,deadline:NOW+mock.timeoutMs,
-      context:{persona:{characterId:'star-singer',displayName:'星咏'},game:{petId:'pet-1',nickname:'星咏1',energy:90,bond:20,level:1,petRevision:2,recentEvents:[f.state.events[0]]}}}});
+    expect(result).toMatchObject({kind:'STARTED',providerId:mock.providerId,providerRevision:1,turn:{snapshotRevision:5,personaRevision:2,deadline:NOW+mock.timeoutMs,
+      context:{persona:{characterId:'aegir-island',displayName:'埃吉尔·岛屿'},game:{petId:'pet-1',nickname:'星咏1',energy:90,bond:20,level:1,petRevision:2,recentEvents:[f.state.events[0]]}}}});
     expect(result.turn.context.game).not.toHaveProperty('walletCoins');
     expect(JSON.stringify(result.turn)).not.toContain('另一个角色');expect(JSON.stringify(result.turn)).not.toContain('绒绒2');
     expect(f.service.listMessages('pet-1',f.conv1.conversationId)).toMatchObject([{role:'USER',text:'我喜欢茶。',status:'COMPLETED'},{role:'ASSISTANT',status:'PENDING',text:''}]);
@@ -147,7 +147,7 @@ describe('live authority revisions, permitted suggestions and explicit memories'
     f.state.snapshot.revision+=1;f.state.snapshot.pets[0].energy=88;
     expect(f.service.resolveTurnProvider(begun.turn,mock.providerId,1,NOW+1)).not.toBeNull();
     expect(f.service.finishTurn(terminal(begun))).toBe(true);
-    const next=start(f,f.conv1,'next',NOW+20);f.state.snapshot.pets[0].characterId='nova';
+    const next=start(f,f.conv1,'next',NOW+20);f.state.snapshot.pets[0].characterId='aegir-dorm';
     expect(f.service.resolveTurnProvider(next.turn,mock.providerId,1,NOW+21)).toBeNull();
     expect(()=>f.service.finishTurn(terminal(next,NOW+22))).toThrow(/no longer authorized/);
     expect(f.service.finishTurn(failed(next,NOW+23))).toBe(true);

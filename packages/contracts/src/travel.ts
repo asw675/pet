@@ -211,7 +211,7 @@ export const travelMapNodeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...mapNodeFields, kind: z.literal('BATTLE'), enemyId: id, enemyPower: positive.max(1000), winXp: mapReward,
     winCoins: mapReward, lossXp: mapReward, drop: z.strictObject({ itemId: id, quantity: mapQuantity, chanceBps: integer.max(10_000) }).nullable() })
     .refine(node => node.lossXp <= node.winXp),
-  z.strictObject({ ...mapNodeFields, kind: z.literal('EVENT'), eventDefId: id, cgId: id, chanceBps: integer.max(10_000) }),
+  z.strictObject({ ...mapNodeFields, kind: z.literal('EVENT'), eventDefId: id, cgId: id.nullable(), chanceBps: integer.max(10_000) }),
 ]);
 export type TravelMapNode = z.infer<typeof travelMapNodeSchema>;
 

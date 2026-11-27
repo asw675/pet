@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadBuiltinPack } from '../src/renderer/asset-packs/builtin-registry';
+import { makeSpriteTestPack } from './fixtures/sprite-pack';
 import type { ResolvedPack } from '../src/shared/resolve-character-pack';
 import { AdaptiveRendererHost } from '../src/renderer/rendering/adaptive-renderer-host';
 import { PixiRenderer } from '../src/renderer/rendering/pixi-renderer';
@@ -9,8 +10,7 @@ import type { ActionRequest, RenderProfile } from '../src/renderer/rendering/con
 import type { ModelGeometry, Size } from '../src/renderer/rendering/geometry';
 import { modelToCss, calculateModelGeometry } from '../src/renderer/rendering/geometry';
 
-let starSinger: ResolvedPack, fluffy: ResolvedPack, nova: ResolvedPack;
-beforeAll(async () => { [starSinger, fluffy, nova] = await Promise.all([loadBuiltinPack('star-singer'), loadBuiltinPack('fluffy-ranger'), loadBuiltinPack('nova')]); });
+let fluffy: ResolvedPack, nova: ResolvedPack;
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const profile:RenderProfile={maxFps:30,resolutionScale:1,reducedMotion:false};
 const signal=()=>new AbortController().signal;
@@ -43,6 +43,7 @@ async function setup(decode:PixiBitmapDecoder, portImpl=port()){
 function deferred<T>(){let resolve!:(value:T)=>void;let reject!:(error:unknown)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b;});return{promise,resolve,reject};}
 async function micro(){await Promise.resolve();await Promise.resolve();await Promise.resolve();}
 describe('Pixi adapter over verified atlas and injected runtime',()=>{
+  beforeAll(async () => { [fluffy, nova] = await Promise.all([makeSpriteTestPack('fluffy-ranger'), makeSpriteTestPack('nova')]); });
   it('plays actual sprite frame rect/duration, pure semantic actions and latest base loop',async()=>{
     const d=decoder(),h=await setup(d.decode);
     await h.renderer.loadPack(fluffy,signal());
@@ -99,12 +100,13 @@ describe('Pixi adapter over verified atlas and injected runtime',()=>{
     h.renderer.destroy();
   });
   it('A→B→C supersession never lets delayed B touch C or close its resource',async()=>{
+    const island = await loadBuiltinPack('aegir-island');
     const d=decoder(),late=deferred<ImageBitmap>(),delayed=bitmap(768,512);let count=0;
     const h=await setup(async(bytes,s)=>++count===2?late.promise:d.decode(bytes,s));
     await h.renderer.loadPack(fluffy,signal());const oldAction=h.renderer.play(action('happy'));
     const b=h.renderer.loadPack(nova,signal()),rejected=expect(b).rejects.toMatchObject({name:'AbortError'});await micro();
-    await h.renderer.loadPack(starSinger,signal());await rejected;late.resolve(delayed.value);await micro();
-    expect(h.renderer.activeCharacterId).toBe('star-singer');expect(delayed.close).toHaveBeenCalledTimes(1);
+    await h.renderer.loadPack(island,signal());await rejected;late.resolve(delayed.value);await micro();
+    expect(h.renderer.activeCharacterId).toBe('aegir-island');expect(delayed.close).toHaveBeenCalledTimes(1);
     expect(h.surface.draw.mock.lastCall?.[0]).toBe(h.resources[1]);expect(h.resources[1]!.destroy).not.toHaveBeenCalled();
     await expect(oldAction).resolves.toEqual({requestId:'happy',status:'interrupted'});h.renderer.destroy();
   });
@@ -183,6 +185,9 @@ describe('Pixi adapter over verified atlas and injected runtime',()=>{
 
 
 describe('adaptive desktop render host', () => {
+  let island: ResolvedPack, dorm: ResolvedPack;
+  beforeAll(async () => { [island, dorm] = await Promise.all([loadBuiltinPack('aegir-island'), loadBuiltinPack('aegir-dorm')]); });
+
   function hostFixture(failGpu = false) {
     const gpu = port(), fallback = port(), onState = vi.fn();
     const surfaces: { show: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> }[] = [];
@@ -193,6 +198,7 @@ describe('adaptive desktop render host', () => {
         return surface;
       },
       createRenderer: (backend, onHealth) => {
+        if (backend === 'gltf-webgl') throw new Error('No glTF runtime in fallback test');
         if (backend === 'pixi-webgl' && failGpu) throw new Error('WebGL unavailable');
         return new PixiRenderer({ runtime: (backend === 'pixi-webgl' ? gpu : fallback).runtime, decode: decoder().decode, onHealth });
       },
@@ -205,15 +211,15 @@ describe('adaptive desktop render host', () => {
   it('commits the fallback if WebGL init fails and blocks old-identity input while switching pets', async () => {
     const { host, surfaces, onState } = hostFixture(true);
     try {
-      await host.loadPack(starSinger, signal());
+      await host.loadPack(island, signal());
       expect(host.backend).toBe('canvas2d');
       expect(surfaces[0]?.destroy).toHaveBeenCalledOnce();
-      expect(onState).toHaveBeenLastCalledWith({ characterId: 'star-singer', stage: 'ready', backend: 'canvas2d', hasFrame: true });
-      host.invalidate('nova');
+      expect(onState).toHaveBeenLastCalledWith({ characterId: 'aegir-island', stage: 'ready', backend: 'canvas2d', hasFrame: true });
+      host.invalidate('aegir-dorm');
       expect(host.interactive).toBe(false);
       expect(host.hitTest(64, 64)).toBeNull();
-      await host.loadPack(nova, signal());
-      expect(host.activeCharacterId).toBe('nova');
+      await host.loadPack(dorm, signal());
+      expect(host.activeCharacterId).toBe('aegir-dorm');
       expect(host.interactive).toBe(true);
     } finally { host.destroy(); }
   });
@@ -221,14 +227,14 @@ describe('adaptive desktop render host', () => {
   it('treats WebGL loss as non-interactive until a fallback draws, then restores the same pet', async () => {
     const { host, gpu } = hostFixture();
     try {
-      await host.loadPack(starSinger, signal());
+      await host.loadPack(island, signal());
       expect(host.backend).toBe('pixi-webgl');
       gpu.notify('context-lost');
       expect(host.interactive).toBe(false);
       await vi.waitFor(() => expect(host.backend).toBe('canvas2d'));
       gpu.notify('context-restored');
       await vi.waitFor(() => expect(host.backend).toBe('pixi-webgl'));
-      expect(host.activeCharacterId).toBe('star-singer');
+      expect(host.activeCharacterId).toBe('aegir-island');
     } finally { host.destroy(); }
   });
 });

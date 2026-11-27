@@ -57,8 +57,8 @@ describe('verified native backup restore', () => {
     restarted.applyPending();
     expect(restarted.status()).toBe('RESTORED');
     expect(existsSync(candidate)).toBe(false);
-    expect(readFileSync(previous)).toEqual(originalLive);
-    expect(readFileSync(source)).toEqual(originalSource);
+    expect(readFileSync(previous).equals(originalLive)).toBe(true);
+    expect(readFileSync(source).equals(originalSource)).toBe(true);
     expect(balance(live)).toBe(7);
     const changed = open(live);
     try { changed.exec('UPDATE wallet SET balance = 37'); }
@@ -67,25 +67,41 @@ describe('verified native backup restore', () => {
     expect(balance(live)).toBe(37);
   }));
 
-  it('migrates a supported older save only inside staging', () => fixture(({ root, live, source, liveService, restore }) => {
+  it('migrates a supported older save only inside staging', () => fixture(({ root, live, liveService, restore }) => {
+    const source = join(root, 'v10.sqlite3');
     const earlier = open(source);
     try {
-      earlier.exec('PRAGMA foreign_keys = OFF');
-      earlier.exec('DROP TABLE host_shortcut_bindings;');
-      earlier.exec('DROP TRIGGER ai_memory_search_insert; DROP TRIGGER ai_memory_search_edit; DROP TRIGGER ai_memory_search_delete; DROP TABLE ai_memory_fts; DROP TABLE ai_memory_search_keys;');
-      earlier.exec('DROP TABLE IF EXISTS proactive_notices; DROP TABLE IF EXISTS proactive_observations; DROP TABLE IF EXISTS proactive_settings;');
-      earlier.exec('DROP TABLE host_window_anchors; DROP TABLE host_preferences; DELETE FROM schema_migrations WHERE version > 10; PRAGMA user_version = 10');
+      const driver = {
+        exec(sql) {
+          if (sql.includes('CREATE TABLE host_preferences')) throw new Error('Stop before migration 11');
+          earlier.exec(sql);
+        },
+        prepare: sql => earlier.prepare(sql),
+        close: () => earlier.close(),
+      };
+      expect(() => new SQLiteRepository(driver, { persistent: true })).toThrow('Stop before migration 11');
+      expect(earlier.prepare('PRAGMA user_version').get().user_version).toBe(10);
+      earlier.exec(`
+        INSERT INTO pets VALUES ('pet-1','star-singer','星咏',0);
+        INSERT INTO pet_states VALUES ('pet-1','HOME','IDLE','CALM','NORMAL','VISIBLE',500,1000,1000,0);
+        INSERT INTO pet_progression VALUES ('pet-1',20,0);
+        UPDATE wallet SET balance = 7;
+      `);
+      earlier.prepare("INSERT INTO preferences VALUES (1,0,?,'pet-1',0,0)").run(runtime.now());
     } finally { earlier.close(); }
     const originalSource = readFileSync(source);
     restore.prepare(source);
     liveService.close();
     const staged = open(planLocation(root).candidate, true);
-    try { expect(staged.prepare('PRAGMA user_version').get().user_version).toBe(SCHEMA_VERSION); }
+    try {
+      expect(staged.prepare('PRAGMA user_version').get().user_version).toBe(SCHEMA_VERSION);
+      expect(staged.prepare('SELECT character_id FROM pets WHERE pet_id = ?').get('pet-1')?.character_id).toBe('aegir-island');
+    }
     finally { staged.close(); }
     restore.applyPending();
     expect(restore.status()).toBe('RESTORED');
     expect(balance(live)).toBe(7);
-    expect(readFileSync(source)).toEqual(originalSource);
+    expect(readFileSync(source).equals(originalSource)).toBe(true);
   }));
 
   it('refuses foreign, tampered, invalid or in-use sources before staging a replacement', () => fixture(({ root, live, source, liveService, restore }) => {
@@ -122,12 +138,12 @@ describe('verified native backup restore', () => {
     const original = readFileSync(live);
     restore.applyPending();
     expect(restore.status()).toBe('FAILED');
-    expect(readFileSync(live)).toEqual(original);
+    expect(readFileSync(live).equals(original)).toBe(true);
     restore.prepare(source);
     writeFileSync(`${live}-wal`, 'simulated leftover journal');
     restore.applyPending();
     expect(restore.status()).toBe('FAILED');
-    expect(readFileSync(live)).toEqual(original);
+    expect(readFileSync(live).equals(original)).toBe(true);
     expect(readFileSync(`${live}-wal`, 'utf8')).toBe('simulated leftover journal');
   }));
 
@@ -141,7 +157,7 @@ describe('verified native backup restore', () => {
     expect(restore.status()).toBe('PENDING');
     restore.applyPending();
     expect(restore.status()).toBe('RESTORED');
-    expect(readFileSync(previous)).toEqual(original);
+    expect(readFileSync(previous).equals(original)).toBe(true);
     expect(balance(live)).toBe(7);
   }));
 
@@ -183,7 +199,7 @@ describe('verified native backup restore', () => {
     const recovered = launch([live, '--recover-from-backup', source]);
     try {
       expect(outputs.find(result => result.kind === 'snapshot').snapshot.walletCoins).toBe(7);
-      expect(readFileSync(planLocation(root).previous)).toEqual(broken);
+      expect(readFileSync(planLocation(root).previous).equals(broken)).toBe(true);
     } finally { recovered.receive({ kind: 'shutdown' }); }
   }));
 });

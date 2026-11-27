@@ -1,6 +1,6 @@
 /** Pure, versioned character definitions. This catalog is not a pet instance,
  * inventory, asset-license store, or AI provider configuration. */
-export const CHARACTER_CATALOG_VERSION = 1 as const;
+export const CHARACTER_CATALOG_VERSION = 2 as const;
 export const MAX_OWNED_PETS = 100;
 export const MAX_INSTANCES_PER_CHARACTER = 1; // V1 product rule, not an instance ID constraint.
 export const MAX_CHARACTER_NICKNAME_LENGTH = 80; // UTF-16 units, consistent with petSnapshot.
@@ -63,28 +63,23 @@ function immutableCharacter(definition: CharacterDefinition): CharacterDefinitio
   });
 }
 
-/** Project-original humanoid anime heroines. Starter IDs and power are retained
- * across the early save format. Profession strengths differ; no character is
- * intended to outperform every other role on all attributes.
- *
- * All numbers are V1 balance fixtures, centrally configured here. Calculating
- * effective progression/equipment and committing acquisitions remain separate.
- */
+/** The playable appearances. Their growth and skill profiles preserve the two
+ * starter roles from earlier saves. */
 export const CHARACTER_CATALOG: readonly CharacterDefinition[] = Object.freeze([
   immutableCharacter({
-    characterId: 'star-singer',
-    displayName: '星咏',
-    species: '魔族',
+    characterId: 'aegir-island',
+    displayName: '埃吉尔·岛屿',
+    species: '埃吉尔',
     profession: 'MAGE',
-    professionLabel: '星辉魔法师',
-    background: '收集星光与古老魔法知识的人形星术师，喜欢把途中遇见的故事记成一页页笔记。',
+    professionLabel: '探索者',
+    background: '岛屿造型的埃吉尔，喜欢出门探索，并把沿途的发现写进笔记。',
     personality: {
-      summary: '好奇而细腻，喜欢认真观察新事物，也愿意分享发现。',
-      traits: ['好奇', '温柔', '善于推理'],
-      likes: ['看星星', '阅读', '寻找遗迹中的故事'],
-      speechStyle: '语气温和，偶尔提出充满好奇的问题；不把推测冒充已知事实。',
+      summary: '沉着、自信，对旅途中的新鲜事物保持好奇。',
+      traits: ['沉着', '自信', '好奇'],
+      likes: ['海边散步', '记录探索见闻', '寻找遗迹中的故事'],
+      speechStyle: '语气从容，乐于分享观察到的细节。',
     },
-    voiceStyleId: 'voice.star-singer.gentle-curiosity',
+    voiceStyleId: 'voice.aegir-island',
     adventureFocus: ['魔法输出', '探索特殊事件'],
     basePower: 30,
     baseStats: { hp: 75, atk: 22, def: 12, spd: 14, luk: 16 },
@@ -92,47 +87,24 @@ export const CHARACTER_CATALOG: readonly CharacterDefinition[] = Object.freeze([
     unlock: { kind: 'STARTER' },
   }),
   immutableCharacter({
-    characterId: 'fluffy-ranger',
-    displayName: '绒绒',
-    species: '人类',
+    characterId: 'aegir-dorm',
+    displayName: '埃吉尔·宿舍',
+    species: '埃吉尔',
     profession: 'RANGER',
-    professionLabel: '林地游侠',
-    background: '栗红长发、身穿森林绿衣的人形少女，擅长在林间寻找安全的小径和有趣的材料。',
+    professionLabel: '采集者',
+    background: '宿舍造型的埃吉尔，喜欢布置休息的地方，也会在旅途中收集材料。',
     personality: {
-      summary: '活泼乐观，热爱旅行，也懂得享受休息和美食。',
-      traits: ['活泼', '爽朗', '善于观察'],
-      likes: ['森林远足', '美食', '午睡'],
-      speechStyle: '表达轻快自然，喜欢分享有趣的小见闻；认真回应用户的实际需求。',
+      summary: '休息时更随和，喜欢在安静的环境里聊天。',
+      traits: ['随和', '爽快', '善于观察'],
+      likes: ['喝茶', '整理旅行纪念品', '午睡'],
+      speechStyle: '表达轻松自然，愿意谈论当天的小见闻。',
     },
-    voiceStyleId: 'voice.fluffy-ranger.bright',
+    voiceStyleId: 'voice.aegir-dorm',
     adventureFocus: ['高速行动', '采集材料', '发现隐藏路线'],
     basePower: 25,
     baseStats: { hp: 84, atk: 18, def: 14, spd: 22, luk: 20 },
     growthPerLevel: { hp: 9, atk: 3, def: 2, spd: 4, luk: 3 },
     unlock: { kind: 'STARTER' },
-  }),
-  immutableCharacter({
-    characterId: 'nova',
-    displayName: '诺瓦',
-    species: '仿生机械人',
-    profession: 'MECHANICAL_SUPPORT',
-    professionLabel: '机械助手',
-    background: '具有人形少女外观的机械助手，随身维护自己的工具，专注于整理、修理与守护同伴。',
-    personality: {
-      summary: '理性认真、可靠体贴，乐于把复杂的工作整理成清晰的小步骤。',
-      traits: ['理性', '认真', '可靠'],
-      likes: ['整理工坊', '研究机械结构', '记录任务进度'],
-      speechStyle: '用简洁、清晰的语言提供帮助，保留温柔且自然的人情味。',
-    },
-    voiceStyleId: 'voice.nova.calm-clear',
-    adventureFocus: ['稳定防御', '持续探索', '修理支持'],
-    basePower: 28,
-    baseStats: { hp: 100, atk: 15, def: 24, spd: 11, luk: 14 },
-    growthPerLevel: { hp: 12, atk: 2, def: 4, spd: 1, luk: 2 },
-    // Three settled trips and sixteen shared *in-game* coins. The existing
-    // meadow battle pays eight on victory, making the gate attainable with
-    // ordinary play (two wins among three trips, with additional retries).
-    unlock: { kind: 'EXPLORATION_COINS', requiredSettledTrips: 3, coinCost: 16 },
   }),
 ]);
 
@@ -142,6 +114,19 @@ export const STARTER_CHARACTER_IDS: readonly string[] = Object.freeze(
 
 export function findCharacterDefinition(characterId: string): CharacterDefinition | undefined {
   return CHARACTER_CATALOG.find(definition => definition.characterId === characterId);
+}
+
+const formerSupportProfile = Object.freeze({
+  profession: 'MECHANICAL_SUPPORT' as const,
+  basePower: 28,
+  baseStats: Object.freeze({ hp: 100, atk: 15, def: 24, spd: 11, luk: 14 }),
+  growthPerLevel: Object.freeze({ hp: 12, atk: 2, def: 4, spd: 1, luk: 2 }),
+});
+
+/** Existing pets retain their original combat role when their appearance is migrated. */
+export function findCharacterBattleProfile(characterId: string, legacyCharacterId?: string):
+  (CharacterProgressionProfile & { readonly profession: CharacterProfession }) | undefined {
+  return legacyCharacterId === 'nova' ? formerSupportProfile : findCharacterDefinition(characterId);
 }
 
 export interface CharacterAcquisitionContext {

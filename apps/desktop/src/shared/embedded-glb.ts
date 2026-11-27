@@ -1,0 +1,133 @@
+const MAX_JSON_BYTES = 1024 * 1024;
+const MAX_TEXTURE_PIXELS = 32 * 1024 * 1024;
+const dimensions: Readonly<Record<string, number>> = {
+  SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16,
+};
+const components: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+
+function requireFormat(condition: unknown): asserts condition {
+  if (!condition) throw new Error('Invalid embedded GLB');
+}
+
+function integer(value: unknown, minimum: number, maximum: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum && value <= maximum;
+}
+
+function object(value: unknown): Record<string, unknown> {
+  requireFormat(typeof value === 'object' && value !== null && !Array.isArray(value));
+  return value as Record<string, unknown>;
+}
+
+function items(value: unknown, minimum: number, maximum: number): unknown[] {
+  requireFormat(Array.isArray(value) && value.length >= minimum && value.length <= maximum);
+  return value;
+}
+
+/** The renderer accepts core glTF 2 models with one embedded binary buffer and
+ * embedded PNGs. No URI, extension decoder, or executable dependency is loaded. */
+export function validateEmbeddedGlb(bytes: Uint8Array): void {
+  requireFormat(bytes.byteLength >= 32);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  requireFormat(view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2
+    && view.getUint32(8, true) === bytes.byteLength);
+  const jsonSize = view.getUint32(12, true);
+  const binaryHeader = 20 + jsonSize;
+  requireFormat(integer(jsonSize, 4, MAX_JSON_BYTES) && jsonSize % 4 === 0
+    && binaryHeader + 8 <= bytes.byteLength && view.getUint32(16, true) === 0x4e4f534a);
+  const binStart = binaryHeader + 8;
+  const binLength = view.getUint32(binaryHeader, true);
+  requireFormat(binLength % 4 === 0 && binStart + binLength === bytes.byteLength
+    && view.getUint32(binaryHeader + 4, true) === 0x004e4942);
+
+  const root = object(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(20, binaryHeader))));
+  const pending: unknown[] = [root];
+  while (pending.length) {
+    const current = pending.pop();
+    if (!current || typeof current !== 'object') continue;
+    for (const [key, child] of Object.entries(current)) {
+      requireFormat(!['__proto__', 'constructor', 'prototype', 'uri', 'extensions', 'extensionsUsed', 'extensionsRequired'].includes(key));
+      if (child && typeof child === 'object') pending.push(child);
+    }
+  }
+  requireFormat(object(root.asset).version === '2.0');
+  const buffer = object(items(root.buffers, 1, 1)[0]);
+  requireFormat(integer(buffer.byteLength, Math.max(1, binLength - 3), binLength));
+  const bufferLength = buffer.byteLength;
+  const views = items(root.bufferViews, 1, 2048).map(entry => {
+    const { buffer, byteOffset = 0, byteLength, byteStride } = object(entry);
+    requireFormat(buffer === 0 && integer(byteOffset, 0, bufferLength)
+      && integer(byteLength, 1, bufferLength - byteOffset)
+      && (byteStride === undefined || integer(byteStride, 4, 252)));
+    return { byteOffset, byteLength, byteStride: byteStride as number | undefined };
+  });
+  let scalarCount = 0;
+  for (const entry of items(root.accessors, 1, 2048)) {
+    const { bufferView, byteOffset = 0, count, type, componentType, sparse } = object(entry);
+    requireFormat(sparse === undefined && integer(bufferView, 0, views.length - 1)
+      && integer(count, 1, 1_000_000) && typeof type === 'string' && Object.hasOwn(dimensions, type)
+      && typeof componentType === 'number' && Object.hasOwn(components, componentType));
+    const layout = views[bufferView]!;
+    const componentBytes = components[componentType]!;
+    const dimension = dimensions[type]!;
+    const row = type === 'MAT2' ? 2 : type === 'MAT3' ? 3 : type === 'MAT4' ? 4 : undefined;
+    const width = row === undefined ? dimension * componentBytes : Math.ceil(row * componentBytes / 4) * 4 * row;
+    const stride = layout.byteStride ?? width;
+    requireFormat(stride >= width && integer(byteOffset, 0, layout.byteLength)
+      && byteOffset + (count - 1) * stride + width <= layout.byteLength);
+    scalarCount += count * dimension;
+    requireFormat(scalarCount <= 16_000_000);
+  }
+
+  let texturePixels = 0;
+  const images = items(root.images ?? [], 0, 8);
+  for (const image of images) {
+    const { bufferView, mimeType } = object(image);
+    requireFormat(mimeType === 'image/png' && integer(bufferView, 0, views.length - 1));
+    const { byteOffset, byteLength } = views[bufferView]!;
+    const png = binStart + byteOffset;
+    requireFormat(byteLength >= 45 && view.getUint32(png) === 0x89504e47 && view.getUint32(png + 4) === 0x0d0a1a0a
+      && view.getUint32(png + 8) === 13 && view.getUint32(png + 12) === 0x49484452);
+    const width = view.getUint32(png + 16);
+    const height = view.getUint32(png + 20);
+    requireFormat(integer(width, 1, 2048) && integer(height, 1, 2048));
+    texturePixels += width * height;
+    requireFormat(texturePixels <= MAX_TEXTURE_PIXELS);
+  }
+  for (const texture of items(root.textures ?? [], 0, 16)) {
+    requireFormat(integer(object(texture).source, 0, images.length - 1));
+  }
+
+  const nodes = items(root.nodes, 1, 1024).map(object);
+  const children = nodes.map(node => items(node.children ?? [], 0, nodes.length).map(index => {
+    requireFormat(integer(index, 0, nodes.length - 1));
+    return index;
+  }));
+  const parents = new Set<number>();
+  for (const branch of children) for (const child of branch) {
+    requireFormat(!parents.has(child));
+    parents.add(child);
+  }
+  const visiting = new Set<number>();
+  const visited = new Set<number>();
+  function visit(index: number, depth: number) {
+    requireFormat(depth <= 128 && !visiting.has(index));
+    if (visited.has(index)) return;
+    visiting.add(index);
+    for (const child of children[index]!) visit(child, depth + 1);
+    visiting.delete(index);
+    visited.add(index);
+  }
+  for (let index = 0; index < nodes.length; index++) visit(index, 0);
+  for (const scene of items(root.scenes, 1, 16)) {
+    for (const index of items(object(scene).nodes, 1, nodes.length)) requireFormat(integer(index, 0, nodes.length - 1) && !parents.has(index));
+  }
+  for (const mesh of items(root.meshes, 1, 128)) {
+    for (const primitive of items(object(mesh).primitives, 1, 32)) {
+      const { attributes, targets = [] } = object(primitive);
+      requireFormat(Number.isInteger(object(attributes).POSITION));
+      items(targets, 0, 64);
+    }
+  }
+  items(root.skins ?? [], 0, 32);
+  items(root.animations ?? [], 0, 64);
+}

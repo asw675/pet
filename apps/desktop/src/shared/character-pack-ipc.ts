@@ -1,14 +1,13 @@
 import { assetPathSchema, characterPackLimits, characterPackManifestSchema, packVersionSchema } from '@pet-desktop/contracts';
 import { z } from 'zod';
 
-export const builtinCharacterIds = ['star-singer', 'fluffy-ranger', 'nova'] as const;
+export const builtinCharacterIds = ['aegir-island', 'aegir-dorm'] as const;
 export const builtinCharacterIdSchema = z.enum(builtinCharacterIds);
 export type BuiltinCharacterId = z.infer<typeof builtinCharacterIdSchema>;
 
 const builtinVersions: Readonly<Record<BuiltinCharacterId, string>> = {
-  'star-singer': '1.1.0',
-  'fluffy-ranger': '1.0.1',
-  nova: '1.0.0',
+  'aegir-island': '1.0.0',
+  'aegir-dorm': '1.0.0',
 };
 
 export function builtinPackVersion(characterId: string): string | undefined {
@@ -45,7 +44,7 @@ const packRowSchema = z.strictObject({
 export type CharacterPackRow = z.infer<typeof packRowSchema>;
 
 const packBytes = z.custom<ArrayBuffer>(value => Object.prototype.toString.call(value) === '[object ArrayBuffer]'
-  && (value as ArrayBuffer).byteLength > 0 && (value as ArrayBuffer).byteLength <= characterPackLimits.fileBytes);
+  && (value as ArrayBuffer).byteLength > 0 && (value as ArrayBuffer).byteLength <= characterPackLimits.glbBytes);
 const packTransferSchema = z.strictObject({
   manifest: characterPackManifestSchema,
   assets: z.array(z.strictObject({ path: assetPathSchema, data: packBytes })).min(1).max(characterPackLimits.files),

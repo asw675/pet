@@ -45,7 +45,7 @@ export interface BattleNode extends RouteNodeBase {
 export interface EventNode extends RouteNodeBase {
   readonly kind: 'EVENT';
   readonly eventDefId: string;
-  readonly cgId: string;
+  readonly cgId: string | null;
   readonly chanceBps: number;
 }
 
@@ -263,7 +263,7 @@ export function getTripDurationMs(route: RouteDefinition): number {
         break;
       case 'EVENT':
         assertId(node.eventDefId, 'eventDefId');
-        assertId(node.cgId, 'cgId');
+        if (node.cgId !== null) assertId(node.cgId, 'cgId');
         assertInteger(node.chanceBps, 0, BASIS_POINTS, 'chanceBps');
         break;
       default:

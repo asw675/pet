@@ -10,7 +10,7 @@ import {
   TRIP_ROUND_DEFEAT_HEALTH_COST10, TRIP_RULES_VERSION,
 } from '@pet-desktop/domain';
 import type { RewardDraft, TripAdvanceResult, TripFact } from '@pet-desktop/domain';
-import { CHARACTER_CATALOG_VERSION, evaluateCharacterAcquisition, findCharacterDefinition, normalizeCharacterNickname } from '@pet-desktop/domain/character-catalog';
+import { CHARACTER_CATALOG_VERSION, evaluateCharacterAcquisition, findCharacterBattleProfile, normalizeCharacterNickname } from '@pet-desktop/domain/character-catalog';
 import { advanceHomeState, interactHome } from '@pet-desktop/domain/home-simulation';
 import type { HomeSimulationState } from '@pet-desktop/domain/home-simulation';
 import { ROUTE_CATALOG_VERSION } from '@pet-desktop/domain/route-catalog';
@@ -625,7 +625,7 @@ export class AppService {
           power: loadout.battlePower, seed: this.runtime.seed(), startAt: at, route: route.route };
         // Known fighters on the prepared path freeze actual stats, skills and enemies.
         // The legacy intent and unavailable historical templates keep the V1 power rules.
-        const character = findCharacterDefinition(pet.characterId);
+        const character = findCharacterBattleProfile(pet.characterId, pet.legacyCharacterId);
         const snapshot = command.type === 'TRIP_START_PREPARED' && character && loadout.stats !== null
           ? createSkilledTripSnapshot({ ...departure, petStats: loadout.stats, profession: character.profession }) : createTripSnapshot(departure);
         tx.insertTrip({ snapshot, checkpoint: createTripCheckpoint(snapshot), status: 'TRAVELING', reportReadAt: null }, true);

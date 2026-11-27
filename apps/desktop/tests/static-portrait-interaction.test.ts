@@ -3,19 +3,22 @@ import { loadBuiltinPack } from '../src/renderer/asset-packs/builtin-registry';
 import { AdaptiveRendererHost, type VisualRenderer } from '../src/renderer/rendering/adaptive-renderer-host';
 
 describe('static portrait interaction', () => {
-  it('uses the real built-in fallback geometry for pointer and tap feedback, and resets it when paused', async () => {
-    const pack = await loadBuiltinPack('star-singer');
+  it.each(['aegir-island', 'aegir-dorm'])('uses the %s fallback geometry for pointer and tap feedback, and resets it when paused', async characterId => {
+    const pack = await loadBuiltinPack(characterId);
     const preview = pack.variants.find(variant => variant.renderer === 'static')!;
     const setPose = vi.fn<VisualRenderer['setPose']>();
     const play = vi.fn<VisualRenderer['play']>();
     const host = new AdaptiveRendererHost({
       createSurface: () => ({ canvas: new EventTarget() as unknown as HTMLCanvasElement, show: vi.fn(), destroy: vi.fn() }),
-      createRenderer: () => ({
-        init: vi.fn(async () => {}), loadPack: vi.fn(async () => {}), activeVariant: preview,
-        activeCharacterId: 'star-singer', hasDrawnFrame: true, setBaseAction: vi.fn(), clearMouth: vi.fn(),
-        resize: vi.fn(), setPose, play, setExpression: vi.fn(), setMouth: vi.fn(), tick: vi.fn(), hitTest: vi.fn(),
-        setQuality: vi.fn(), setPaused: vi.fn(), destroy: vi.fn(),
-      }),
+      createRenderer: backend => {
+        if (backend === 'gltf-webgl') throw new Error('No glTF runtime in fallback test');
+        return {
+          init: vi.fn(async () => {}), loadPack: vi.fn(async () => {}), activeVariant: preview,
+          activeCharacterId: characterId, hasDrawnFrame: true, setBaseAction: vi.fn(), clearMouth: vi.fn(),
+          resize: vi.fn(), setPose, play, setExpression: vi.fn(), setMouth: vi.fn(), tick: vi.fn(), hitTest: vi.fn(),
+          setQuality: vi.fn(), setPaused: vi.fn(), destroy: vi.fn(),
+        };
+      },
       onState: vi.fn(),
     });
     host.resize(120, 180, 1);
@@ -39,5 +42,5 @@ describe('static portrait interaction', () => {
     await expect(secondTap).resolves.toEqual({ requestId: 'tap-2', status: 'interrupted' });
     expect(setPose).toHaveBeenLastCalledWith({ x: 0, y: 0, scale: 1, facing: 1 });
     host.destroy();
-  });
+  }, 20_000);
 });

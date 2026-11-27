@@ -10,9 +10,8 @@ import { resolvePack } from '../src/shared/resolve-character-pack';
 
 const root = fileURLToPath(new URL('../src/renderer/asset-packs/builtin/', import.meta.url));
 const builtins = [
-  { characterId: 'star-singer', packVersion: '1.1.0', variants: ['static'], logicalSize: { w: 1024, h: 1536 } },
-  { characterId: 'fluffy-ranger', packVersion: '1.0.1', variants: ['sprite', 'static'], logicalSize: { w: 128, h: 128 } },
-  { characterId: 'nova', packVersion: '1.0.0', variants: ['sprite', 'static'], logicalSize: { w: 128, h: 128 } },
+  { characterId: 'aegir-island', modelHash: '34f6d8a9fff1db4d8ee8c68b39fa1c4188977d44cf68b162c945e3d943615c8d' },
+  { characterId: 'aegir-dorm', modelHash: 'e144721ee4c5e1c1c6dd1d4a78e213f64e610eb76ea3ee83e9f229e88fc27e2a' },
 ];
 const packIds = builtins.map(({ characterId }) => characterId);
 
@@ -28,7 +27,7 @@ function collectFiles(directory: string, packRoot: string): string[] {
 }
 
 describe('versioned built-in character fixtures', () => {
-  it.each(builtins)('validates actual on-disk bytes and the entire $characterId directory', async ({ characterId, packVersion, variants, logicalSize }) => {
+  it.each(builtins)('validates actual on-disk bytes and the entire $characterId directory', async ({ characterId, modelHash }) => {
     const directory = join(root, characterId);
     const manifest = characterPackManifestSchema.parse(JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')));
     const expected = ['manifest.json', ...manifest.files.map((file) => file.path)].sort();
@@ -38,18 +37,20 @@ describe('versioned built-in character fixtures', () => {
       expect(bytes.length).toBe(file.bytes);
       expect(createHash('sha256').update(bytes).digest('hex')).toBe(file.sha256);
     }
+    expect(manifest.files.find(file => file.path === 'assets/model.glb')?.sha256).toBe(modelHash);
     const resolved = await resolvePack(manifest, {
       paths: () => expected.filter((path) => path !== 'manifest.json'),
       read: async (path) => new Uint8Array(readFileSync(join(directory, path))),
-    }, { characterId, packVersion, appVersion: '0.0.0' });
+    }, { characterId, packVersion: '1.0.0', appVersion: '0.0.0' });
     expect(resolved.manifest.characterId).toBe(characterId);
-    expect(resolved.manifest.logicalSize).toEqual(logicalSize);
-    expect(resolved.variants.map((variant) => variant.renderer)).toEqual(variants);
+    expect(resolved.manifest.logicalSize).toEqual({ w: 400, h: 600 });
+    expect(resolved.variants.map((variant) => variant.renderer)).toEqual(['gltf', 'static']);
   });
 
   it('exposes only the known versioned built-ins', async () => {
     expect([...builtinPackIds()].sort()).toEqual([...packIds].sort());
     expect([...builtinPackIds()].sort()).toEqual(CHARACTER_CATALOG.map(character => character.characterId).sort());
+    expect(readdirSync(root).sort()).toEqual([...packIds].sort());
     await expect(loadBuiltinPack('https://example.invalid/pack')).rejects.toThrow();
     await expect(loadBuiltinPack('../../outside')).rejects.toThrow();
   });
@@ -57,11 +58,12 @@ describe('versioned built-in character fixtures', () => {
   it.each(packIds)('resolves %s through Vite data imports without any network or filesystem bridge', async (characterId) => {
     const resolved = await loadBuiltinPack(characterId);
     expect(resolved.manifest.characterId).toBe(characterId);
+    expect(Array.from(resolved.readAsset('assets/model.glb')!.subarray(0, 4))).toEqual([0x67, 0x6c, 0x54, 0x46]);
     const thumbnail = resolved.readAsset(resolved.manifest.thumbnail);
     expect(thumbnail?.length).toBeGreaterThan(8);
     expect([...thumbnail!.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
     // Returned data cannot mutate the prepared asset storage.
     thumbnail![0] = 0;
     expect(resolved.readAsset(resolved.manifest.thumbnail)?.[0]).toBe(137);
-  });
+  }, 20_000);
 });

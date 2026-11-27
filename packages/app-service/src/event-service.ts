@@ -1,7 +1,7 @@
 import { eventOccurrenceViewSchema, eventPageSchema } from '@pet-desktop/contracts/events';
 import type { EventListQuery, EventOccurrenceView, EventPage, EventReward } from '@pet-desktop/contracts/events';
 import type { DomainEvent } from '@pet-desktop/contracts';
-import { EVENT_CATALOG } from '@pet-desktop/domain/event-catalog';
+import { eventCatalogForPet } from '@pet-desktop/domain/event-catalog';
 import { resolveEventOccurrence, selectEvent } from '@pet-desktop/domain/event-engine';
 import type { EventResolutionResult, EventTrigger, FrozenEventOccurrence } from '@pet-desktop/domain/event-engine';
 import { levelForXp } from '@pet-desktop/domain/progression';
@@ -56,7 +56,7 @@ export function triggerEvent(ctx: EventMutation, pet: PetRecord, trigger: EventT
     tx.insertEventTriggerReceipt({ ...audit, kind: 'NO_EVENT', reason: 'TRIGGER_INELIGIBLE', rngState: seed, drawCount: 0 });
     return;
   }
-  const result = selectEvent(EVENT_CATALOG, { trigger, triggerKey: key, occurrenceId: ctx.createOccurrenceId(), seed, at,
+  const result = selectEvent(eventCatalogForPet(pet.legacyCharacterId), { trigger, triggerKey: key, occurrenceId: ctx.createOccurrenceId(), seed, at,
     chanceBps: ctx.policy[trigger], context: { petId: pet.petId, characterId: pet.characterId, presence: pet.presence,
       level: levelForXp(pet.xp), bond10: pet.bond10, ...provenance }, history: tx.listEventHistory(pet.petId, at) });
   const rng = { rngState: result.rngState, drawCount: result.drawCount };
@@ -116,7 +116,8 @@ function commitResolution(ctx: EventMutation, occurrence: FrozenEventOccurrence,
   const { tx } = ctx;
   const { effects, resolvedAt } = resolution;
   const pet = tx.getPet(occurrence.petId);
-  if (!pet || pet.characterId !== occurrence.characterId || resolvedAt > ctx.authorityAt) throw new Error('Invalid event owner/time');
+  if (!pet || (pet.characterId !== occurrence.characterId && pet.legacyCharacterId !== occurrence.characterId)
+    || resolvedAt > ctx.authorityAt) throw new Error('Invalid event owner/time');
   // Integrate to the actual deadline/choice, not the eventual catch-up time.
   // Offsite pets retain their frozen travel inputs and receive no HOME recovery.
   const home = advanceHomeState(readHomeState(tx, pet, ctx.authorityAt), resolvedAt);
@@ -156,11 +157,15 @@ function commitResolution(ctx: EventMutation, occurrence: FrozenEventOccurrence,
   triggerBondMilestones(ctx, pet.petId, home.bond10, bond10, resolvedAt);
 }
 
-function projectEvent(record: EventOccurrenceRecord): EventOccurrenceView {
+function projectEvent(tx: AppTransaction, record: EventOccurrenceRecord): EventOccurrenceView {
   const o = record.occurrence;
+  const pet = tx.getPet(o.petId);
+  if (!pet || (pet.characterId !== o.characterId && pet.legacyCharacterId !== o.characterId)) {
+    throw new Error('Invalid event owner');
+  }
   const artState = record.rewards.some(reward => reward.kind === 'CG_UNLOCK') ? 'UNLOCKED'
-    : o.asset?.state === 'PINNED' ? 'LOCKED' : o.asset?.state === 'FUTURE_UNAVAILABLE' ? 'UNAVAILABLE' : 'NONE';
-  return eventOccurrenceViewSchema.parse({ occurrenceId: o.occurrenceId, petId: o.petId, characterId: o.characterId,
+    : o.asset?.state === 'PINNED' && o.characterId === pet.characterId ? 'LOCKED' : o.asset === null ? 'NONE' : 'UNAVAILABLE';
+  return eventOccurrenceViewSchema.parse({ occurrenceId: o.occurrenceId, petId: o.petId, characterId: pet.characterId,
     eventId: o.eventId, eventVersion: o.eventVersion, trigger: o.trigger, sourceTripId: o.sourceTripId, routeId: o.routeId,
     occurredAt: o.occurredAt, rarity: o.rarity, title: o.narrative.title, narrative: o.narrative.text, actionId: o.narrative.actionId,
     choices: o.choices.map(choice => ({ choiceId: choice.choiceId, label: choice.label })), deadlineAt: o.deadlineAt,
@@ -171,5 +176,5 @@ function projectEvent(record: EventOccurrenceRecord): EventOccurrenceView {
 export function projectEvents(tx: AppTransaction, query: EventListQuery, revision: number): EventPage {
   const { total, pendingTotal, events } = tx.listEvents(query);
   return eventPageSchema.parse({ revision, petId: query.petId ?? null, filter: query.filter, offset: query.offset, limit: query.limit,
-    total, pendingTotal, rows: events.map(projectEvent) });
+    total, pendingTotal, rows: events.map(record => projectEvent(tx, record)) });
 }

@@ -5,6 +5,7 @@ import {
 } from '@pet-desktop/contracts';
 import type { CharacterPackManifest, SpriteAtlas } from '@pet-desktop/contracts';
 import { parseCubismModelSettings, type CubismModelSettings, validateCubismMetadata } from './cubism-model-settings';
+import { validateEmbeddedGlb } from './embedded-glb';
 
 /** A capability for one already selected local pack. */
 export interface PackSource {
@@ -38,6 +39,7 @@ export type PackResolveErrorCode =
   | 'TEXTURE_BUDGET_EXCEEDED'
   | 'INVALID_ATLAS'
   | 'INVALID_CUBISM'
+  | 'INVALID_GLTF'
   | 'ABORTED'
   | 'TIMEOUT';
 
@@ -61,6 +63,7 @@ interface ResolvedVariantBase {
 export type ResolvedPackVariant =
   | (ResolvedVariantBase & { readonly renderer: 'sprite'; readonly atlas: SpriteAtlas })
   | (ResolvedVariantBase & { readonly renderer: 'static' })
+  | { readonly renderer: 'gltf'; readonly id: string; readonly entry: string }
   | { readonly renderer: 'cubism'; readonly id: string; readonly entry: string; readonly model: CubismModelSettings;
     readonly textures: readonly { readonly path: string; readonly size: PackImageSize }[] };
 
@@ -218,8 +221,8 @@ export async function resolvePack(
     const manifest = parsed.data;
     if (manifest.characterId !== options.characterId || manifest.packVersion !== options.packVersion) fail('IDENTITY_MISMATCH');
     if (!versionAtLeast(options.appVersion, manifest.minAppVersion)) fail('INCOMPATIBLE_APP');
-    if (manifest.variants.some(variant => !['sprite', 'static', 'cubism'].includes(variant.renderer))
-      || manifest.files.some(file => !file.path.endsWith('.png') && !file.path.endsWith('.json') && !file.path.endsWith('.moc3'))
+    if (manifest.variants.some(variant => !['sprite', 'static', 'cubism', 'gltf'].includes(variant.renderer))
+      || manifest.files.some(file => !/\.(?:png|json|moc3|glb)$/u.test(file.path))
       || !manifest.thumbnail.endsWith('.png')) fail('UNSUPPORTED_FORMAT');
     if (!manifest.variants.some(variant => variant.renderer === 'static')) fail('NO_STATIC_FALLBACK');
 
@@ -276,6 +279,12 @@ export async function resolvePack(
         const imageSize = images.get(atlas.image);
         if (!imageSize || imageSize.w !== atlas.size.w || imageSize.h !== atlas.size.h) fail('INVALID_ATLAS');
         variants.push({ renderer: 'sprite', id: variant.id, entry: variant.entry, atlas, imagePath: atlas.image, imageSize });
+      } else if (variant.renderer === 'gltf') {
+        const data = verified.get(variant.entry);
+        if (!data) fail('INVALID_GLTF');
+        try { validateEmbeddedGlb(data); }
+        catch { fail('INVALID_GLTF'); }
+        variants.push({ renderer: 'gltf', id: variant.id, entry: variant.entry });
       } else if (variant.renderer === 'cubism') {
         const jsonBytes = verified.get(variant.entry);
         if (!jsonBytes) fail('INVALID_CUBISM');

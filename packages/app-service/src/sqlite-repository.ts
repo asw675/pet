@@ -28,7 +28,7 @@ import type {
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const UINT32_MAX = 0xffff_ffff;
 const BUSY_TIMEOUT_MS = 5_000;
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 const JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_JSON_SCHEMA_VERSION = 1;
 const MIGRATION_001_MAX_TRIP_FACTS = 14;
@@ -924,6 +924,43 @@ CREATE TRIGGER preserve_event_choice_receipt BEFORE DELETE ON commands WHEN EXIS
 BEGIN SELECT RAISE(ABORT,'event choice receipt is immutable'); END;
 `;
 
+const MIGRATION_015 = `
+CREATE TABLE pet_character_origins (
+  pet_id TEXT PRIMARY KEY NOT NULL REFERENCES pets(pet_id),
+  legacy_character_id TEXT NOT NULL CHECK (legacy_character_id IN ('star-singer','fluffy-ranger','nova'))
+) STRICT;
+INSERT INTO pet_character_origins (pet_id,legacy_character_id)
+  SELECT pet_id,character_id FROM pets WHERE character_id IN ('star-singer','fluffy-ranger','nova');
+DROP TRIGGER freeze_acquired_pet_character;
+DROP TRIGGER protect_acquired_pet_character_insert;
+UPDATE pets SET
+  nickname=CASE
+    WHEN character_id='star-singer' AND nickname='星咏' THEN '埃吉尔·岛屿'
+    WHEN character_id='fluffy-ranger' AND nickname='绒绒' THEN '埃吉尔·宿舍'
+    WHEN character_id='nova' AND nickname='诺瓦' THEN '埃吉尔·岛屿'
+    ELSE nickname END,
+  character_id=CASE WHEN character_id='fluffy-ranger' THEN 'aegir-dorm' ELSE 'aegir-island' END
+  WHERE pet_id IN (SELECT pet_id FROM pet_character_origins);
+CREATE TRIGGER freeze_acquired_pet_character BEFORE UPDATE ON pets
+WHEN OLD.character_id IS NOT NEW.character_id AND (
+  EXISTS (SELECT 1 FROM pet_acquisitions a WHERE a.pet_id=OLD.pet_id)
+  OR EXISTS (SELECT 1 FROM pet_character_origins o WHERE o.pet_id=OLD.pet_id)
+)
+BEGIN SELECT RAISE(ABORT, 'acquired pet character is immutable'); END;
+CREATE TRIGGER protect_acquired_pet_character_insert BEFORE INSERT ON pets
+WHEN EXISTS (SELECT 1 FROM pets p WHERE p.pet_id=NEW.pet_id AND p.character_id IS NOT NEW.character_id AND (
+  EXISTS (SELECT 1 FROM pet_acquisitions a WHERE a.pet_id=p.pet_id)
+  OR EXISTS (SELECT 1 FROM pet_character_origins o WHERE o.pet_id=p.pet_id)
+))
+BEGIN SELECT RAISE(ABORT, 'acquired pet character is immutable'); END;
+CREATE TRIGGER preserve_pet_character_origin_insert BEFORE INSERT ON pet_character_origins
+BEGIN SELECT RAISE(ABORT, 'legacy character origin is immutable'); END;
+CREATE TRIGGER freeze_pet_character_origin BEFORE UPDATE ON pet_character_origins
+BEGIN SELECT RAISE(ABORT, 'legacy character origin is immutable'); END;
+CREATE TRIGGER preserve_pet_character_origin BEFORE DELETE ON pet_character_origins
+BEGIN SELECT RAISE(ABORT, 'legacy character origin is immutable'); END;
+`;
+
 const MIGRATIONS = Object.freeze([
   { version: 1, sql: MIGRATION_001 },
   { version: 2, sql: MIGRATION_002 },
@@ -939,6 +976,7 @@ const MIGRATIONS = Object.freeze([
   { version: 12, sql: AI_PROACTIVE_MIGRATION_SQL },
   { version: 13, sql: AI_MEMORY_FTS_MIGRATION_SQL },
   { version: 14, sql: HOST_SHORTCUT_BINDINGS_MIGRATION_SQL },
+  { version: 15, sql: MIGRATION_015 },
 ]);
 
 /** FNV-1a is a migration-change detector, not a security signature. */
@@ -1181,7 +1219,8 @@ function validateSnapshot(value: unknown): TripSnapshot {
         break;
       case 'EVENT':
         closed(data, 'event node', [...common, 'eventDefId', 'cgId', 'chanceBps']);
-        id(data.eventDefId); id(data.cgId); integer(data.chanceBps, 'event probability', 0, 10_000);
+        id(data.eventDefId); if (data.cgId !== null) id(data.cgId);
+        integer(data.chanceBps, 'event probability', 0, 10_000);
         break;
     }
   }
@@ -1269,6 +1308,9 @@ function validateFact(value: unknown): TripFact {
 function validatePet(pet: PetRecord): PetRecord {
   const result = {
     petId: id(pet.petId), characterId: id(pet.characterId), nickname: string(pet.nickname, 'nickname', 80),
+    ...(pet.legacyCharacterId === undefined ? {} : {
+      legacyCharacterId: enumeration(pet.legacyCharacterId, 'legacy character', ['star-singer', 'fluffy-ranger', 'nova']),
+    }),
     power: integer(pet.power, 'power', 1, 1000), presence: presenceSchema.parse(pet.presence),
     activity: activitySchema.nullable().parse(pet.activity), mood: moodSchema.parse(pet.mood),
     healthStatus: healthStatusSchema.parse(pet.healthStatus), visibility: visibilitySchema.parse(pet.visibility),
@@ -1285,6 +1327,7 @@ function petFromRow(value: unknown): PetRecord {
   const row = object(value, 'pet row');
   return validatePet({
     petId: id(row.pet_id), characterId: id(row.character_id), nickname: string(row.nickname, 'nickname', 80),
+    ...(row.legacy_character_id === null ? {} : { legacyCharacterId: id(row.legacy_character_id) }),
     power: integer(row.power, 'power'), presence: presenceSchema.parse(row.presence), activity: activitySchema.nullable().parse(row.activity),
     mood: moodSchema.parse(row.mood), healthStatus: healthStatusSchema.parse(row.health_status), visibility: visibilitySchema.parse(row.visibility),
     moodScore10: integer(row.mood_score10, 'mood score'), healthPoints10: integer(row.health_points10, 'health points'),
@@ -1470,9 +1513,10 @@ function commerceOperationFromRow(value: unknown, materials: CommerceMaterialAmo
   }
 }
 
-const PET_SELECT = `SELECT p.*, s.presence, s.activity, s.mood, s.health_status, s.visibility,
+const PET_SELECT = `SELECT p.*, o.legacy_character_id, s.presence, s.activity, s.mood, s.health_status, s.visibility,
   s.mood_score10, s.health_points10, s.energy10, s.bond10, g.power, g.xp
-  FROM pets p LEFT JOIN pet_states s USING(pet_id) LEFT JOIN pet_progression g USING(pet_id)`;
+  FROM pets p LEFT JOIN pet_character_origins o USING(pet_id)
+  LEFT JOIN pet_states s USING(pet_id) LEFT JOIN pet_progression g USING(pet_id)`;
 const TRIP_SELECT = `SELECT t.*, r.read_at AS report_read_at, r.trip_id AS report_trip_id
   FROM trips t LEFT JOIN trip_reports r USING(trip_id)`;
 

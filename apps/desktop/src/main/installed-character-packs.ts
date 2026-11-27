@@ -11,6 +11,7 @@ import { PackResolveError, resolvePack, type ResolvedPack } from '../shared/reso
 const manifestName = 'manifest.json';
 const selectionName = 'active.json';
 const manifestLimit = 256 * 1024;
+const retiredCharacterIds = ['star-singer', 'fluffy-ranger', 'nova'] as const;
 
 export class CharacterPackStoreError extends Error {
   constructor(readonly code: CharacterPackFailure) {
@@ -131,6 +132,21 @@ async function writeNewFile(path: string, data: Uint8Array | string): Promise<vo
 
 export class InstalledCharacterPacks {
   constructor(private readonly userData: string, private readonly appVersion: string) {}
+
+  async removeRetiredPacks(): Promise<void> {
+    const parent = await realpath(this.userData);
+    const store = join(parent, 'character-packs');
+    if (!await statIfPresent(store) || await verifiedDirectory(store) !== store) return;
+    const results = await Promise.allSettled(retiredCharacterIds.map(async (characterId) => {
+      const directory = join(store, characterId);
+      const entry = await statIfPresent(directory);
+      if (entry?.isDirectory() && !entry.isSymbolicLink() && await verifiedDirectory(directory) === directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
 
   private async characterDirectory(characterId: BuiltinCharacterId, create = false): Promise<string | undefined> {
     const parent = await realpath(this.userData);

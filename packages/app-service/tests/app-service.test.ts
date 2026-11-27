@@ -3,9 +3,11 @@ import { CONTRACT_SCHEMA_VERSION, ipcResultSchema } from '@pet-desktop/contracts
 import type { AppSnapshot, CharacterCatalogPage, DomainCommand, DomainEvent, GalleryPage, GalleryQuery, InventoryPage } from '@pet-desktop/contracts';
 import type { EquipmentSlot } from '@pet-desktop/contracts/inventory';
 import type { TravelCatalog, TravelPreview, TravelReportsPage, TravelReportsQuery, TripDepartureLoadout, TripPreparationPayload } from '@pet-desktop/contracts/travel';
-import { DEMO_ROUTE } from '@pet-desktop/domain';
-import { findBuiltinCg } from '@pet-desktop/domain/cg-catalog';
+import { createTripCheckpoint, createTripSnapshot, DEMO_ROUTE } from '@pet-desktop/domain';
+import { findBuiltinCg, findBuiltinEventCg } from '@pet-desktop/domain/cg-catalog';
 import { CHARACTER_CATALOG_VERSION } from '@pet-desktop/domain/character-catalog';
+import { EVENT_CATALOG } from '@pet-desktop/domain/event-catalog';
+import { selectEvent } from '@pet-desktop/domain/event-engine';
 import { HOME_RULES, advanceHomeState } from '@pet-desktop/domain/home-simulation';
 import { ITEM_CATALOG_VERSION } from '@pet-desktop/domain/item-catalog';
 import { ROUTE_CATALOG_VERSION } from '@pet-desktop/domain/route-catalog';
@@ -15,6 +17,7 @@ import type { EventHistoryEntry, FrozenEventOccurrence } from '@pet-desktop/doma
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import type { EventPolicy } from '../src/event-service.js';
 import { AppService } from '../src/app-service.js';
+import { freezeTripCgAssets } from '../src/gallery-service.js';
 import type {
   AppRepository, AppRuntime, AppTransaction, CgUnlock, CgUnlockInput, CommandOutcome, CommandReceipt,
   CommerceOperationRecord, HomeScheduleRecord, InventoryItem, ItemInstanceRecord, OutboxRecord, PetAcquisitionRecord, PetEquipmentRecord, PetRecord, PreferencesRecord, RewardLine, SettlementRecord, TripCgAssetPin, TripDepartureLoadoutRecord, TripRecord,
@@ -368,6 +371,16 @@ function depart(service: AppService, petId = 'pet-1', id = 'depart-1') {
   return app.pets.find((pet) => pet.petId === petId)!.trip!.tripId;
 }
 
+function archivedDeparture(service: AppService, repo: MemoryRepository, characterId = 'star-singer', id = 'depart-1') {
+  const tripId = depart(service, 'pet-1', id);
+  const departure = repo.getTrip(tripId)!;
+  const { petId, seed, power, startAt } = departure.snapshot;
+  const snapshot = createTripSnapshot({ tripId, petId, seed, power, startAt, route: DEMO_ROUTE });
+  repo.updateTrip({ ...departure, snapshot, checkpoint: createTripCheckpoint(snapshot) });
+  for (const pin of freezeTripCgAssets({ ...repo.getPet(petId)!, characterId }, snapshot)) repo.insertTripCgAssetPin(pin);
+  return tripId;
+}
+
 const galleryQuery: GalleryQuery = { filter: 'ALL', offset: 0, limit: 50 };
 
 function requestGallery(service: AppService, query: GalleryQuery = galleryQuery): { snapshot: AppSnapshot; gallery: GalleryPage } {
@@ -624,8 +637,8 @@ describe('deterministic, atomic offline settlement', () => {
         { petId: 'pet-1', presence: 'HOME', xp: 24 }, { petId: 'pet-2', presence: 'HOME', xp: 24 },
       ] });
       expect(repo.state.settlements).toHaveLength(2);
-      expect(repo.state.rewards).toHaveLength(10);
-      expect(repo.state.cgs).toHaveLength(2);
+      expect(repo.state.rewards).toHaveLength(8);
+      expect(repo.state.cgs).toHaveLength(0);
       expect(repo.state.inventory).toEqual([{ itemId: 'herb', quantity: 2 }, { itemId: 'slime-gel', quantity: 2 }]);
       expect(repo.getSettlement(trip1)!.settledAt).toBe(START + 15 * MINUTE);
       expect(repo.getSettlement(trip2)!.settledAt).toBe(START + 16 * MINUTE);
@@ -727,7 +740,7 @@ describe('deterministic, atomic offline settlement', () => {
     expect(repo.getCommandReceipt(next.commandId)).toBeNull();
     repo.failOnEvent = null;
     expect(success(service.dispatch(next))).toMatchObject({ walletCoins: 8, primaryPetId: 'pet-2', pets: [{ xp: 24 }, { xp: 0 }] });
-    expect(repo.listRewards(tripId)).toHaveLength(5);
+    expect(repo.listRewards(tripId)).toHaveLength(4);
     expect(repo.state.outbox.filter((entry) => entry.event.type === 'TripSettled')).toHaveLength(1);
     const settled = copy(repo.state);
     service.dispatch(next);
@@ -737,10 +750,10 @@ describe('deterministic, atomic offline settlement', () => {
 
   it('records repeated CG rewards by trip but unlocks each pet/variant only once', () => {
     const { service, runtime, repo } = fixture();
-    const first = depart(service);
+    const first = archivedDeparture(service, repo);
     runtime.at += 15 * MINUTE;
     service.getSnapshot();
-    const second = depart(service, 'pet-1', 'depart-2');
+    const second = archivedDeparture(service, repo, 'star-singer', 'depart-2');
     runtime.at += 15 * MINUTE;
     const app = service.getSnapshot();
     expect(app.pets[0]).toMatchObject({ xp: 48, trip: { tripId: second, status: 'SETTLED' } });
@@ -755,24 +768,44 @@ describe('deterministic, atomic offline settlement', () => {
 });
 
 describe('historical CG acquisition and gallery projection', () => {
-  it('projects both pets with only locked metadata, has stable pagination, and filters on the authority', () => {
+  it('shows saved event choices under the new appearance and retains their old pinned rewards', () => {
+    const { service, repo } = fixture();
+    const characterId = 'fluffy-ranger', eventId = 'fluffy-ranger.meadow-homecoming';
+    const current = EVENT_CATALOG.find(entry => entry.eventId === eventId)!;
+    const art = findBuiltinEventCg(characterId, eventId, 'default')!;
+    const { assetVersion, assetHash, variant } = art;
+    const result = selectEvent([{ ...current, version: 2, conditions: [
+      { kind: 'CHARACTER', characterIds: [characterId] }, { kind: 'PRESENCE', presence: 'HOME' },
+    ], effects: [{ kind: 'CG_UNLOCK' }], asset: { state: 'PINNED', characterId, eventDefId: eventId,
+      cgId: eventId, variant, assetVersion, assetHash } }], {
+      trigger: 'TRIP_RETURNED', triggerKey: 'archived-trigger', occurrenceId: 'archived-occurrence', seed: 8,
+      at: START, chanceBps: 10_000, context: { petId: 'pet-2', characterId, presence: 'HOME', level: 1, bond10: 0,
+        sourceTripId: 'archived-trip', routeId: DEMO_ROUTE.routeId }, history: [],
+    });
+    if (result.kind !== 'OCCURRENCE') throw new Error('Missing archived occurrence fixture');
+    repo.savePet({ ...repo.getPet('pet-2')!, legacyCharacterId: characterId });
+    repo.insertEventOccurrence(result.occurrence);
+    const read = () => service.handleRequest({ schemaVersion: 1, requestId: 'read-archived-event',
+      method: 'events/list', payload: { filter: 'ALL', offset: 0, limit: 20 } });
+    expect(read()).toMatchObject({ ok: true, events: { rows: [
+      { characterId: 'aegir-dorm', status: 'PENDING', artState: 'UNAVAILABLE' },
+    ] } });
+    const selected = command('archived-event-choice','EVENT_CHOOSE',
+      { petId: 'pet-2', occurrenceId: result.occurrence.occurrenceId, choiceId: 'listen-to-story' },
+      { expectedRevision: service.getSnapshot().revision });
+    expect(service.dispatch(selected).ok).toBe(true);
+    expect(read()).toMatchObject({ ok: true, events: { rows: [{ characterId: 'aegir-dorm', status: 'RESOLVED' }] } });
+    expect(requestGallery(service, { ...galleryQuery, characterId: 'aegir-dorm' }).gallery.rows[0]).toMatchObject({
+      characterId, eventDefId: eventId, assetRef: { state: 'PINNED', characterId, assetVersion, assetHash },
+    });
+  });
+
+  it('does not offer retired illustrations on a fresh save', () => {
     const { service } = fixture();
     const { gallery } = requestGallery(service);
-    expect(gallery.total).toBe(4);
-    expect(gallery.rows.map((row) => [row.petId, row.characterId, row.unlockStatus])).toEqual([
-      ['pet-1', 'star-singer', 'LOCKED'], ['pet-1', 'star-singer', 'LOCKED'],
-      ['pet-2', 'fluffy-ranger', 'LOCKED'], ['pet-2', 'fluffy-ranger', 'LOCKED'],
-    ]);
-    for (const row of gallery.rows) {
-      expect(Object.keys(row).sort()).toEqual([
-        'petId', 'characterId', 'cgId', 'variant', 'title', 'hint', 'routeId', 'eventDefId', 'rarity', 'unlockStatus',
-      ].sort());
-    }
-    expect(requestGallery(service, { ...galleryQuery, offset: 1, limit: 1 }).gallery.rows).toEqual([gallery.rows[1]]);
-    expect(requestGallery(service, { ...galleryQuery, offset: 4, limit: 1 }).gallery.rows).toEqual([]);
-    expect(requestGallery(service, { ...galleryQuery, petId: 'pet-2', characterId: 'fluffy-ranger', filter: 'LOCKED',
-      routeId: DEMO_ROUTE.routeId, eventDefId: 'dew-postcard', rarity: 'COMMON' }).gallery.rows).toEqual([gallery.rows.find(row => row.petId === 'pet-2' && row.cgId === 'morning-dew')]);
-    expect(requestGallery(service, { ...galleryQuery, petId: 'pet-2', characterId: 'star-singer' }).gallery.total).toBe(0);
+    expect(gallery.total).toBe(0);
+    expect(gallery.rows).toEqual([]);
+    expect(requestGallery(service, { ...galleryQuery, petId: 'pet-2', characterId: 'aegir-dorm', filter: 'LOCKED' }).gallery.total).toBe(0);
     expect(requestGallery(service, { ...galleryQuery, filter: 'FAVORITES' }).gallery.total).toBe(0);
     expect(service.handleRequest({ schemaVersion: 1, requestId: 'bad-pet', method: 'gallery/list',
       payload: { ...galleryQuery, petId: 'missing' } })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
@@ -780,20 +813,20 @@ describe('historical CG acquisition and gallery projection', () => {
       payload: { ...galleryQuery, limit: 51 } })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
   });
 
-  it('pins the exact CG identity at departure, then settles and queries it at one revision', () => {
+  it('settles an archived pin and queries it under its current appearance at one revision', () => {
     const { service, repo, runtime } = fixture();
-    const tripId = depart(service);
+    const tripId = archivedDeparture(service, repo);
     const entry = findBuiltinCg('star-singer', 'morning-dew')!;
     expect(entry.assetHash).toMatch(/^[0-9a-f]{64}$/u);
     expect(repo.listTripCgAssetPins(tripId)).toEqual([{
       tripId, petId: 'pet-1', characterId: 'star-singer', cgId: 'morning-dew', variant: 'default', eventDefId: 'dew-postcard',
       assetRef: { state: 'PINNED', characterId: 'star-singer', eventDefId: 'dew-postcard', assetVersion: entry.assetVersion, assetHash: entry.assetHash },
     }]);
-    expect(requestGallery(service).gallery.rows[0]!.unlockStatus).toBe('LOCKED');
+    expect(requestGallery(service).gallery.rows).toEqual([]);
     runtime.at += 15 * MINUTE;
     // The query catches up the due trip and reflects the authoritative unlock
     // with exactly the same revision as the snapshot in its response.
-    const result = requestGallery(service, { ...galleryQuery, filter: 'UNLOCKED' });
+    const result = requestGallery(service, { ...galleryQuery, filter: 'UNLOCKED', characterId: 'aegir-island' });
     expect(result.snapshot.pets[0]).toMatchObject({ presence: 'HOME', xp: 24 });
     expect(result.gallery.rows[0]).toMatchObject({ petId: 'pet-1', title: entry.title, hint: entry.hint,
       sourceTripId: tripId, unlockedAt: START + 15 * MINUTE, favorite: false, viewedAt: null,
@@ -805,7 +838,7 @@ describe('historical CG acquisition and gallery projection', () => {
 
   it('never replaces a missing acquisition version with the current picture', () => {
     const { service, repo, runtime } = fixture();
-    const tripId = depart(service);
+    const tripId = archivedDeparture(service, repo);
     // A realistic historical version not bundled in this build, frozen by the
     // earlier content release. This editing hook exists only in the test fake.
     const historicalRef = { state: 'PINNED' as const, assetVersion: '0.0.1', assetHash: '1'.repeat(64),
@@ -826,7 +859,7 @@ describe('historical CG acquisition and gallery projection', () => {
   it('preserves unavailable CG unlocks instead of erasing or mapping them to unrelated characters', () => {
     const { service, repo, runtime } = fixture();
     repo.savePet({ ...repo.getPet('pet-1')!, characterId: 'unreleased-character' });
-    const tripId = depart(service);
+    const tripId = archivedDeparture(service, repo, 'unreleased-character');
     expect(repo.listTripCgAssetPins(tripId)[0]).toMatchObject({ characterId: 'unreleased-character',
       assetRef: { state: 'UNAVAILABLE_AT_DEPARTURE' } });
     runtime.at += 15 * MINUTE;
@@ -847,7 +880,7 @@ describe('historical CG acquisition and gallery projection', () => {
     const keys = { petId: 'pet-1', cgId: 'morning-dew', variant: 'default' };
     expect(service.dispatch(command('locked-fav', 'CG_SET_FAVORITE', { ...keys, favorite: true })))
       .toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
-    const tripId = depart(service);
+    const tripId = archivedDeparture(service, repo);
     runtime.at += 15 * MINUTE;
     const original = service.getSnapshot();
     const rewards = repo.listRewards(tripId);
@@ -882,83 +915,74 @@ describe('historical CG acquisition and gallery projection', () => {
 });
 
 describe('authoritative character catalog, acquisition and nickname', () => {
-  const acquireNova = { characterId: 'nova', catalogVersion: CHARACTER_CATALOG_VERSION };
+  const acquireDorm = { characterId: 'aegir-dorm', catalogVersion: CHARACTER_CATALOG_VERSION };
 
-  function settleTrips(service: AppService, runtime: FakeRuntime, count: number, prefix: string): void {
-    for (let i = 0; i < count; i++) {
-      depart(service, 'pet-1', `${prefix}-${i}`);
-      runtime.at += 15 * MINUTE;
-      service.getSnapshot();
-    }
+  function withoutDorm(repo: MemoryRepository): void {
+    repo.savePet({ ...repo.getPet('pet-2')!, characterId: 'unrecognized-legacy-template' });
   }
 
   it('records actual fresh starter origins without changing historic instance IDs, stats or visibility', () => {
     const { service, repo } = fixture();
     const result = requestCharacters(service);
     expect(result.snapshot).toMatchObject({ revision: 0, primaryPetId: 'pet-1', walletCoins: 0, pets: [
-      { petId: 'pet-1', characterId: 'star-singer', nickname: '星咏', visibility: 'VISIBLE', presence: 'HOME', xp: 0, energy: 100 },
-      { petId: 'pet-2', characterId: 'fluffy-ranger', nickname: '绒绒', visibility: 'HIDDEN', presence: 'HOME', xp: 0, energy: 100 },
+      { petId: 'pet-1', characterId: 'aegir-island', nickname: '埃吉尔·岛屿', visibility: 'VISIBLE', presence: 'HOME', xp: 0, energy: 100 },
+      { petId: 'pet-2', characterId: 'aegir-dorm', nickname: '埃吉尔·宿舍', visibility: 'HIDDEN', presence: 'HOME', xp: 0, energy: 100 },
     ] });
     expect(repo.state.pets.map(pet => pet.power)).toEqual([30, 25]);
     expect(repo.state.acquisitions).toEqual(['pet-1', 'pet-2'].map(petId => ({ petId, acquiredAt: START,
       origin: 'STARTER', catalogVersion: CHARACTER_CATALOG_VERSION, coinCost: 0, commandId: null })));
     expect(result.characters.rows.map(row => [row.characterId, row.availability])).toEqual([
-      ['star-singer','ALREADY_OWNED'], ['fluffy-ranger','ALREADY_OWNED'], ['nova','UNMET_REQUIREMENT'],
+      ['aegir-island','ALREADY_OWNED'], ['aegir-dorm','ALREADY_OWNED'],
     ]);
-    expect(result.characters.rows[0]?.instances).toEqual([{ petId: 'pet-1', nickname: '星咏', origin: 'STARTER', acquiredAt: START }]);
+    expect(result.characters.rows[0]?.instances).toEqual([{ petId: 'pet-1', nickname: '埃吉尔·岛屿', origin: 'STARTER', acquiredAt: START }]);
     expect(repo.state.outbox).toEqual([]);
   });
 
-  it('recomputes gate and coin requirement in the write transaction; one purchase creates exactly one independent pet', () => {
+  it('recomputes eligibility and acquires a missing starter only once without spending', () => {
     const { service, repo, runtime } = fixture();
-    settleTrips(service, runtime, 2, 'unlock-prefix');
-    const before = requestCharacters(service);
-    expect(before.characters.settledTrips).toBe(2);
-    expect(before.characters.walletCoins).toBe(16);
-    expect(service.dispatch(command('too-early', 'PET_ACQUIRE', acquireNova))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
-    expect(repo.state.pets).toHaveLength(2);
-    expect(repo.state.wallet).toBe(16);
-    settleTrips(service, runtime, 1, 'unlock-final');
+    withoutDorm(repo);
+    runtime.forcedPetId = 'pet-dorm-restored';
+    repo.setWalletCoins(24);
     const ready = requestCharacters(service);
-    expect(ready.characters.rows.find(row => row.characterId === 'nova')?.availability).toBe('AVAILABLE');
+    expect(ready.characters.rows.find(row => row.characterId === 'aegir-dorm')?.availability).toBe('AVAILABLE');
     expect(ready.snapshot.walletCoins).toBe(24);
-    const purchase = command('nova-acquire', 'PET_ACQUIRE', acquireNova, { expectedRevision: ready.snapshot.revision });
+    const purchase = command('dorm-acquire', 'PET_ACQUIRE', acquireDorm, { expectedRevision: ready.snapshot.revision });
     const accepted = success(service.dispatch(purchase));
-    const newPet = accepted.pets.find(pet => pet.characterId === 'nova')!;
-    expect(newPet).toMatchObject({ characterId: 'nova', nickname: '诺瓦', visibility: 'HIDDEN', presence: 'HOME', activity: 'IDLE',
+    const newPet = accepted.pets.find(pet => pet.characterId === 'aegir-dorm')!;
+    expect(newPet).toMatchObject({ characterId: 'aegir-dorm', nickname: '埃吉尔·宿舍', visibility: 'HIDDEN', presence: 'HOME', activity: 'IDLE',
       level: 1, xp: 0, revision: 0, energy: 100, healthPoints: 100, moodScore: 50, bond: 0 });
     expect(newPet.petId).not.toBe('pet-1');
     expect(newPet.petId).not.toBe('pet-2');
-    expect(accepted.pets.filter(pet => pet.characterId !== 'nova')).toEqual(ready.snapshot.pets);
+    expect(accepted.pets.filter(pet => pet.characterId !== 'aegir-dorm')).toEqual(ready.snapshot.pets);
     expect(accepted.primaryPetId).toBe(ready.snapshot.primaryPetId);
     expect(accepted.revision).toBe(ready.snapshot.revision + 1);
-    expect(accepted.walletCoins).toBe(8);
-    expect(repo.getPet(newPet.petId)?.power).toBe(28);
+    expect(accepted.walletCoins).toBe(24);
+    expect(repo.getPet(newPet.petId)?.power).toBe(25);
     expect(repo.getPetAcquisition(newPet.petId)).toEqual({ petId: newPet.petId, origin: 'GAME', acquiredAt: runtime.at,
-      catalogVersion: CHARACTER_CATALOG_VERSION, coinCost: 16, commandId: purchase.commandId });
+      catalogVersion: CHARACTER_CATALOG_VERSION, coinCost: 0, commandId: purchase.commandId });
     expect(repo.state.outbox.filter(entry => entry.event.type === 'PetAcquired')).toHaveLength(1);
     expect(success(service.dispatch(purchase))).toEqual(accepted); // command receipt, not another debit
-    expect(service.dispatch(command('another-purchase', 'PET_ACQUIRE', acquireNova))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
-    expect(repo.state.wallet).toBe(8);
+    expect(service.dispatch(command('another-purchase', 'PET_ACQUIRE', acquireDorm))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    expect(repo.state.wallet).toBe(24);
     expect(repo.state.acquisitions).toHaveLength(3);
-    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'nova')).toMatchObject({ availability: 'ALREADY_OWNED',
-      instances: [{ petId: newPet.petId, nickname: '诺瓦', origin: 'GAME', acquiredAt: runtime.at }] });
+    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'aegir-dorm')).toMatchObject({ availability: 'ALREADY_OWNED',
+      instances: [{ petId: newPet.petId, nickname: '埃吉尔·宿舍', origin: 'GAME', acquiredAt: runtime.at }] });
   });
 
   it('rejects stale catalog/revision and unknown template identities without spending', () => {
     const { service, repo } = fixture();
-    expect(service.dispatch(command('wrong-catalog', 'PET_ACQUIRE', { ...acquireNova, catalogVersion: 99 })))
+    expect(service.dispatch(command('wrong-catalog', 'PET_ACQUIRE', { ...acquireDorm, catalogVersion: 99 })))
       .toMatchObject({ ok: false, error: { code: 'REVISION_CONFLICT' } });
-    expect(service.dispatch(command('stale-acquire', 'PET_ACQUIRE', acquireNova, { expectedRevision: 5 })))
+    expect(service.dispatch(command('stale-acquire', 'PET_ACQUIRE', acquireDorm, { expectedRevision: 5 })))
       .toMatchObject({ ok: false, error: { code: 'REVISION_CONFLICT' } });
-    expect(service.dispatch(command('missing-character', 'PET_ACQUIRE', { ...acquireNova, characterId: 'not-in-catalog' })))
+    expect(service.dispatch(command('missing-character', 'PET_ACQUIRE', { ...acquireDorm, characterId: 'not-in-catalog' })))
       .toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     expect(repo.state.wallet).toBe(0);
     expect(repo.state.pets).toHaveLength(2);
     expect(repo.state.acquisitions).toHaveLength(2);
   });
 
-  it('requires sixteen in-game coins even after three real settled recall trips', () => {
+  it('rejects retired character templates even after three real settled recall trips', () => {
     const { service, repo, runtime } = fixture();
     for (let i = 0; i < 3; i++) {
       const tripId = depart(service, 'pet-1', `short-trip-${i}`);
@@ -969,32 +993,34 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     const page = requestCharacters(service).characters;
     expect(page.settledTrips).toBe(3);
     expect(page.walletCoins).toBe(0);
-    expect(page.rows.find(row => row.characterId === 'nova')?.availability).toBe('INSUFFICIENT_COINS');
-    expect(service.dispatch(command('poor-acquire', 'PET_ACQUIRE', acquireNova))).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
+    expect(page.rows.map(row => row.characterId)).toEqual(['aegir-island', 'aegir-dorm']);
+    expect(service.dispatch(command('retired-acquire', 'PET_ACQUIRE', { ...acquireDorm, characterId: 'nova' })))
+      .toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
     expect(repo.state.pets).toHaveLength(2);
     expect(repo.state.wallet).toBe(0);
   });
 
   it('rolls back every acquisition effect when event persistence fails and retries the same command safely', () => {
     const { service, repo, runtime } = fixture();
-    settleTrips(service, runtime, 3, 'acquire-rollback');
+    withoutDorm(repo);
+    runtime.forcedPetId = 'pet-dorm-restored';
     const before = copy(repo.state);
-    const purchase = command('rollback-purchase', 'PET_ACQUIRE', acquireNova);
+    const purchase = command('rollback-purchase', 'PET_ACQUIRE', acquireDorm);
     repo.failOnEvent = 'PetAcquired';
     expect(service.dispatch(purchase)).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
     expect(repo.state).toEqual(before);
     expect(repo.getCommandReceipt(purchase.commandId)).toBeNull();
     repo.failOnEvent = null;
-    expect(success(service.dispatch(purchase)).walletCoins).toBe(8);
+    expect(success(service.dispatch(purchase)).walletCoins).toBe(0);
     expect(repo.state.acquisitions).toHaveLength(3);
   });
 
   it('refuses a generated pet ID collision instead of overwriting an existing pet or taking coins', () => {
     const { service, repo, runtime } = fixture();
-    settleTrips(service, runtime, 3, 'collision-trip');
+    withoutDorm(repo);
     const before = copy(repo.state);
     runtime.forcedPetId = 'pet-1';
-    expect(service.dispatch(command('collision-acquire', 'PET_ACQUIRE', acquireNova))).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
+    expect(service.dispatch(command('collision-acquire', 'PET_ACQUIRE', acquireDorm))).toMatchObject({ ok: false, error: { code: 'INTERNAL_ERROR' } });
     expect(repo.state).toEqual(before);
   });
 
@@ -1016,7 +1042,7 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     expect(success(service.dispatch(rename))).toEqual(after);
     expect(success(service.dispatch(command('rename-no-op', 'PET_RENAME', { petId: 'pet-1', nickname: 'é 星咏' })))).toEqual(after);
     expect(repo.state.outbox.filter(entry => entry.event.type === 'PetRenamed')).toHaveLength(1);
-    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'star-singer')?.instances[0]?.nickname).toBe('é 星咏');
+    expect(requestCharacters(service).characters.rows.find(row => row.characterId === 'aegir-island')?.instances[0]?.nickname).toBe('é 星咏');
   });
 
   it('rejects whitespace-only or control-character nicknames and missing pets', () => {
@@ -1043,9 +1069,9 @@ describe('authoritative character catalog, acquisition and nickname', () => {
     const service = new AppService(reopened, runtime, false);
     const result = requestCharacters(service);
     expect(result.snapshot.pets.find(pet => pet.petId === 'pet-2')).toMatchObject({ characterId: 'retired-character', nickname: '历史角色' });
-    expect(result.characters.rows.find(row => row.characterId === 'star-singer')?.instances)
-      .toEqual([{ petId: 'pet-1', nickname: '星咏', acquiredAt: null, origin: 'LEGACY' }]);
-    expect(result.characters.rows.find(row => row.characterId === 'fluffy-ranger')).toMatchObject({ availability: 'AVAILABLE', instances: [] });
+    expect(result.characters.rows.find(row => row.characterId === 'aegir-island')?.instances)
+      .toEqual([{ petId: 'pet-1', nickname: '埃吉尔·岛屿', acquiredAt: null, origin: 'LEGACY' }]);
+    expect(result.characters.rows.find(row => row.characterId === 'aegir-dorm')).toMatchObject({ availability: 'AVAILABLE', instances: [] });
     expect(reopened.state.acquisitions).toEqual([]);
   });
 });
@@ -1312,10 +1338,10 @@ describe('versioned travel preparation and immutable report projection', () => {
     expect(repo.getPet('pet-1')!.energy10).toBe(1000);
     expect(service.dispatch(command('no-prepared-revision', 'TRIP_START_PREPARED', input('pet-1', DEMO_ROUTE.routeId))))
       .toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
-    const staleInput = { ...input('pet-1', DEMO_ROUTE.routeId), routeCatalogVersion: 2 };
+    const staleInput = { ...input('pet-1', DEMO_ROUTE.routeId), routeCatalogVersion: 1 };
     const stale = requestTravelPreview(service, staleInput);
     expect(stale.preview).toMatchObject({ eligible: false, route: null, energyCost10: 0, durationMs: 0,
-      reasons: [{ code: 'ROUTE_CATALOG_VERSION_MISMATCH', expectedVersion: version, receivedVersion: 2 }] });
+      reasons: [{ code: 'ROUTE_CATALOG_VERSION_MISMATCH', expectedVersion: version, receivedVersion: 1 }] });
     expect(service.dispatch(command('catalog-stale-depart', 'TRIP_START_PREPARED', staleInput, { expectedRevision: stale.snapshot.revision })))
       .toMatchObject({ ok: false, error: { code: 'REVISION_CONFLICT' } });
     const unavailable = requestTravelPreview(service, input('pet-1','missing-route'));

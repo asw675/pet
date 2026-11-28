@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { effectScope, nextTick, shallowRef } from 'vue';
 import { characterCatalogPageSchema } from '@pet-desktop/contracts';
 import type { AppSnapshot, CharacterCatalogPage, CharacterCatalogRow, PetSnapshot } from '@pet-desktop/contracts';
 import { CHARACTER_CATALOG, CHARACTER_CATALOG_VERSION } from '@pet-desktop/domain/character-catalog';
 import { canOfferAcquisition, catalogMatchesSnapshot, confirmCharacterQuote, createCharacterQuote, prepareNicknameChange, usableCharacterCatalog } from '../src/renderer/shared/character-view-policy';
 import type { NicknameDraft, StampedCharacterCatalog } from '../src/renderer/shared/character-view-policy';
+import { usePetLibrary } from '../src/renderer/control-center/usePetLibrary';
 
 const pet = (petId: string, characterId: string, nickname: string): PetSnapshot => ({
   petId, characterId, nickname, presence: 'HOME', activity: 'IDLE', mood: 'CALM', healthStatus: 'NORMAL',
@@ -29,6 +31,56 @@ const withStarter = (changes: Partial<CharacterCatalogRow>, page: CharacterCatal
 const missingStarterCatalog = characterCatalogPageSchema.parse(withStarter({ availability: 'AVAILABLE', instances: [] }));
 const missingStarterStamp = { ...stamp, catalog: missingStarterCatalog };
 const starter = missingStarterCatalog.rows.find(row => row.characterId === second.characterId)!;
+
+describe('pet library navigation', () => {
+  it('browses individual profiles without changing the primary pet and handles their removal', async () => {
+    const scope = effectScope();
+    const live = shallowRef<AppSnapshot | null>(snapshot);
+    try {
+      const view = scope.run(() => usePetLibrary(live, shallowRef(catalog)))!;
+      expect(view.pet.value?.petId).toBe(first.petId);
+      view.section.value = 'catalog';
+      view.openProfile('missing');
+      expect(view.section.value).toBe('catalog');
+      view.openProfile(second.petId);
+      expect(view.section.value).toBe('owned');
+      expect(view.pet.value?.petId).toBe(second.petId);
+      expect(live.value?.primaryPetId).toBe(first.petId);
+      live.value = { ...snapshot, pets: [first] };
+      await nextTick();
+      expect(view.pet.value?.petId).toBe(first.petId);
+    } finally { scope.stop(); }
+  });
+
+  it('restores the catalog page after visiting a profile or waiting for a matching snapshot', async () => {
+    const scope = effectScope();
+    const current = shallowRef<CharacterCatalogPage | null>(catalog);
+    try {
+      const view = scope.run(() => usePetLibrary(shallowRef(snapshot), current))!;
+      view.section.value = 'catalog';
+      expect(view.pageCount.value).toBeGreaterThan(1);
+      view.catalogIndex.value = 1;
+      const firstOnPage = view.visibleTemplates.value[0]!.characterId;
+      view.openProfile(first.petId);
+      current.value = null;
+      await nextTick();
+      expect(view.catalogIndex.value).toBe(1);
+      current.value = catalog;
+      view.section.value = 'catalog';
+      await nextTick();
+      expect(view.visibleTemplates.value[0]?.characterId).toBe(firstOnPage);
+      current.value = { ...catalog, rows: catalog.rows.slice(0, 1) };
+      await nextTick();
+      expect(view.catalogIndex.value).toBe(0);
+      current.value = catalog;
+      view.catalogSearch.value = 'aegir';
+      await nextTick();
+      view.openProfile(first.petId);
+      view.section.value = 'catalog';
+      expect(view.visibleTemplates.value.map(row => row.characterId)).toEqual(['aegir']);
+    } finally { scope.stop(); }
+  });
+});
 
 describe('Character catalog authority and explicit acquisition quotes', () => {
   it('uses the real catalog projection only when revision, wallet and actual owned instance IDs/nicknames agree', () => {

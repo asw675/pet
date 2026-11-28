@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRef, watch } from 'vue';
 import { charactersIpcResultSchema } from '@pet-desktop/contracts';
 import type { PetSnapshot } from '@pet-desktop/contracts';
 import { useAppStore } from '../../shared/store';
@@ -12,12 +12,16 @@ import PetCard from '../components/PetCard.vue';
 import PetOutfitPanel from '../components/PetOutfitPanel.vue';
 import PetSkillsPanel from '../components/PetSkillsPanel.vue';
 import { useInventoryProjection } from '../useInventoryProjection';
+import { usePetLibrary } from '../usePetLibrary';
 
 const store = useAppStore();
 const bridge = window.petDesktop?.role === 'control-center' ? window.petDesktop : undefined;
-const pets = computed(() => store.snapshot?.pets ?? []);
-const visibleCount = computed(() => pets.value.filter((pet) => pet.visibility === 'VISIBLE').length);
+const stamp = shallowRef<StampedCharacterCatalog | null>(null);
 const generation = computed(() => store.ready && store.serviceStatus?.stage === 'READY' ? store.serviceStatus.generation : null);
+const catalog = computed(() => usableCharacterCatalog(stamp.value, generation.value, store.snapshot));
+const { section, pets, pet, selectedPetId, openProfile, catalogIndex, catalogSearch, pageCount, matchingTemplates, visibleTemplates }
+  = usePetLibrary(toRef(store, 'snapshot'), catalog);
+const visibleCount = computed(() => pets.value.filter((pet) => pet.visibility === 'VISIBLE').length);
 const revision = computed(() => generation.value === null ? null : store.snapshot?.revision ?? null);
 const canAct = computed(() => generation.value !== null && !store.busy && !store.loading);
 const paused = computed(() => !store.ready || !!store.snapshot?.pausedRender || !!store.snapshot?.doNotDisturb);
@@ -67,24 +71,26 @@ async function submitNickname(pet: PetSnapshot): Promise<void> {
 
 // Template metadata is a separate, read-only service projection. No static
 // client definitions are used to invent ownership, availability or prices.
-const stamp = shallowRef<StampedCharacterCatalog | null>(null);
 const pending = ref(false);
 const catalogError = ref<string | null>(null);
-const catalogIndex = ref(0);
-const catalogSearch = ref('');
-const pageSize = 9;
 let requestEpoch = 0;
 let disposed = false;
-const catalog = computed(() => usableCharacterCatalog(stamp.value, generation.value, store.snapshot));
 const allowCatalogCommands = computed(() => !!catalog.value && !pending.value && canAct.value);
-const matchingTemplates = computed(() => {
-  const query = catalogSearch.value.trim().toLocaleLowerCase();
-  return (catalog.value?.rows ?? []).filter(row => `${row.displayName} ${row.characterId}`.toLocaleLowerCase().includes(query));
+const catalogIsVisible = computed(() => section.value === 'catalog' && !!catalog.value);
+let catalogScrollY = 0;
+watch(catalogIsVisible, visible => {
+  if (!visible) catalogScrollY = window.scrollY;
 });
-const pageCount = computed(() => Math.max(1, Math.ceil(matchingTemplates.value.length / pageSize)));
-const visibleTemplates = computed(() => matchingTemplates.value.slice(catalogIndex.value * pageSize, (catalogIndex.value + 1) * pageSize));
-watch(catalogSearch, () => { catalogIndex.value = 0; });
-watch(pageCount, (count) => { if (catalogIndex.value >= count) catalogIndex.value = count - 1; });
+watch(catalogIsVisible, visible => {
+  if (visible) window.scrollTo(0, catalogScrollY);
+}, { flush: 'post' });
+const profileSelector = ref<HTMLSelectElement | null>(null);
+watch(section, value => {
+  if (value === 'owned') {
+    window.scrollTo(0, 0);
+    profileSelector.value?.focus({ preventScroll: true });
+  }
+}, { flush: 'post' });
 
 async function refreshCatalog(): Promise<void> {
   const operation = ++requestEpoch;
@@ -160,7 +166,12 @@ async function confirmAcquisition(): Promise<void> {
   const success = await store.dispatch({ type: 'PET_ACQUIRE', payload }, '角色领取已由本地服务确认。');
   if (disposed || quote.value !== selected || generation.value !== selected.generation) return;
   claimPending.value = false;
-  if (success) { closeQuote(true); void refreshCatalog(); }
+  if (success) {
+    closeQuote(true);
+    const acquired = pets.value.find(candidate => candidate.characterId === selected.characterId);
+    if (acquired) openProfile(acquired.petId);
+    void refreshCatalog();
+  }
   // A failed/unknown result requires a fresh projection and new confirmation;
   // never retry this gesture automatically or change the displayed wallet.
 }
@@ -172,13 +183,21 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 </script>
 
 <template>
-  <div class="page-intro panel">
-    <span class="intro-icon"><Icon name="pet" /></span>
-    <div><h2>已拥有的伙伴</h2><p>切换主宠不会重置宠物数据。显示设置与旅途状态分别保存。</p></div>
-    <div v-if="store.snapshot" class="intro-numbers"><div><strong>{{ pets.length }}</strong><small>伙伴</small></div><div><strong>{{ visibleCount }}</strong><small>设置为显示</small></div></div>
+  <div class="panel library-toolbar">
+    <div class="library-sections" role="group" aria-label="宠物馆视图">
+      <button type="button" class="button" :class="section === 'owned' ? 'button-primary' : 'button-secondary'" :aria-pressed="section === 'owned'" @click="section = 'owned'"><Icon name="pet" /> 我的伙伴</button>
+      <button type="button" class="button" :class="section === 'catalog' ? 'button-primary' : 'button-secondary'" :aria-pressed="section === 'catalog'" @click="section = 'catalog'"><Icon name="spark" /> 角色库</button>
+    </div>
+    <span v-if="section === 'owned' && store.snapshot" class="small muted">{{ pets.length }} 位伙伴 · {{ visibleCount }} 位设置为显示</span>
+    <span v-else-if="section === 'catalog' && catalog" class="small muted">{{ catalog.rows.length }} 个角色</span>
   </div>
-  <div v-if="store.snapshot && pets.length" class="pet-grid owned-grid">
-    <div v-for="pet in pets" :key="pet.petId" class="owned-instance">
+  <template v-if="section === 'owned'">
+    <label v-if="pets.length" class="profile-selector">查看伙伴
+      <select ref="profileSelector" v-model="selectedPetId">
+        <option v-for="owned in pets" :key="owned.petId" :value="owned.petId">{{ owned.nickname }}{{ owned.petId === store.snapshot?.primaryPetId ? ' · 主宠' : '' }}</option>
+      </select>
+    </label>
+    <div v-if="pet" :key="pet.petId" class="owned-instance">
       <PetCard :pet="pet" />
       <PetOutfitPanel :pet="pet" />
       <PetBuildProfile :pet-id="pet.petId" :inventory="buildInventory" :error="buildError" @retry="reloadBuild" />
@@ -194,29 +213,28 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
         <p v-else class="nickname-note">昵称与角色模板名称分开保存。</p>
       </form>
     </div>
-  </div>
-  <div v-else class="panel empty-state"><Icon name="pet" /><h2>{{ store.snapshot ? '暂无伙伴' : '等待宠物档案' }}</h2><p>{{ store.snapshot ? '当前快照中尚无宠物实例。' : '本地服务返回快照后，可以查看宠物状态。' }}</p></div>
-
-  <section class="panel page-intro template-intro">
-    <span class="intro-icon"><Icon name="spark" /></span>
-    <div><h2>角色库</h2><p>添加伙伴后，可在该角色的档案里切换服装。</p></div>
-    <span v-if="catalog" class="subtle-tag">{{ catalog.rows.length }} 个角色</span>
-    <button type="button" class="button button-secondary" :disabled="generation === null || pending" @click="refreshCatalog"><Icon name="refresh" /> 刷新</button>
-  </section>
-  <div v-if="catalogError" class="panel template-placeholder" role="alert"><h3>无法确认角色模板</h3><p>{{ catalogError }}</p><button type="button" class="button button-secondary" :disabled="pending || generation === null" @click="refreshCatalog">重新查询</button></div>
-  <div v-else-if="!catalog" class="panel template-placeholder" role="status"><Icon name="clock" /><h3>{{ generation === null ? '等待本地角色档案' : '正在核对角色目录' }}</h3><p>只有与当前业务快照一致的目录才允许领取。</p></div>
-  <template v-else>
-    <label class="catalog-search">搜索角色 <input v-model="catalogSearch" type="search" placeholder="输入角色名" /></label>
-    <div v-if="visibleTemplates.length" class="template-grid" :aria-busy="pending">
-      <CharacterCatalogCard v-for="row in visibleTemplates" :key="row.characterId" :row="row" :catalog="catalog" :allow-commands="allowCatalogCommands" :paused="paused" @acquire="chooseCharacter" />
-    </div>
-    <div v-else class="panel template-placeholder"><h3>{{ catalogSearch.trim() ? '没有匹配的角色' : '角色库为空' }}</h3></div>
-    <nav v-if="pageCount > 1" class="panel template-pagination" aria-label="角色模板分页">
-      <button type="button" class="button button-secondary" :disabled="catalogIndex === 0 || pending" @click="catalogIndex--">上一页</button>
-      <span>第 {{ catalogIndex + 1 }} / {{ pageCount }} 页 · {{ matchingTemplates.length }} 个角色</span>
-      <button type="button" class="button button-secondary" :disabled="catalogIndex >= pageCount - 1 || pending" @click="catalogIndex++">下一页</button>
-    </nav>
+    <div v-else class="panel empty-state"><Icon name="pet" /><h2>{{ store.snapshot ? '暂无伙伴' : '等待宠物档案' }}</h2><button v-if="store.snapshot" class="button button-primary" @click="section = 'catalog'">去角色库添加伙伴</button></div>
   </template>
+
+  <section v-else aria-label="角色库">
+    <div class="catalog-tools">
+      <label class="catalog-search">搜索角色 <input v-model="catalogSearch" type="search" placeholder="输入角色名" /></label>
+      <button type="button" class="button button-secondary" :disabled="generation === null || pending" @click="refreshCatalog"><Icon name="refresh" /> 刷新</button>
+    </div>
+    <div v-if="catalogError" class="panel template-placeholder" role="alert"><h3>无法确认角色模板</h3><p>{{ catalogError }}</p><button type="button" class="button button-secondary" :disabled="pending || generation === null" @click="refreshCatalog">重新查询</button></div>
+    <div v-else-if="!catalog" class="panel template-placeholder" role="status"><Icon name="clock" /><h3>{{ generation === null ? '等待本地角色档案' : '正在核对角色目录' }}</h3><p>只有与当前业务快照一致的目录才允许领取。</p></div>
+    <template v-else>
+      <div v-if="visibleTemplates.length" class="template-grid" :aria-busy="pending">
+        <CharacterCatalogCard v-for="row in visibleTemplates" :key="row.characterId" :row="row" :catalog="catalog" :allow-commands="allowCatalogCommands" :paused="paused" @acquire="chooseCharacter" @view-profile="openProfile" />
+      </div>
+      <div v-else class="panel template-placeholder"><h3>{{ catalogSearch.trim() ? '没有匹配的角色' : '角色库为空' }}</h3></div>
+      <nav v-if="pageCount > 1" class="panel template-pagination" aria-label="角色模板分页">
+        <button type="button" class="button button-secondary" :disabled="catalogIndex === 0 || pending" @click="catalogIndex--">上一页</button>
+        <span>第 {{ catalogIndex + 1 }} / {{ pageCount }} 页 · {{ matchingTemplates.length }} 个角色</span>
+        <button type="button" class="button button-secondary" :disabled="catalogIndex >= pageCount - 1 || pending" @click="catalogIndex++">下一页</button>
+      </nav>
+    </template>
+  </section>
 
   <dialog ref="claimDialog" class="claim-dialog" @cancel.prevent="closeQuote()" @close="onDialogClosed">
     <section v-if="quote" class="claim-content" aria-label="确认领取角色">
@@ -240,8 +258,12 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 <style scoped>
 .owned-instance { min-width: 0; display: grid; gap: 8px; }
 .build-skills { padding: 13px 15px; }
-.catalog-search { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-.catalog-search input { width: min(240px, 75%); border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; color: var(--text); background: #261f27; font: inherit; }
+.library-toolbar, .library-sections, .catalog-tools, .catalog-search, .profile-selector { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.library-toolbar, .catalog-tools { justify-content: space-between; margin-bottom: 14px; }
+.library-toolbar { padding: 12px 15px; }
+.catalog-search, .profile-selector { font-size: 12px; color: var(--muted); }
+.profile-selector { margin-bottom: 12px; }
+.catalog-search input, .profile-selector select { max-width: 100%; min-height: 34px; border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; color: var(--text); background: #261f27; font: inherit; }
 .nickname-form { padding: 11px; display: grid; gap: 7px; }
 .nickname-form label { font-size: 11px; color: var(--gold); letter-spacing: .04em; }
 .nickname-controls { display: flex; gap: 8px; align-items: center; }
@@ -251,7 +273,6 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 .nickname-note { font-size: 10px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .nickname-note .text-button { padding: 1px 4px; font-size: 10px; color: var(--gold); }
 .nickname-invalid { color: #e6a5a4; font-size: 11px; }
-.template-intro { margin-top: 20px; flex-wrap: wrap; }
 .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); align-items: stretch; gap: 15px; }
 .template-placeholder { display: grid; justify-items: center; gap: 10px; padding: 28px 15px; text-align: center; }
 .template-placeholder .icon { width: 29px; height: 29px; color: var(--gold); }

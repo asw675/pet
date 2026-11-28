@@ -7,7 +7,7 @@ import PetPortrait from '../../shared/PetPortrait.vue';
 import Icon from './Icon.vue';
 
 const props = defineProps<{ row: CharacterCatalogRow; catalog: CharacterCatalogPage; allowCommands: boolean; paused: boolean }>();
-const emit = defineEmits<{ acquire: [characterId: string] }>();
+const emit = defineEmits<{ acquire: [characterId: string]; viewProfile: [petId: string] }>();
 const eligible = computed(() => canOfferAcquisition(props.row, props.catalog));
 const cost = computed(() => characterCoinCost(props.row));
 const outfitCount = computed(() => modelCharacter(props.row.characterId)?.outfits.length);
@@ -65,7 +65,10 @@ function acquire(): void { if (props.allowCommands && eligible.value) emit('acqu
             {{ instance.nickname }} <strong>星落破阵者</strong>
           </li>
         </ul>
-        <button type="button" class="button button-primary acquire-button" :disabled="!eligible || !allowCommands" @click="acquire">{{ eligible ? '查看领取确认' : availabilityText }}</button>
+        <template v-if="row.instances.length">
+          <button v-for="instance in row.instances" :key="instance.petId" type="button" class="button button-secondary" @click="emit('viewProfile', instance.petId)">{{ row.instances.length === 1 ? '查看伙伴档案' : '查看' + instance.nickname + '的档案' }}</button>
+        </template>
+        <button v-else type="button" class="button button-primary acquire-button" :disabled="!eligible || !allowCommands" @click="acquire">{{ eligible && row.unlock.kind === 'FREE' ? '添加伙伴' : eligible ? '查看领取确认' : availabilityText }}</button>
       </section>
     </div>
   </article>

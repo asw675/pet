@@ -6,6 +6,7 @@ export type RenderBackend = 'gltf-webgl' | 'cubism-webgl' | 'pixi-webgl' | 'canv
 export interface SourceMotionOption {
   readonly id: string;
   readonly name: string;
+  readonly clipName?: string;
 }
 export interface VisualRenderer extends PetRenderer {
   readonly activeCharacterId: string | null;

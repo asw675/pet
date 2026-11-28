@@ -6,7 +6,7 @@ import type { ActionRequest, ActionResult, MouthSample, RenderPose, RenderProfil
 import { backingStoreSize, calculateModelGeometry, hitTestModel, modelToCss } from './geometry';
 import { prepareGltfAvatar, type GltfAvatar } from './gltf-animation';
 import { loadGltfAsset, type GltfAsset } from './gltf-asset';
-import { loadSourceMotions, SourceMotionPlayer } from './source-motions';
+import { loadSourceMotions, mapSourceFace, SourceMotionPlayer } from './source-motions';
 import type { PixiHealth } from './pixi-renderer';
 
 type Variant = Extract<ResolvedPackVariant, { renderer: 'gltf' }>;
@@ -57,6 +57,12 @@ function hasVisiblePixels(gl: WebGL2RenderingContext, width: number, height: num
 
 function clampLook(value: number): number { return Math.max(-1, Math.min(1, value)); }
 
+function poseRequestedMotion(source: SourceMotionPlayer, key: string, elapsedMs: number): void {
+  const duration = source.motions.get(key)!.duration;
+  const time = Math.min(duration, elapsedMs / 1000);
+  source.pose(key, time, Math.min(1, time / 0.10, (duration - time) / 0.12));
+}
+
 /** Isolated WebGL canvas with the same CSS projection and hit-test geometry as the fallback. */
 export class GltfRenderer implements VisualRenderer {
   private canvas: HTMLCanvasElement | undefined;
@@ -91,7 +97,12 @@ export class GltfRenderer implements VisualRenderer {
   get hasDrawnFrame(): boolean { return this.frame; }
   get sourceMotions(): readonly SourceMotionOption[] {
     const motions = this.active?.source?.motions;
-    return motions ? Array.from(motions, ([id, motion]) => ({ id, name: motion.name })) : [];
+    return motions ? Array.from(motions, ([id, motion]) => {
+      const bodyClips = motion.faceOnly ? [] : motion.parts.flatMap(part => part.clips);
+      const mainClip = bodyClips.find(name => /[-_]loop$/iu.test(name)) ?? bodyClips[0];
+      const clipName = mainClip?.toLowerCase().replace(/[-_](start|loop|end)$/u, '');
+      return clipName && clipName !== motion.name ? { id, name: motion.name, clipName } : { id, name: motion.name };
+    }) : [];
   }
 
   async init(canvas: HTMLCanvasElement, profile: RenderProfile): Promise<void> {
@@ -135,7 +146,7 @@ export class GltfRenderer implements VisualRenderer {
       load.signal.throwIfAborted();
       if (this.pending !== load || this.destroyed || this.lost) throw new Error('GLB load was superseded');
       const model = prepareGltfAvatar(asset.model);
-      const source = data ? new SourceMotionPlayer(data.data, asset.sourceJoints, data.preferBunny) : undefined;
+      const source = data ? new SourceMotionPlayer(data.data, asset.sourceJoints, data.preferBunny, mapSourceFace(asset.model)) : undefined;
       const actions = createActions(pack, variant, source);
       actions.setPaused(this.paused || this.profile.reducedMotion);
       this.active = { pack, variant, model, asset, actions, ...(source ? { source } : {}) };
@@ -284,23 +295,29 @@ export class GltfRenderer implements VisualRenderer {
     const action = active.actions.current;
     const override = action && action.requestId !== null ? action : undefined;
     const source = active.source;
-    const sourceKey = source?.motionFor(override?.semanticId ?? this.base);
+    // Dorm controllers play their expression layer independently. Keep the
+    // current body action and its clock running while a face is selected.
+    const faceAction = override && source?.motions.get(override.clipId)?.faceOnly ? override : undefined;
+    const bodyAction = faceAction ? undefined : override;
+    const sourceKey = source?.motionFor(bodyAction?.semanticId ?? this.base);
     source?.restore();
     active.model.animate({ seconds: this.time, dt, lookX: this.look.x * geometry.facing, lookY: this.look.y,
-      base: sourceKey ? 'idle' : override && !override.clipId.startsWith('tap.') ? override.clipId : this.base,
+      base: sourceKey ? 'idle' : bodyAction && !bodyAction.clipId.startsWith('tap.') ? bodyAction.clipId : this.base,
       still: this.profile.reducedMotion,
       mouth: !this.paused && this.mouth && this.time < this.mouthUntil ? this.mouth.open : 0,
-      ...(override && !sourceKey
-        ? { action: { name: override.clipId, progress: override.elapsedInFrameMs / (motionLengths[override.clipId] ?? 1) } }
+      ...(bodyAction && !sourceKey
+        ? { action: { name: bodyAction.clipId, progress: bodyAction.elapsedInFrameMs / (motionLengths[bodyAction.clipId] ?? 1) } }
         : {}),
     });
-    if (!this.profile.reducedMotion && sourceKey && source) {
-      const duration = source.motions.get(sourceKey)!.duration;
-      const elapsed = override ? override.elapsedInFrameMs / 1000 : this.time - this.baseSince;
-      const time = override ? Math.min(duration, elapsed) : elapsed % duration;
-      const blend = override ? Math.min(1, elapsed / 0.10, (duration - time) / 0.12)
-        : Math.min(0.90, elapsed / 0.16);
-      source.pose(sourceKey, time, blend);
+    if (!this.profile.reducedMotion && source) {
+      if (sourceKey) {
+        if (bodyAction) poseRequestedMotion(source, sourceKey, bodyAction.elapsedInFrameMs);
+        else {
+          const elapsed = this.time - this.baseSince;
+          source.pose(sourceKey, elapsed % source.motions.get(sourceKey)!.duration, Math.min(0.90, elapsed / 0.16));
+        }
+      }
+      if (faceAction) poseRequestedMotion(source, faceAction.clipId, faceAction.elapsedInFrameMs);
     }
     gpu.render(this.scene, this.camera);
     if (!this.firstFrame) {

@@ -5,6 +5,7 @@ out/
 release/
 coverage/
 *.tsbuildinfo
+__pycache__/
 *.log
 .DS_Store
 .env

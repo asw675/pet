@@ -4,6 +4,7 @@ import argparse
 from array import array
 from base64 import b64encode
 from collections import defaultdict
+from functools import partial
 import gzip
 import json
 import math
@@ -21,23 +22,13 @@ from UnityPy.streams import EndianBinaryReader
 
 DESKTOP = Path(__file__).resolve().parents[1]
 SAMPLE_RATE = 24
-LAYER = re.compile(r"_(Upper|Lower|UpCloth|LowCloth)(?=-|$)")
-PHASE = re.compile(r"-(start|loop|end)$", re.I)
 DORM_REACTION = re.compile(
     r"^(?:bunny_)?(?:idle|walk|run|hi|bye|hello|wave|happy|amazed|scared|surprise|"
-    r"angry|sad|shy|talk|secret|doubt|laugh|think|curious|greet|nod|applause)_?\d*(?:_b)?$"
-    r"|^(?:ab_|nd_)?shuohua_(?:idle|haixiu|jinzhang|beishang|gaoxing|jingya|shengqi)_?\d+$", re.I
+    r"angry|anger|sad|shy|talk|secret|doubt|laugh|think|curious|greet|nod|applause|stare|"
+    r"satisfied|excited|shake)_?\d*(?:_b)?$"
+    r"|^(?:ab_|nd_)?shuohua_(?:idle|haixiu|jinzhang|beishang|gaoxing|jingya|shengqi)_?\d+$"
+    r"|^(?:ggx|xc)_(?:idle|enjoy|hello|invite|satisfied|shy|entice|expect|heart|hug|pray)_\d+$", re.I
 )
-# This docked avatar has no scene props or synchronized second participant.
-ISLAND_ACTION = re.compile(
-    r"_(?:idle|walk|run|hi|bye|talk|happy|curious|doubt|scare|think|lookaround|"
-    r"clap|dance|salute|stretch|shy|surprise|wave|nod|jump|laugh)(?:_|$)", re.I
-)
-
-
-def manifest(archive):
-    with archive.open("objects.jsonl") as stream:
-        return [row for line in stream if (row := json.loads(line))["kind"] == "AnimationClip"]
 
 
 def read_clip(archive, row, schemas):
@@ -53,7 +44,7 @@ def read_clip(archive, row, schemas):
     return clip
 
 
-def model_paths(filename):
+def model_bindings(filename):
     with filename.open("rb") as model:
         magic, version, _, size, kind = struct.unpack("<4sIII4s", model.read(20))
         if (magic, version, kind) != (b"glTF", 2, b"JSON"):
@@ -62,7 +53,14 @@ def model_paths(filename):
     nodes = doc["nodes"]
     parents = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
     candidates = defaultdict(set)
-    joints = {index for skin in doc.get("skins", []) for index in skin["joints"]}
+    # A transform can drive an entire limb even when no vertex is weighted
+    # directly to it. The GLB exporter then leaves it outside skin.joints.
+    weighted = {index for skin in doc.get("skins", []) for index in skin["joints"]}
+    joints = set()
+    for index in weighted:
+        while index is not None and index not in joints:
+            joints.add(index)
+            index = parents.get(index)
     for index in joints:
         cursor, names = index, []
         while cursor is not None:
@@ -70,7 +68,13 @@ def model_paths(filename):
             if all(names):
                 candidates[zlib.crc32("/".join(names).encode())].add(index)
             cursor = parents.get(cursor)
-    return {path for path, matches in candidates.items() if path and len(matches) == 1}
+    unique = {path: next(iter(matches)) for path, matches in candidates.items() if path and len(matches) == 1}
+    root_names = {"bip001", "bip01", "midpelvisa01", "midgeneralpelvisa01"}
+    root_paths = {path for path, index in unique.items() if nodes[index]["name"].casefold() in root_names}
+    face = {zlib.crc32(name.encode()) for node in nodes
+            if node.get("name", "").casefold() == "face" and "mesh" in node
+            for name in doc["meshes"][node["mesh"]].get("extras", {}).get("targetNames", [])}
+    return set(unique), root_paths, face
 
 
 def streamed_curves(words, wanted):
@@ -96,26 +100,21 @@ def streamed_curves(words, wanted):
     return result
 
 
-def sample_clip(clip, times, paths):
+def binding_components(clip):
+    index = 0
+    for binding in clip["m_ClipBindingConstant"]["genericBindings"]:
+        attribute = binding["attribute"]
+        size = {1: 3, 2: 4, 3: 3, 4: 3}.get(attribute, 1) if binding["typeID"] == 4 else 1
+        yield binding, range(index, index + size)
+        index += size
+
+
+def component_sampler(clip, times, wanted):
     sections = clip["m_MuscleClip"]["m_Clip"]["data"]
     streamed, dense, constants = (sections[key] for key in (
         "m_StreamedClip", "m_DenseClip", "m_ConstantClip"
     ))
-    bindings = clip["m_ClipBindingConstant"]["genericBindings"]
-    selected = {}
-    index = 0
-    for binding in bindings:
-        transform = binding["typeID"] == 4
-        attribute = binding["attribute"]
-        size = {1: 3, 2: 4, 3: 3, 4: 3}.get(attribute, 1) if transform else 1
-        if transform and attribute == 2 and binding["path"] in paths:
-            selected[binding["path"]] = tuple(range(index, index + size))
-        index += size
-    # Fewer than four joint rotations is generally a face-only or props clip.
-    if len(selected) < 4:
-        return {}
     stream_count, dense_count = streamed["curveCount"], dense["m_CurveCount"]
-    wanted = {i for components in selected.values() for i in components if i < stream_count}
     keys = streamed_curves(streamed["data"], wanted)
     matrix = np.asarray(dense["m_SampleArray"], dtype=np.float32).reshape(dense["m_FrameCount"], dense_count)
     dense_time = (np.arange(len(matrix)) / dense["m_SampleRate"] + dense["m_BeginTime"]
@@ -137,6 +136,24 @@ def sample_clip(clip, times, paths):
             return np.interp(times, dense_time, matrix[:, i - stream_count])
         return np.full(len(times), constants["data"][i - stream_count - dense_count])
 
+    return component
+
+
+def sample_clip(clip, times, paths, root_paths):
+    selected, positions = {}, {}
+    for binding, components in binding_components(clip):
+        if binding["typeID"] != 4:
+            continue
+        if binding["attribute"] == 2 and binding["path"] in paths:
+            selected[binding["path"]] = components
+        if binding["attribute"] == 1 and binding["path"] in root_paths:
+            positions[binding["path"]] = components
+    # Keep small upper/lower/cloth layers. Eligibility is checked after the
+    # independent layers have been combined into a complete pose.
+    if not selected and not positions:
+        return {}, {}
+    component = component_sampler(clip, times, {i for tracks in (selected, positions)
+                                                for components in tracks.values() for i in components})
     result = {}
     for path, components in selected.items():
         rotation = np.column_stack([component(i) for i in components])
@@ -150,42 +167,36 @@ def sample_clip(clip, times, paths):
         signs = np.where(np.sum(rotation[:-1] * rotation[1:], axis=1) < 0, -1, 1)
         rotation[1:] *= np.cumprod(signs)[:, None]
         result[path] = rotation
+    translations = {}
+    for path, components in positions.items():
+        position = np.column_stack([component(i) for i in components])
+        if np.all(np.isfinite(position)):
+            position[:, 0] *= -1  # Same mirror transform as the GLB exporter.
+            translations[path] = position
+    return result, translations
+
+
+def face_part(clip, times, targets):
+    face_path = zlib.crc32(b"all/face")
+    indices = {b["attribute"]: components.start for b, components in binding_components(clip)
+               if b["typeID"] == 137 and b["path"] == face_path and b["attribute"] in targets}
+    if not indices:
+        return None
+    component = component_sampler(clip, times, set(indices.values()))
+    weights = np.stack([component(i) for i in indices.values()]) / 100
+    if not np.all(np.isfinite(weights)):
+        raise ValueError("Non-finite facial weights")
+    low, high = min(0.0, float(weights.min())), max(1.0, float(weights.max()))
+    data = np.rint((weights - low) * (255 / (high - low))).astype("u1")
+    duration = round(clip["m_MuscleClip"]["m_StopTime"], 5)
+    result = {"frames": len(times), "duration": duration, "targets": list(indices),
+              "samples": b64encode(data.tobytes()).decode()}
+    if low != 0 or high != 1:
+        result.update(min=low, max=high)
     return result
 
 
-def island_groups(rows):
-    groups = defaultdict(dict)
-    for row in rows:
-        name = LAYER.sub("", row["name"])
-        layer = LAYER.search(row["name"])
-        npc = re.match(r"^island/ani/03/01/(30\d\d)@", row["bundle"])
-        if npc and re.fullmatch(r"03_01_(?:idle|idel|walk)_01", name):
-            groups[name.replace("_idel_", "_idle_") + "." + npc[1]]["single"] = [row]
-        elif (not re.match(r"^island/ani/\d+/\d+/[^/]+/all@", row["bundle"])
-              or not layer or not ISLAND_ACTION.search(name)):
-            continue
-        else:
-            phase = PHASE.search(name)
-            groups[PHASE.sub("", name)].setdefault(phase[1] if phase else "single", []).append(row)
-    return groups
-
-
-def dorm_groups(rows, folder, bunny):
-    groups = defaultdict(dict)
-    for row in rows:
-        if not row["bundle"].startswith(f"dorm3d/character/{folder}/res/"):
-            continue
-        name = PHASE.sub("", row["name"])
-        if not DORM_REACTION.fullmatch(name) or (name.startswith("bunny_") and not bunny):
-            continue
-        phase = PHASE.search(row["name"])
-        target = groups[name].setdefault(phase[1].lower() if phase else "single", [])
-        if not target or (row["bundle"], row["id"]) < (target[0]["bundle"], target[0]["id"]):
-            target[:] = [row]
-    return groups
-
-
-def bake_group(archive, phases, paths, schemas):
+def bake_group(archive, phases, paths, schemas, root_paths, face_targets=None):
     parts = []
     for phase in ("single", "start", "loop", "end"):
         rows = phases.get(phase, [])
@@ -197,24 +208,43 @@ def bake_group(archive, phases, paths, schemas):
             return None
         frames = math.ceil(seconds * SAMPLE_RATE) + 1
         times = np.linspace(0, seconds, frames)
+        if face_targets is not None:
+            face = face_part(clips[0], times, face_targets)
+            if not face:
+                return None
+            parts.append({"duration": face["duration"], "frames": frames, "paths": [], "samples": "",
+                          "clips": [rows[0]["name"]], "face": face})
+            continue
         tracks = {}
+        translations = {}
         for clip in clips:
-            tracks.update(sample_clip(clip, np.minimum(times, clip["m_MuscleClip"]["m_StopTime"]), paths))
+            sample_times = np.minimum(times, clip["m_MuscleClip"]["m_StopTime"])
+            rotations, positions = sample_clip(clip, sample_times, paths, root_paths)
+            tracks.update(rotations)
+            translations.update(positions)
         if len(tracks) >= 4:
-            parts.append({
+            part = {
                 "duration": round(seconds, 5), "frames": frames, "paths": list(tracks),
                 "samples": b64encode(np.rint(np.stack(list(tracks.values())) * 32767).astype("<i2").tobytes()).decode(),
                 "clips": [row["name"] for row in rows],
-            })
+            }
+            if translations:
+                packed = np.stack(list(translations.values())).astype("<f4").tobytes()
+                part["translations"] = {"paths": list(translations), "samples": b64encode(packed).decode()}
+            parts.append(part)
+        else:
+            return None
     return parts or None
 
 
-def export_pack(archive, groups, paths, target):
+def export_pack(archive, groups, paths, target, root_paths, face_targets=None):
     schemas = {}
     motions = {}
+    roots = paths & root_paths
     for name, phases in sorted(groups.items()):
         try:
-            parts = bake_group(archive, phases, paths, schemas)
+            targets = face_targets if name.startswith("face_") else None
+            parts = bake_group(archive, phases, paths, schemas, roots, targets)
         except (IndexError, KeyError, ValueError, ZeroDivisionError, struct.error) as error:
             print(f"Skip {target.stem}/{name}: {error}")
             continue
@@ -226,6 +256,9 @@ def export_pack(archive, groups, paths, target):
 
 
 def main():
+    from dorm_motion_controllers import export_dorm_controllers
+    from island_motion_controllers import export_island_controllers
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="AzurLane-3D-Actions directory")
     args = parser.parse_args()
@@ -233,28 +266,16 @@ def main():
     library = DESKTOP / "model-library"
     target = DESKTOP / "src/renderer/asset-packs/model-motions"
     target.mkdir(exist_ok=True)
+    bindings = {file: model_bindings(file) for file in library.glob("*/*/model.glb")}
+    roots = set().union(*(root_paths for _, root_paths, _ in bindings.values()))
+    write_pack = partial(export_pack, root_paths=roots)
     for namespace, archive_file in (("island", "岛屿动作数据.zip"), ("dorm", "宿舍动作数据.zip")):
         with ZipFile(args.source / archive_file) as archive:
-            rows = manifest(archive)
             if namespace == "island":
-                files = sorted(library.glob("*/island-*/model.glb"))
-                if not files:
-                    raise ValueError("Import the model library before importing actions")
-                paths = set.union(*(model_paths(file) for file in files))
-                export_pack(archive, island_groups(rows), paths, target / "island.motion")
+                export_island_controllers(archive, args.source, identities, library, target,
+                                          lambda file: bindings[file][0], write_pack)
             else:
-                for folder, character in identities["dorm"].items():
-                    for bunny in (False, True):
-                        files = [
-                            library / character["characterId"] / f"dorm-{key}" / "model.glb"
-                            for key, _, _ in character["outfits"] if ("bunny" in key) == bunny
-                        ]
-                        if not files:
-                            continue
-                        paths = set.union(*(model_paths(file) for file in files))
-                        suffix = "-bunny" if bunny else ""
-                        export_pack(archive, dorm_groups(rows, folder, bunny), paths,
-                                    target / f"{character['characterId']}-dorm{suffix}.motion")
+                export_dorm_controllers(archive, identities, library, target, bindings, DORM_REACTION, write_pack)
 
 
 if __name__ == "__main__":

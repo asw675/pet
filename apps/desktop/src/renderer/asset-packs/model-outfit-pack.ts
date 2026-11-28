@@ -6,6 +6,8 @@ import { decodeDataUrl } from './builtin-registry';
 import placeholderPortrait from './model-placeholder.png?inline';
 import { loadModelPortrait, modelCharacter, modelOutfit } from './model-outfit-portraits';
 import { associateSourceMotions } from '../rendering/source-motions';
+import dormControllers from './model-motions/dorm-controllers.json';
+import islandControllers from './model-motions/island-controllers.json';
 
 const modelPath = 'assets/model.glb';
 const portraitPath = 'assets/portrait.png';
@@ -68,7 +70,7 @@ export async function loadModelOutfitPack(
       return new Uint8Array(response.data);
     },
   }, { characterId, packVersion, appVersion, signal });
-  const family = outfit.source === 'island' ? 'island'
-    : characterId + '-dorm' + (outfit.outfitId.includes('bunny') ? '-bunny' : '');
-  return associateSourceMotions(pack, family);
+  const controllers: Readonly<Record<string, string>> = outfit.source === 'island' ? islandControllers : dormControllers;
+  const family = controllers[characterId + '/' + outfit.outfitId];
+  return family ? associateSourceMotions(pack, family) : pack;
 }

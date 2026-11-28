@@ -174,17 +174,17 @@ function onLook(event: PointerEvent): void {
 
 function clearLook(): void { renderer?.setLook(0, 0); }
 
-function playSemantic(semanticId: string): void {
-  if (!renderer || props.dragging || !active() || renderer.activeCharacterId !== props.characterId || loadState.value !== 'ready') return;
+function playSemantic(semanticId: string): boolean {
+  if (!renderer || props.dragging || !active() || renderer.activeCharacterId !== props.characterId || loadState.value !== 'ready') return false;
   // Visual requests never act as domain command receipts or gate gameplay.
   void renderer.play({ requestId: crypto.randomUUID(), semanticId, loop: false, priority: 10, blendMs: 0 });
+  return true;
 }
 
 function playSourceMotion(id: string): void {
-  if (props.dragging || profile.reducedMotion || !active() || loadState.value !== 'ready'
-    || !sourceMotions.value.some(motion => motion.id === id)) return;
-  selectedSourceMotion.value = id;
-  playSemantic(id);
+  if (!profile.reducedMotion && sourceMotions.value.some(motion => motion.id === id) && playSemantic(id)) {
+    selectedSourceMotion.value = id;
+  }
 }
 
 function setVoiceMouth(sample: MouthSample | null): void {
@@ -195,7 +195,7 @@ function setVoiceMouth(sample: MouthSample | null): void {
   renderer.setMouth(sample);
 }
 
-defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled });
+defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled, selectedSourceMotion });
 
 watch([() => props.characterId, () => props.outfitId], () => { void replacePack(); });
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {

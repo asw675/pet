@@ -4,6 +4,7 @@ import type { Interaction } from '@pet-desktop/contracts';
 import { useAppStore } from '../shared/store';
 import { petStatus, serviceStatusLabel } from '../shared/presentation';
 import PetCanvas from './PetCanvas.vue';
+import { categoryOnOpen, groupMenuMotions, type MotionCategory } from './motion-picker';
 import { createInteractionLease } from '../shared/interaction-lease';
 import { modelCharacter } from '../asset-packs/model-outfit-portraits';
 import { hostScalePercents } from '../../shared/host-settings-ipc';
@@ -36,7 +37,6 @@ const menuVisible = ref(false);
 const motionPickerOpen = ref(false);
 const motionTrigger = ref<HTMLButtonElement | null>(null);
 const motionPicker = ref<HTMLElement | null>(null);
-const motionPickerHeight = ref(0);
 const dragging = ref(false);
 const resizing = ref(false);
 const scalePercent = ref<number | null>(null);
@@ -51,53 +51,14 @@ const proactiveBubble = ref<string | null>(null);
 const sourceMotions = computed(() => petCanvas.value?.sourceMotions ?? []);
 const canPickMotion = computed(() => canAct.value && canHit.value && !dragging.value && !resizing.value
   && !changingScale.value && petCanvas.value?.sourceMotionEnabled === true && sourceMotions.value.length > 0);
-const motionLabels: Readonly<Record<string, string>> = {
-  idle: '待机', walk: '走路', run: '跑步', hi: '打招呼', bye: '道别', talk: '说话',
-  happy: '开心', curious: '好奇', doubt: '疑惑', scare: '受惊', scared: '受惊',
-  think: '思考', lookaround: '环顾', jump: '跳跃', amazed: '惊讶', surprise: '惊讶',
-  angry: '生气', sad: '难过', shy: '害羞', secret: '说悄悄话', laugh: '大笑',
-  amaze: '惊讶', shakehead: '摇头', struggle: '挣扎',
-  hello: '打招呼', wave: '挥手', greet: '问候', nod: '点头', applause: '鼓掌',
-  clap: '拍手', dance: '跳舞', salute: '敬礼', stretch: '伸展',
-  haixiu: '害羞', jinzhang: '紧张', beishang: '难过', gaoxing: '开心', jingya: '惊讶', shengqi: '生气',
-  blink: '眨眼', biyan: '闭眼', zhengyan: '睁眼', common: '平静', smile: '微笑', weixiao: '微笑',
-  helpless: '无奈', wunai: '无奈', shame: '难为情', sleep: '睡着', shuijiao: '睡着',
-  danxin: '担心', deyi: '得意', jingxi: '惊喜', kaixin: '开心', kaixing: '开心', renzhen: '认真',
-  shiluo: '失落', sikao: '思考', xinxu: '心虚', yihuo: '疑惑',
-  enjoy: '享受', invite: '邀请', satisfied: '满意', entice: '引诱', expect: '期待',
-  heart: '爱心', hug: '拥抱', pray: '祈祷',
-  anger: '生气', stare: '注视', excited: '兴奋', shake: '摇动',
-};
-
-function motionLabel(name: string): string {
-  if (name.startsWith('face_')) {
-    const expression = name.slice(5);
-    if (expression.startsWith('xyx_')) {
-      const variant = expression.slice(4);
-      return '小游戏表情 · ' + (variant === 'victory' ? '胜利' : variant === 'lose' ? '落败' : variant);
-    }
-    return '表情 · ' + (motionLabels[expression.replace(/[ _]?\d+$/u, '')] ?? expression);
-  }
-  const speech = /(?:^|_)shuohua_([a-z]+)(?:_|$)/u.exec(name);
-  if (speech?.[1] === 'idle') return '说话';
-  if (speech?.[1] === 'chuaishou') return '揣手交谈';
-  if (speech?.[1] === 'chayao') return '叉腰交谈';
-  if (speech?.[1] === 'sikao') return '边思考边说话';
-  if (speech?.[1] && motionLabels[speech[1]]) return motionLabels[speech[1]] + '地说话';
-  if (name.includes('_jump_loop_')) return '跳跃（循环段）';
-  for (const part of name.split(/[_\d.]+/u)) {
-    if (Object.hasOwn(motionLabels, part)) return motionLabels[part]!;
-  }
-  return name;
-}
-
-function optionLabel(name: string, clipName?: string): string {
-  const label = motionLabel(name);
-  if (!clipName) return label;
-  const clipLabel = motionLabel(clipName);
-  if (label === '说话' && /交谈|说话/u.test(clipLabel)) return clipLabel;
-  return clipLabel !== clipName && clipLabel !== label ? label + '（' + clipLabel + '）' : label;
-}
+const motionCategory = ref<MotionCategory>('body');
+const motionGroups = computed(() => groupMenuMotions(sourceMotions.value));
+const lastMotionId = computed(() => petCanvas.value?.selectedSourceMotion);
+const visibleMotions = computed(() => motionGroups.value[motionCategory.value]);
+watch([() => pet.value?.characterId, () => pet.value?.outfitId], () => {
+  motionCategory.value = 'body';
+  motionPickerOpen.value = false;
+});
 
 watch([canPickMotion, sourceMotions], () => {
   motionPickerOpen.value = false;
@@ -508,17 +469,30 @@ function closeMotionPicker(): void {
   motionTrigger.value?.focus({ preventScroll: true });
 }
 
+async function focusMotionOption(): Promise<void> {
+  await nextTick();
+  const list = motionPicker.value;
+  if (!list) return;
+  const row = list.querySelector<HTMLButtonElement>('[aria-current="true"]') ??
+    list.querySelector<HTMLButtonElement>('[data-source-motion-option]');
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
+function chooseMotionCategory(category: MotionCategory): void {
+  motionCategory.value = category;
+  void focusMotionOption();
+}
+
 async function toggleMotionPicker(): Promise<void> {
   if (motionPickerOpen.value) {
     closeMotionPicker();
     return;
   }
-  const menu = motionTrigger.value?.closest('.bottom-menu');
-  if (!menu || !menuVisible.value || !canPickMotion.value) return;
-  motionPickerHeight.value = Math.max(0, Math.floor(menu.getBoundingClientRect().top - 9));
+  if (!menuVisible.value || !canPickMotion.value) return;
+  motionCategory.value = categoryOnOpen(motionGroups.value, lastMotionId.value, motionCategory.value);
   motionPickerOpen.value = true;
-  await nextTick();
-  motionPicker.value?.querySelector('button')?.focus({ preventScroll: true });
+  await focusMotionOption();
 }
 
 async function openControlCenter(travel = false): Promise<void> {
@@ -589,13 +563,17 @@ function onModelTouch(region: string): void {
       <p v-if="proactiveBubble" class="proactive-bubble" role="status">{{ proactiveBubble }}</p>
       <div v-show="menuVisible" class="bottom-menu" :class="{ 'choosing-motion': motionPickerOpen }">
         <section v-if="motionPickerOpen" id="pet-motion-list" ref="motionPicker" class="motion-picker"
-          :style="{ maxHeight: 'min(56vh, 320px, ' + motionPickerHeight + 'px)' }"
           aria-label="选择动作或表情" data-hit data-menu-hit>
-          <button v-for="motion in sourceMotions" :key="motion.id" type="button" :data-source-motion-option="motion.id"
-            :title="motion.name" @click="pickSourceMotion(motion.id)">
-            <span>{{ optionLabel(motion.name, motion.clipName) }}</span>
-            <small v-if="motionLabel(motion.name) !== motion.name">{{ motion.name }}</small>
-          </button>
+          <div v-if="motionGroups.body.length && motionGroups.face.length" class="motion-filters" role="group" aria-label="动作分类">
+            <button type="button" :aria-pressed="motionCategory === 'body'" @click="chooseMotionCategory('body')">动作</button>
+            <button type="button" :aria-pressed="motionCategory === 'face'" @click="chooseMotionCategory('face')">表情</button>
+          </div>
+          <div class="motion-options">
+            <button v-for="motion in visibleMotions" :key="motion.id" type="button" :data-source-motion-option="motion.id"
+              :aria-current="motion.id === lastMotionId ? 'true' : undefined" :title="motion.name" @click="pickSourceMotion(motion.id)">
+              <span>{{ motion.label }}</span><small v-if="motion.id === lastMotionId">上次</small>
+            </button>
+          </div>
         </section>
         <div class="state" data-hit data-menu-hit>
           <span class="dot" :class="{ muted: !store.ready }"></span>
@@ -617,7 +595,7 @@ function onModelTouch(region: string): void {
             title="切换到当前角色的下一套服装" @click="cycleOutfit">换装</button>
           <button v-if="sourceMotions.length" ref="motionTrigger" type="button" data-hit data-menu-hit data-pet-motion
             :disabled="!canPickMotion" :aria-expanded="motionPickerOpen" aria-controls="pet-motion-list"
-            title="选择当前服装的原版动作或表情" @click="toggleMotionPicker">动作</button>
+            :title="motionPickerOpen ? '收起动作列表' : '选择当前服装的原版动作或表情'" @click="toggleMotionPicker">{{ motionPickerOpen ? '收起' : '动作' }}</button>
         </div>
       </div>
     </template>
@@ -668,7 +646,7 @@ button:disabled { opacity: .62; cursor: default; }
 .pet-shell[data-pet-drag="active"] :is(.portrait-surface, .drag-handle) { cursor: grabbing; }
 .portrait-surface .pet-visual { min-height: 0; }
 .bottom-menu { position: absolute; z-index: 2; bottom: var(--edge); left: var(--edge); right: var(--edge); display: grid; justify-items: center; gap: 4px; }
-.bottom-menu.choosing-motion { z-index: 4; }
+.bottom-menu.choosing-motion { z-index: 4; max-height: calc(100% - 2 * var(--edge)); grid-template-rows: minmax(0, max-content) auto auto; }
 .state { display: flex; align-items: center; gap: 5px; max-width: 100%; background: #352b43ed; padding: 3px 7px; border-radius: 10px; font-size: 10px; border: 1px solid #b4a4d145; white-space: nowrap; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: #98daa3; }
 .dot.muted { background: #e3b67d; }
@@ -676,10 +654,21 @@ button:disabled { opacity: .62; cursor: default; }
 .tag { color: #e3bf8a; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; gap: 4px; }
 .actions button { min-height: 24px; padding: 3px clamp(4px, 4vw, 10px); border-radius: 9px; font-size: 11px; white-space: nowrap; box-shadow: 0 2px 8px #1b172135; }
-.motion-picker { position: absolute; z-index: 4; bottom: calc(100% + 4px); width: min(100%, 248px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px; display: grid; gap: 3px; background: #352b43f7; border: 1px solid #b4a4d199; border-radius: 10px; box-shadow: 0 3px 10px #1b172165; }
+.motion-picker { width: min(100%, 248px); min-height: 0; max-height: min(56vh, 320px); padding: 4px; display: flex; flex-direction: column; gap: 3px; background: #352b43f7; border: 1px solid #b4a4d199; border-radius: 10px; box-shadow: 0 3px 10px #1b172165; }
+.motion-filters { display: flex; flex: none; gap: 3px; }
+.motion-filters button { flex: 1; }
+.motion-filters button[aria-pressed="true"], .motion-options button[aria-current="true"] { background: #51415c; border-color: #efd2a0; }
+.motion-options { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .motion-picker button { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; min-height: 25px; padding: 3px 6px; border-radius: 6px; text-align: left; font-size: 11px; }
+.motion-filters button { justify-content: center; }
 .motion-picker span, .motion-picker small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .motion-picker small { color: #d2c4dd; text-align: right; font-size: 9px; }
+@media (max-height: 210px) {
+  .choosing-motion .state, .choosing-motion .actions button:not([data-pet-motion]) { display: none; }
+  .bottom-menu.choosing-motion { grid-template-rows: minmax(0, max-content) auto; }
+  .choosing-motion .actions, .choosing-motion [data-pet-motion] { width: 100%; }
+  .motion-picker { max-height: calc(100vh - 38px); }
+}
 .feedback { position: absolute; z-index: 3; bottom: calc(var(--edge) + 52px); width: max-content; max-width: min(210px, calc(100% - 2 * var(--edge))); padding: 4px 7px; border-radius: 8px; background: #352b43f2; border: 1px solid #9dca9e75; font-size: 10px; line-height: 1.3; text-align: center; max-height: 45px; overflow: auto; }
 .feedback.error { color: #ffd8cd; border-color: #d88c80; }
 .waiting { display: flex; flex-direction: column; gap: 9px; align-items: center; padding: 13px; border-radius: 13px; text-align: center; background: #352b43ed; border: 1px solid #b4a4d16b; font-size: 13px; }

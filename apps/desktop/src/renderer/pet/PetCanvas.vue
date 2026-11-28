@@ -6,7 +6,7 @@ import { loadInstalledPack } from '../asset-packs/installed-pack';
 import { loadModelOutfitPack } from '../asset-packs/model-outfit-pack';
 import { modelCharacter, modelOutfit } from '../asset-packs/model-outfit-portraits';
 import { AdaptiveRendererHost } from '../rendering/adaptive-renderer-host';
-import type { AdaptiveRenderState } from '../rendering/adaptive-renderer-host';
+import type { AdaptiveRenderState, SourceMotionOption } from '../rendering/adaptive-renderer-host';
 import { CanvasRenderer } from '../rendering/canvas-renderer';
 import { semanticIdForActivity } from '../rendering/action-controller';
 import type { HitRegion, MouthSample, RenderProfile } from '../rendering/contract';
@@ -29,8 +29,9 @@ const surface = ref<HTMLDivElement | null>(null);
 const hasFrame = ref(false);
 const loadState = ref<'loading' | 'ready' | 'failed'>('loading');
 const loadedOutfitId = ref<string>();
-const sourceMotionCount = ref(0);
+const sourceMotions = ref<readonly SourceMotionOption[]>([]);
 const selectedSourceMotion = ref<string>();
+const sourceMotionEnabled = ref(false);
 
 // GPU/Canvas objects and clocks remain outside reactive state and Pinia.
 let renderer: AdaptiveRendererHost | null = null;
@@ -87,6 +88,7 @@ function syncAnimation(): void {
 
 function syncQuality(): void {
   const reducedMotion = props.reducedMotion || (motionPreference?.matches ?? false);
+  sourceMotionEnabled.value = !reducedMotion;
   profile = { maxFps: reducedMotion ? 15 : 30, resolutionScale: 1, reducedMotion };
   if (reducedMotion) clearLook();
   renderer?.setQuality(profile);
@@ -101,7 +103,7 @@ function acceptRenderState(state: AdaptiveRenderState): void {
   if (!mounted || state.characterId !== props.characterId) return;
   hasFrame.value = state.hasFrame;
   loadState.value = state.stage === 'fallback' ? 'failed' : state.stage;
-  sourceMotionCount.value = state.stage === 'ready' ? renderer?.sourceMotionCount ?? 0 : 0;
+  sourceMotions.value = state.stage === 'ready' ? renderer?.sourceMotions ?? [] : [];
 }
 
 async function replacePack(): Promise<void> {
@@ -178,12 +180,11 @@ function playSemantic(semanticId: string): void {
   void renderer.play({ requestId: crypto.randomUUID(), semanticId, loop: false, priority: 10, blendMs: 0 });
 }
 
-function playNextSourceMotion(): void {
-  if (props.dragging || !active() || loadState.value !== 'ready') return;
-  const motion = renderer?.nextSourceMotion();
-  if (!motion) return;
-  selectedSourceMotion.value = motion;
-  playSemantic(motion);
+function playSourceMotion(id: string): void {
+  if (props.dragging || profile.reducedMotion || !active() || loadState.value !== 'ready'
+    || !sourceMotions.value.some(motion => motion.id === id)) return;
+  selectedSourceMotion.value = id;
+  playSemantic(id);
 }
 
 function setVoiceMouth(sample: MouthSample | null): void {
@@ -194,7 +195,7 @@ function setVoiceMouth(sample: MouthSample | null): void {
   renderer.setMouth(sample);
 }
 
-defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playNextSourceMotion, sourceMotionCount });
+defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled });
 
 watch([() => props.characterId, () => props.outfitId], () => { void replacePack(); });
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
@@ -278,7 +279,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pet-visual" :data-load-state="loadState" :data-outfit-id="loadedOutfitId"
-    :data-source-motion-count="sourceMotionCount" :data-source-motion="selectedSourceMotion">
+    :data-source-motion-count="sourceMotions.length" :data-source-motion="selectedSourceMotion">
     <div ref="surface" class="pet-stage" aria-label="角色动画" @click="onClick"
       @pointermove="onLook" @pointerleave="clearLook" @pointercancel="clearLook"></div>
     <div v-if="!hasFrame" class="initial-fallback" aria-hidden="true">

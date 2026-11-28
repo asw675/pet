@@ -3,12 +3,15 @@ import type { PetRenderer, RenderProfile, HitRegion, MouthSample, ActionRequest,
 import type { PixiHealth } from './pixi-renderer';
 
 export type RenderBackend = 'gltf-webgl' | 'cubism-webgl' | 'pixi-webgl' | 'canvas2d';
+export interface SourceMotionOption {
+  readonly id: string;
+  readonly name: string;
+}
 export interface VisualRenderer extends PetRenderer {
   readonly activeCharacterId: string | null;
   readonly activeVariant: ResolvedPackVariant | null;
   readonly hasDrawnFrame?: boolean;
-  readonly sourceMotionCount?: number;
-  nextSourceMotion?(): string | undefined;
+  readonly sourceMotions?: readonly SourceMotionOption[];
   setBaseAction(semanticId: string): void;
   setLook?(x: number, y: number): void;
   clearMouth(): void;
@@ -99,10 +102,8 @@ export class AdaptiveRendererHost {
   get backend(): RenderBackend | null { return this.current?.backend ?? null; }
   get hasFrame(): boolean { return !!this.current?.renderer && this.current.renderer.hasDrawnFrame !== false && this.activeCharacterId !== null; }
   get interactive(): boolean { return !this.disposed && !this.loading && this.hasFrame && this.wanted?.manifest.characterId === this.activeCharacterId; }
-  get sourceMotionCount(): number { return this.interactive ? this.current?.renderer?.sourceMotionCount ?? 0 : 0; }
-  nextSourceMotion(): string | undefined {
-    return this.interactive && !this.paused && !this.profile.reducedMotion
-      ? this.current?.renderer?.nextSourceMotion?.() : undefined;
+  get sourceMotions(): readonly SourceMotionOption[] {
+    return this.interactive ? this.current?.renderer?.sourceMotions ?? [] : [];
   }
 
   async loadPack(pack: ResolvedPack, signal: AbortSignal): Promise<void> {

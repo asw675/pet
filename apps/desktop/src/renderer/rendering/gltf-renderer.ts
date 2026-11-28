@@ -1,7 +1,7 @@
 import { AmbientLight, DirectionalLight, OrthographicCamera, Scene, WebGLRenderer } from 'three';
 import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-character-pack';
 import { ActionController, type AnimationClip } from './action-controller';
-import type { VisualRenderer } from './adaptive-renderer-host';
+import type { SourceMotionOption, VisualRenderer } from './adaptive-renderer-host';
 import type { ActionRequest, ActionResult, MouthSample, RenderPose, RenderProfile } from './contract';
 import { backingStoreSize, calculateModelGeometry, hitTestModel, modelToCss } from './geometry';
 import { prepareGltfAvatar, type GltfAvatar } from './gltf-animation';
@@ -78,7 +78,6 @@ export class GltfRenderer implements VisualRenderer {
   private pose: RenderPose = { x: 0, y: 0, scale: 1, facing: 1 };
   private base = 'idle';
   private baseSince = 0;
-  private demoIndex = 0;
   private lookTarget = { x: 0, y: 0 };
   private look = { x: 0, y: 0 };
   private mouth: MouthSample | undefined;
@@ -90,12 +89,9 @@ export class GltfRenderer implements VisualRenderer {
   get activeCharacterId(): string | null { return this.active?.pack.manifest.characterId ?? null; }
   get activeVariant(): Variant | null { return this.active?.variant ?? null; }
   get hasDrawnFrame(): boolean { return this.frame; }
-  get sourceMotionCount(): number { return this.active?.source?.motions.size ?? 0; }
-
-  nextSourceMotion(): string | undefined {
-    const keys = [...this.active?.source?.motions.keys() ?? []];
-    if (!keys.length) return undefined;
-    return keys[this.demoIndex++ % keys.length];
+  get sourceMotions(): readonly SourceMotionOption[] {
+    const motions = this.active?.source?.motions;
+    return motions ? Array.from(motions, ([id, motion]) => ({ id, name: motion.name })) : [];
   }
 
   async init(canvas: HTMLCanvasElement, profile: RenderProfile): Promise<void> {
@@ -146,7 +142,6 @@ export class GltfRenderer implements VisualRenderer {
       this.scene.add(model.avatar);
       this.time = 0;
       this.baseSince = 0;
-      this.demoIndex = 0;
       this.look = { x: 0, y: 0 };
       this.mouth = undefined;
       this.draw(0);

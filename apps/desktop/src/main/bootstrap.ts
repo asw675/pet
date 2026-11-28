@@ -160,6 +160,7 @@ export class DesktopHost {
   private status: ServiceStatus;
   private snapshot: AppSnapshot | undefined;
   private pendingSnapshot: AppSnapshot | undefined;
+  private pendingTravelPetId: string | undefined;
   private readonly windows = new Map<string, WindowRecord>();
   private readonly senders = new Map<number, WindowRecord>();
   private readonly anchors = new Map<string, HostWindowAnchor>();
@@ -313,6 +314,7 @@ export class DesktopHost {
     const current = this.windows.get(CENTER_KEY);
     if (current && !current.window.isDestroyed()) {
       current.focusOnReady = true;
+      this.deliverTravelMapRequest(current);
       if (current.ready) {
         if (current.window.isMinimized()) current.window.restore();
         current.window.show();
@@ -351,9 +353,13 @@ export class DesktopHost {
     ipcMain.handle(DESKTOP_IPC.openControlCenter, (event, ...args: unknown[]): HostActionResult => {
       const { record, sender } = this.senderOf(event);
       if (!authorizeSender(record?.binding, sender)) return { ok: false, code: 'FORBIDDEN' };
-      if (args.length !== 0) return { ok: false, code: 'INVALID_REQUEST' };
+      if (args.length > 0) {
+        if (args.length !== 1 || args[0] !== 'adventure-map') return { ok: false, code: 'INVALID_REQUEST' };
+        if (!record?.pet || !this.isActivePet(record) || !record.window.isVisible()) return { ok: false, code: 'FORBIDDEN' };
+        this.pendingTravelPetId = record.pet.identity.petId;
+      }
       try { this.openControlCenter(); return { ok: true }; }
-      catch { return { ok: false, code: 'SERVICE_UNAVAILABLE' }; }
+      catch { this.pendingTravelPetId = undefined; return { ok: false, code: 'SERVICE_UNAVAILABLE' }; }
     });
     ipcMain.handle(DESKTOP_IPC.petInteractive, (event, ...args: unknown[]): HostActionResult => {
       const { record, sender } = this.senderOf(event);
@@ -1197,6 +1203,12 @@ export class DesktopHost {
     for (const record of this.windows.values()) this.send(record, DESKTOP_IPC.status, this.status);
   }
 
+  private deliverTravelMapRequest(record: WindowRecord): void {
+    if (!record.documentReady || !this.pendingTravelPetId) return;
+    this.send(record, DESKTOP_IPC.travelMapRequested, this.pendingTravelPetId);
+    this.pendingTravelPetId = undefined;
+  }
+
   private send(record: WindowRecord, channel: string, value: unknown): void {
     if (!this.isCurrent(record)) return;
     try {
@@ -1651,6 +1663,7 @@ export class DesktopHost {
       this.sendPetRenderPreferences(record);
       if (this.status.stage === 'READY' && this.snapshot) this.send(record, DESKTOP_IPC.snapshot, this.snapshot);
       if (record.pet) this.reconcilePets();
+      else this.deliverTravelMapRequest(record);
     });
     window.webContents.on('did-start-navigation', (details) => {
       // Chromium can emit loading events while Vue changes only the hash.

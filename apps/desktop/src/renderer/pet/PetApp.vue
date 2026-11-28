@@ -521,7 +521,7 @@ async function toggleMotionPicker(): Promise<void> {
   motionPicker.value?.querySelector('button')?.focus({ preventScroll: true });
 }
 
-async function openControlCenter(): Promise<void> {
+async function openControlCenter(travel = false): Promise<void> {
   if (openingCenter.value) return;
   hostError.value = null;
   if (!bridge) {
@@ -530,7 +530,7 @@ async function openControlCenter(): Promise<void> {
   }
   openingCenter.value = true;
   try {
-    const result = await bridge.openControlCenter();
+    const result = await (travel ? bridge.openTravelMap() : bridge.openControlCenter());
     if (!result.ok) hostError.value = '暂时无法打开控制中心';
   } catch {
     hostError.value = '暂时无法打开控制中心';
@@ -564,7 +564,7 @@ function onModelTouch(region: string): void {
   <main class="pet-shell" :data-pet-menu="menuVisible ? 'visible' : 'hidden'" :data-pet-drag="dragging ? 'active' : 'idle'"
     :data-pet-resize="resizing ? 'active' : 'idle'"
     @keydown.esc="closeMotionPicker"
-    @pointerdown.capture="beginPointerDrag" @click.capture="suppressClickAfterDrag" @contextmenu.prevent="openControlCenter">
+    @pointerdown.capture="beginPointerDrag" @click.capture="suppressClickAfterDrag" @contextmenu.prevent="openControlCenter()">
     <template v-if="pet">
       <div v-show="menuVisible" class="plate" data-hit data-menu-hit>
         <div class="drag-handle" data-drag title="拖动桌宠窗口">⠿ <span>{{ pet.nickname }}</span></div>
@@ -576,7 +576,7 @@ function onModelTouch(region: string): void {
           <button class="scale-button" type="button" data-pet-scale="increase" aria-label="放大桌宠" title="放大桌宠"
             :disabled="!canIncreaseScale" @click="changeScale('increase')">+</button>
         </div>
-        <button class="more" aria-label="打开控制中心" title="控制中心" :disabled="openingCenter" @click="openControlCenter">···</button>
+        <button class="more" aria-label="打开控制中心" title="控制中心" :disabled="openingCenter" @click="openControlCenter()">···</button>
       </div>
       <div ref="portraitSurface" class="portrait-surface">
         <PetCanvas ref="petCanvas" :character-id="pet.characterId" :outfit-id="pet.outfitId" :activity="pet.activity" :paused="quietMotion"
@@ -609,7 +609,7 @@ function onModelTouch(region: string): void {
           <button data-hit data-menu-hit :disabled="!canAct" @click="interact('PET')">摸头</button>
           <button v-if="pet.activity === 'REST' || pet.activity === 'SLEEP'" data-hit data-menu-hit :disabled="!canAct" @click="interact('WAKE')">唤醒</button>
           <button v-else data-hit data-menu-hit :disabled="!canAct" @click="interact('REST')">休息</button>
-          <button v-if="store.ready" data-hit data-menu-hit :disabled="openingCenter" title="在控制中心选择路线并出发" @click="openControlCenter">旅行…</button>
+          <button v-if="store.ready" data-hit data-menu-hit data-pet-travel :disabled="openingCenter" title="为这位伙伴选择旅行路线" @click="openControlCenter(true)">旅行…</button>
           <button v-else data-hit data-menu-hit :disabled="store.loading" title="重新查询本地宠物状态" @click="store.refresh()">刷新</button>
           <button v-if="store.ready" data-hit data-menu-hit :disabled="!canChooseRandomPet" aria-label="随机显示桌宠"
             :title="canChooseRandomPet ? '随机换一只在家的桌宠' : '当前没有可切换的桌宠'" @click="chooseRandomPet">随机</button>
@@ -625,7 +625,7 @@ function onModelTouch(region: string): void {
       <span>{{ petId ? serviceStatusLabel(store.serviceStatus) : '窗口未绑定宠物' }}</span>
       <small>{{ store.ready && !pet ? '找不到此宠物，请打开控制中心。' : '正在等待本地状态' }}</small>
       <button v-if="bridge && !store.ready" :disabled="store.loading" @click="store.refresh()">刷新状态</button>
-      <button :disabled="openingCenter" @click="openControlCenter">打开控制中心</button>
+      <button :disabled="openingCenter" @click="openControlCenter()">打开控制中心</button>
     </div>
     <div v-if="hostError || store.error || (menuVisible && store.notice)" class="feedback" :class="{ error: hostError || store.error }" role="status" data-hit>
       {{ hostError || store.error || store.notice }}

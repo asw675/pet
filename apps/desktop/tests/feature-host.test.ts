@@ -216,6 +216,31 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
   });
   afterEach(async () => { await f?.host.stop(); vi.useRealTimers(); });
 
+  it('opens the travel map for the sending pet and keeps ordinary center openings on the current page', () => {
+    const open = DESKTOP_IPC.openControlCenter;
+    const routed = { channel: DESKTOP_IPC.travelMapRequested, value: 'pet-a' };
+    expect(f.call(open, 'adventure-map')).toEqual({ ok: false, code: 'FORBIDDEN' });
+    expect(f.callFrom(f.pet, open, 'adventure-map', 'pet-b')).toEqual({ ok: false, code: 'INVALID_REQUEST' });
+    expect(f.callFrom(f.pet, open)).toEqual({ ok: true });
+    expect(f.cc.webContents.sent).not.toContainEqual(routed);
+    expect(f.callFrom(f.pet, open, 'adventure-map')).toEqual({ ok: true });
+    expect(f.cc.webContents.sent).toContainEqual(routed);
+    f.cc.destroy();
+    expect(f.callFrom(f.pet, open, 'adventure-map')).toEqual({ ok: true });
+    expect(electronMock.windows.at(-1).webContents.sent).toContainEqual(routed);
+    f.pet.hide();
+    expect(f.callFrom(f.pet, open, 'adventure-map')).toEqual({ ok: false, code: 'FORBIDDEN' });
+  });
+
+  it('targets a visible companion even when another pet is still primary', () => {
+    const next = snapshot('pet-b');
+    f.snapshot({ ...next, revision: 1, primaryPetId: 'pet-a' });
+    const companion = electronMock.windows.at(-1);
+    expect(f.callFrom(companion, DESKTOP_IPC.petVisualReady, { characterId: 'fluffy-ranger', generation: 1, result: 'READY' })).toEqual({ ok: true });
+    expect(f.callFrom(companion, DESKTOP_IPC.openControlCenter, 'adventure-map')).toEqual({ ok: true });
+    expect(f.cc.webContents.sent).toContainEqual({ channel: DESKTOP_IPC.travelMapRequested, value: 'pet-b' });
+  });
+
   it('serves only the bound pet model and revokes a pending read after an outfit change or reload', async () => {
     const request = { characterId: 'aegir', outfitId: 'dorm-bunny' };
     const channel = DESKTOP_IPC.modelOutfitRead;

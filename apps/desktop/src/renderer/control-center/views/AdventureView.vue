@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { petStatus } from '../../shared/presentation';
 import {
   confirmDeparture, createDepartureConfirmation, createTripPreparationPayload,
@@ -21,17 +21,28 @@ const pets = computed(() => store.snapshot?.pets ?? []);
 const activeTrips = computed(() => pets.value.filter(pet => pet.trip?.status === 'TRAVELING'));
 const now = useNow();
 const petId = ref('');
+const route = useRoute();
+const router = useRouter();
 const routeId = ref('');
 const drafts = ref<Map<string, string>>(new Map());
 const selectedPet = computed(() => pets.value.find(pet => pet.petId === petId.value));
 const selectedRoute = computed(() => catalog.value?.routes.find(route => route.routeId === routeId.value));
 
 watch(generation, () => { petId.value = ''; routeId.value = ''; drafts.value.clear(); }, { flush: 'sync' });
-watch([catalog, pets], ([current, currentPets]) => {
+watch([catalog, pets, () => route.query.pet], ([current, currentPets, requestedPet]) => {
   if (!current) return;
   if (!current.routes.some(route => route.routeId === routeId.value)) routeId.value = current.routes[0]?.routeId ?? '';
-  if (!currentPets.some(pet => pet.petId === petId.value)) {
+  if (typeof requestedPet === 'string' && currentPets.some(pet => pet.petId === requestedPet)) {
+    petId.value = requestedPet;
+  } else if (!currentPets.some(pet => pet.petId === petId.value)) {
     petId.value = currentPets.find(pet => pet.petId === store.snapshot?.primaryPetId)?.petId ?? currentPets[0]?.petId ?? '';
+  }
+  // Consume the desktop shortcut once, so later manual selection and repeated shortcuts both work.
+  if (requestedPet !== undefined && route.path === '/adventure/map') {
+    const query = { ...route.query };
+    delete query.pet;
+    void router.replace({ path: route.path, query, hash: route.hash });
+    window.scrollTo(0, 0);
   }
 }, { immediate: true });
 watch(routeId, () => { drafts.value.clear(); }, { flush: 'sync' });

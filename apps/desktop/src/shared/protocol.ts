@@ -30,6 +30,7 @@ export const DESKTOP_IPC = Object.freeze({
   getStatus: 'pet-desktop:get-status:v1',
   status: 'pet-desktop:status:v1',
   openControlCenter: 'pet-desktop:open-control-center:v1',
+  travelMapRequested: 'pet-desktop:travel-map-requested:v1',
   petInteractive: 'pet-desktop:pet-interactive:v1',
   petDrag: 'pet-desktop:pet-drag:v1',
   changePetScale: 'pet-desktop:change-pet-scale:v1',
@@ -82,6 +83,7 @@ export interface DesktopBridgeBase extends AppBridge {
 
 export interface PetDesktopBridge extends DesktopBridgeBase {
   readonly role: 'pet';
+  openTravelMap(): Promise<HostActionResult>;
   readCharacterPack(characterId: string): Promise<CharacterPackResult>;
   readModelOutfit(characterId: string, outfitId: string): Promise<ModelOutfitReadResult>;
   subscribeCharacterPackChanged(listener: (change: CharacterPackChanged) => void): () => void;
@@ -95,6 +97,7 @@ export interface PetDesktopBridge extends DesktopBridgeBase {
 }
 export interface ControlCenterBridge extends DesktopBridgeBase {
   readonly role: 'control-center';
+  subscribeTravelMapRequested(listener: (petId: string) => void): () => void;
   listCharacterPacks(): Promise<CharacterPackResult>;
   importCharacterPack(): Promise<CharacterPackResult>;
   activateCharacterPack(change: CharacterPackChanged): Promise<CharacterPackResult>;

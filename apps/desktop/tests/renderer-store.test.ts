@@ -75,6 +75,7 @@ function testBridge() {
     requestMic:vi.fn<ControlCenterBridge['requestMic']>(),revokeMic:vi.fn<ControlCenterBridge['revokeMic']>(),cancelVoiceChat:vi.fn<ControlCenterBridge['cancelVoiceChat']>(),
     publishMouth:vi.fn<ControlCenterBridge['publishMouth']>(),subscribeSuspend:()=>()=>undefined,
     openControlCenter: () => Promise.resolve({ ok: true }),
+    subscribeTravelMapRequested: () => () => undefined,
     subscribeSnapshot: (listener) => {
       snapshots.add(listener);
       return () => { snapshots.delete(listener); };

@@ -1,5 +1,5 @@
 import {
-  activeTravelIpcResultSchema, CONTRACT_SCHEMA_VERSION, appSnapshotSchema, charactersIpcResultSchema, galleryIpcResultSchema, inventoryIpcResultSchema, ipcRequestSchema,
+  activeTravelIpcResultSchema, CONTRACT_SCHEMA_VERSION, appSnapshotSchema, charactersIpcResultSchema, galleryIpcResultSchema, idSchema, inventoryIpcResultSchema, ipcRequestSchema,
   resultMatchesMethod, snapshotIpcResultSchema, travelCatalogIpcResultSchema, travelPreviewIpcResultSchema, travelReportsIpcResultSchema, eventsIpcResultSchema,
 } from '@pet-desktop/contracts';
 import type {
@@ -50,7 +50,7 @@ type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IP
   | typeof DESKTOP_IPC.exportDiagnostics
   | typeof DESKTOP_IPC.voiceChatCancel | typeof DESKTOP_IPC.voiceMouth | typeof DESKTOP_IPC.voiceSettingsRequest | typeof DESKTOP_IPC.workspaceRequest;
 type PushChannel = typeof DESKTOP_IPC.hostRenderPreferences | typeof DESKTOP_IPC.snapshot | typeof DESKTOP_IPC.status | typeof DESKTOP_IPC.chatEvent | typeof DESKTOP_IPC.voiceMouth | typeof DESKTOP_IPC.voiceSuspend
-  | typeof DESKTOP_IPC.proactiveNotice | typeof DESKTOP_IPC.proactiveBubble;
+  | typeof DESKTOP_IPC.proactiveNotice | typeof DESKTOP_IPC.proactiveBubble | typeof DESKTOP_IPC.travelMapRequested;
 type PushListener = (event: unknown, ...args: unknown[]) => void;
 
 /** Internal transport seam; only the explicit bridge below crosses contextBridge. */
@@ -218,6 +218,7 @@ function baseBridge(ipc: DesktopIpcPort, requestId: () => string): DesktopBridge
 
 type HostActionInvoke =
   | [channel: typeof DESKTOP_IPC.openControlCenter]
+  | [channel: typeof DESKTOP_IPC.openControlCenter, destination: 'adventure-map']
   | [channel: typeof DESKTOP_IPC.petInteractive, interactive: boolean]
   | [channel: typeof DESKTOP_IPC.petDrag, request: PetDragRequest]
   | [channel: typeof DESKTOP_IPC.changePetScale, direction: PetScaleDirection]
@@ -260,6 +261,7 @@ async function characterPackRequest(ipc: DesktopIpcPort, input: unknown): Promis
 export function createPetBridge(ipc: DesktopIpcPort, requestId = newRequestId): PetDesktopBridge {
   return Object.freeze({
     role: 'pet',
+    openTravelMap: () => hostAction(ipc, DESKTOP_IPC.openControlCenter, 'adventure-map'),
     ...baseBridge(ipc, requestId),
     readCharacterPack: (characterId: string) => characterPackRequest(ipc, { kind: 'read', characterId }),
     async readModelOutfit(...args: [characterId: string, outfitId: string]): Promise<ModelOutfitReadResult> {
@@ -302,6 +304,8 @@ export function createPetBridge(ipc: DesktopIpcPort, requestId = newRequestId): 
 export function createControlCenterBridge(ipc: DesktopIpcPort, requestId = newRequestId): ControlCenterBridge {
   return Object.freeze({
     role: 'control-center',
+    subscribeTravelMapRequested: (listener: (petId: string) => void) =>
+      subscribe(ipc, DESKTOP_IPC.travelMapRequested, idSchema, listener),
     listCharacterPacks: () => characterPackRequest(ipc, { kind: 'list' }),
     importCharacterPack: () => characterPackRequest(ipc, { kind: 'import' }),
     activateCharacterPack: (change: CharacterPackChanged) => {

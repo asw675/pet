@@ -107,11 +107,11 @@ describe('role-specific preload bridges', () => {
     const pet = createPetBridge(ipc);
     const center = createControlCenterBridge(ipc);
     expect(Object.keys(pet).sort()).toEqual([...commonKeys, 'setInteractive', 'dragPetWindow', 'changePetScale', 'reportVisualReady','subscribeVoiceMouth','subscribeHostRenderPreferences','subscribeProactiveBubble',
-      'readCharacterPack', 'readModelOutfit', 'subscribeCharacterPackChanged'].sort());
+      'readCharacterPack', 'readModelOutfit', 'subscribeCharacterPackChanged', 'openTravelMap'].sort());
     expect(Object.keys(center).sort()).toEqual([...commonKeys, 'listGallery', 'listCharacters', 'listInventory', 'listActiveTravel', 'listTravelCatalog', 'previewTravel', 'listTravelReports', 'listEvents',
       'getHostSettings','setHostShortcutEnabled','getHostShortcutBindings','saveHostShortcutBindings','setLoginStart','getHostPreferences','saveHostPreferences','exportBackup','exportDiagnostics','restoreBackup','getRestoreBackupStatus','getPeriodicBackupStatus',
       'aiRequest','subscribeChatEvents','saveProviderCredential','revokeProviderCredential','voiceRequest','voiceSettingsRequest','workspaceRequest','authorizeMicrophone','requestMic','revokeMic','cancelVoiceChat','publishMouth','subscribeSuspend',
-      'proactiveRequest','subscribeProactiveNotices','listCharacterPacks','importCharacterPack','activateCharacterPack'].sort());
+      'proactiveRequest','subscribeProactiveNotices','listCharacterPacks','importCharacterPack','activateCharacterPack','subscribeTravelMapRequested'].sort());
     expect('reportVisualReady' in center).toBe(false);
     expect('readModelOutfit' in center).toBe(false);
     expect('listGallery' in pet).toBe(false);
@@ -343,12 +343,24 @@ describe('role-specific preload bridges', () => {
     expect(await pet.setInteractive('true' as unknown as boolean)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     expect(await pet.setInteractive({ channel: 'debug' } as unknown as boolean)).toEqual({ ok: false, code: 'INVALID_REQUEST' });
     expect(await pet.openControlCenter()).toEqual({ ok: true });
+    expect(await pet.openTravelMap()).toEqual({ ok: true });
     expect(await center.openControlCenter()).toEqual({ ok: true });
     expect(await center.getServiceStatus()).toEqual(status);
     expect(ipc.calls).toEqual([
       [DESKTOP_IPC.petInteractive, true], [DESKTOP_IPC.petInteractive, false],
-      [DESKTOP_IPC.openControlCenter], [DESKTOP_IPC.openControlCenter], [DESKTOP_IPC.getStatus],
+      [DESKTOP_IPC.openControlCenter], [DESKTOP_IPC.openControlCenter, 'adventure-map'], [DESKTOP_IPC.openControlCenter], [DESKTOP_IPC.getStatus],
     ]);
+  });
+
+  it('delivers only valid travel pet IDs to the control center and detaches on unsubscribe', () => {
+    const ipc = new FakeIpc();
+    const onPet = vi.fn();
+    const stop = createControlCenterBridge(ipc).subscribeTravelMapRequested(onPet);
+    ipc.emit(DESKTOP_IPC.travelMapRequested, 'pet-1');
+    ipc.emit(DESKTOP_IPC.travelMapRequested, { petId: 'pet-2' });
+    stop();
+    ipc.emit(DESKTOP_IPC.travelMapRequested, 'pet-3');
+    expect(onPet.mock.calls).toEqual([['pet-1']]);
   });
 
   it('reports ready/fallback only through the pet-specific visual channel', async () => {

@@ -13,7 +13,7 @@ const canChange = computed(() => store.ready && !store.loading && !store.busy);
 
 function selectOutfit(outfitId: string, label: string): void {
   if (!canChange.value || outfitId === activeOutfit.value) return;
-  void store.dispatch({ type: 'PET_SET_OUTFIT', payload: { petId: props.pet.petId, outfitId } }, `已换上${label}`);
+  void store.dispatch({ type: 'PET_SET_OUTFIT', payload: { petId: props.pet.petId, outfitId } }, `已选用「${label}」`);
 }
 </script>
 

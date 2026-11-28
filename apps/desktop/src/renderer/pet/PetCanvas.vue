@@ -11,6 +11,7 @@ import { CanvasRenderer } from '../rendering/canvas-renderer';
 import { semanticIdForActivity } from '../rendering/action-controller';
 import type { HitRegion, MouthSample, RenderProfile } from '../rendering/contract';
 import PetPortrait from '../shared/PetPortrait.vue';
+import { hasOutfitModelFrame, outfitFeedbackFor, type OutfitLoadReason } from './outfit-feedback';
 
 const props = defineProps<{
   characterId: string;
@@ -29,6 +30,9 @@ const surface = ref<HTMLDivElement | null>(null);
 const hasFrame = ref(false);
 const loadState = ref<'loading' | 'ready' | 'failed'>('loading');
 const loadedOutfitId = ref<string>();
+const outfitFeedback = ref<ReturnType<typeof outfitFeedbackFor>>(null);
+let outfitLoad: { characterId: string; outfitId: string; label: string; reason: OutfitLoadReason } | undefined;
+let outfitNoticeTimer: number | undefined;
 const sourceMotions = ref<readonly SourceMotionOption[]>([]);
 const selectedSourceMotion = ref<string>();
 const sourceMotionEnabled = ref(false);
@@ -104,9 +108,17 @@ function acceptRenderState(state: AdaptiveRenderState): void {
   hasFrame.value = state.hasFrame;
   loadState.value = state.stage === 'fallback' ? 'failed' : state.stage;
   sourceMotions.value = state.stage === 'ready' ? renderer?.sourceMotions ?? [] : [];
+  const target = outfitLoad;
+  if (!target || target.characterId !== props.characterId || target.outfitId !== modelOutfit(props.characterId, props.outfitId)?.outfitId) return;
+  window.clearTimeout(outfitNoticeTimer);
+  loadedOutfitId.value = hasOutfitModelFrame(state) ? target.outfitId : undefined;
+  outfitFeedback.value = outfitFeedbackFor(state, target.label, target.reason);
+  if (outfitFeedback.value?.stage === 'ready') {
+    outfitNoticeTimer = window.setTimeout(() => { outfitFeedback.value = null; }, 3500);
+  }
 }
 
-async function replacePack(): Promise<void> {
+async function replacePack(reason: OutfitLoadReason = 'initial'): Promise<void> {
   const instance = renderer;
   if (!instance || !mounted) return;
   loadAbort?.abort();
@@ -114,6 +126,10 @@ async function replacePack(): Promise<void> {
   loadAbort = request;
   const characterId = props.characterId;
   const outfitId = props.outfitId;
+  const outfit = modelOutfit(characterId, outfitId);
+  outfitLoad = outfit ? { characterId, outfitId: outfit.outfitId, label: outfit.label, reason } : undefined;
+  window.clearTimeout(outfitNoticeTimer);
+  outfitFeedback.value = null;
   const isCurrent = () => mounted && loadAbort === request && !request.signal.aborted;
   clearLook();
   loadedOutfitId.value = undefined;
@@ -126,7 +142,6 @@ async function replacePack(): Promise<void> {
       if (!isCurrent()) return;
       await instance.loadPack(pack, request.signal);
       if (!isCurrent()) return;
-      if (instance.hasFrame) loadedOutfitId.value = modelOutfit(characterId, outfitId)?.outfitId;
     } else {
       const installed = await loadInstalledPack(bridge, characterId, request.signal).catch(() => null);
       if (!isCurrent()) return;
@@ -146,6 +161,10 @@ async function replacePack(): Promise<void> {
   }
   await nextTick();
   if (isCurrent()) emit('visual', { characterId, result: instance.hasFrame ? 'READY' : 'FALLBACK' });
+}
+
+function retryOutfit(): void {
+  if (outfitFeedback.value?.stage === 'fallback') void replacePack('retry');
 }
 
 function hitTestClient(x: number, y: number): HitRegion | null {
@@ -195,9 +214,12 @@ function setVoiceMouth(sample: MouthSample | null): void {
   renderer.setMouth(sample);
 }
 
-defineExpose({ hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled, selectedSourceMotion });
+defineExpose({ outfitFeedback, retryOutfit, hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled, selectedSourceMotion });
 
-watch([() => props.characterId, () => props.outfitId], () => { void replacePack(); });
+watch([() => props.characterId, () => props.outfitId], ([characterId, outfitId], [previousCharacter, previousOutfit]) => {
+  const changed = characterId === previousCharacter && modelOutfit(characterId, outfitId)?.outfitId !== modelOutfit(characterId, previousOutfit)?.outfitId;
+  void replacePack(changed ? 'change' : 'initial');
+});
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
   syncBaseAction();
   if ((renderer?.backend === 'cubism-webgl' || renderer?.backend === 'gltf-webgl') && !dragging && activity !== null
@@ -264,6 +286,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   mounted = false;
+  window.clearTimeout(outfitNoticeTimer);
   unsubscribePackChange?.();
   loadAbort?.abort();
   stopFrames();
@@ -285,7 +308,7 @@ onBeforeUnmount(() => {
     <div v-if="!hasFrame" class="initial-fallback" aria-hidden="true">
       <PetPortrait :character-id="characterId" :outfit-id="outfitId" :sleeping="activity === 'REST' || activity === 'SLEEP'" :paused="paused" />
     </div>
-    <small v-if="loadState === 'failed'" class="resource-notice" role="status">角色素材暂不可用</small>
+    <small v-if="loadState === 'failed' && !outfitFeedback" class="resource-notice" role="status">角色素材暂不可用</small>
   </div>
 </template>
 

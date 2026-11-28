@@ -237,4 +237,18 @@ describe('adaptive desktop render host', () => {
       expect(host.activeCharacterId).toBe('aegir-island');
     } finally { host.destroy(); }
   });
+
+  it('finishes switching outfits when the previous surface loses its context mid-load', async () => {
+    const { host, gpu } = hostFixture();
+    try {
+      await host.loadPack(island, signal());
+      const outfit = { ...island };
+      host.invalidate(island.manifest.characterId);
+      const loading = host.loadPack(outfit, signal());
+      gpu.notify('context-lost');
+      await loading;
+      expect(host.backend).toBe('pixi-webgl');
+      expect(host.interactive).toBe(true);
+    } finally { host.destroy(); }
+  });
 });

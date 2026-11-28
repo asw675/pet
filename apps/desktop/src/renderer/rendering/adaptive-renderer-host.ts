@@ -39,6 +39,7 @@ export interface AdaptiveRenderState {
 }
 interface Slot {
   backend: RenderBackend;
+  pack: ResolvedPack;
   surface: VisualSurface;
   renderer: VisualRenderer | undefined;
   retired: boolean;
@@ -263,7 +264,7 @@ export class AdaptiveRendererHost {
     renderer.setPaused(this.paused); renderer.resize(this.viewport.w, this.viewport.h, this.viewport.dpr);
   }
   private async build(job: Job, backend: RenderBackend, recovered?: Slot): Promise<Slot> {
-    const slot = recovered ?? { backend, surface: this.options.createSurface(backend), renderer: undefined, retired: false };
+    const slot = recovered ?? { backend, pack: job.pack, surface: this.options.createSurface(backend), renderer: undefined, retired: false };
     this.staged = slot;
     try {
       if (!this.live(job)) throw abort('Obsolete visual load');
@@ -331,9 +332,9 @@ export class AdaptiveRendererHost {
       this.current = undefined; slot.surface.show(false); retire(slot); this.emit('loading'); return;
     }
     const pack = this.wanted;
-    if (this.pending && slot.renderer?.activeCharacterId !== pack.manifest.characterId) {
-      // Another character is already being prepared. The retiring old GPU
-      // cannot cancel or replace that newer request.
+    if (this.pending && slot.pack !== pack) {
+      // A new outfit can have the same character ID. Losing the old surface
+      // while the replacement is loading must not cancel the new model.
       this.current = undefined; slot.surface.show(false); retire(slot); this.emit('loading'); return;
     }
     this.cancelPending(); this.retireRecovery();

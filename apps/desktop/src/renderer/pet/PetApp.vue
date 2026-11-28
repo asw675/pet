@@ -26,6 +26,8 @@ const resizeGrips = ref<HTMLSpanElement[]>([]);
 const quietMotion = computed(() => !store.ready || !store.snapshot || store.snapshot.pausedRender || store.snapshot.doNotDisturb || pet.value?.visibility !== 'VISIBLE');
 const reducedMotion = ref(false);
 const hostError = ref<string | null>(null);
+const cyclingOutfit = ref(false);
+const outfitMessage = computed(() => cyclingOutfit.value ? '正在换装…' : petCanvas.value?.outfitFeedback?.message);
 const openingCenter = ref(false);
 const canHit = computed(() => !quietMotion.value && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
 const canUseMenu = computed(() => store.ready && !store.snapshot?.doNotDisturb
@@ -451,10 +453,15 @@ async function chooseRandomPet(): Promise<void> {
 }
 
 async function cycleOutfit(): Promise<void> {
-  if (!pet.value || !hasAlternateOutfits.value || !canUseMenu.value || !canAct.value || !menuVisible.value) return;
+  if (!pet.value || cyclingOutfit.value || !hasAlternateOutfits.value || !canUseMenu.value || !canAct.value || !menuVisible.value) return;
   clearProactive();
   hostError.value = null;
-  await store.dispatch({ type: 'PET_CYCLE_OUTFIT', payload: { petId: pet.value.petId } }, '已换装');
+  cyclingOutfit.value = true;
+  try {
+    await store.dispatch({ type: 'PET_CYCLE_OUTFIT', payload: { petId: pet.value.petId } }, '');
+  } finally {
+    cyclingOutfit.value = false;
+  }
 }
 
 function pickSourceMotion(id: string): void {
@@ -562,6 +569,10 @@ function onModelTouch(region: string): void {
         aria-hidden="true" title="拖动角落调整大小"></span>
       <p v-if="proactiveBubble" class="proactive-bubble" role="status">{{ proactiveBubble }}</p>
       <div v-show="menuVisible" class="bottom-menu" :class="{ 'choosing-motion': motionPickerOpen }">
+        <div v-if="outfitMessage && !motionPickerOpen" class="feedback outfit-feedback" role="status" data-hit data-menu-hit data-outfit-feedback>
+          {{ outfitMessage }}
+          <button v-if="!cyclingOutfit && petCanvas?.outfitFeedback?.stage === 'fallback'" type="button" @click="petCanvas?.retryOutfit()">重试模型</button>
+        </div>
         <section v-if="motionPickerOpen" id="pet-motion-list" ref="motionPicker" class="motion-picker"
           aria-label="选择动作或表情" data-hit data-menu-hit>
           <div v-if="motionGroups.body.length && motionGroups.face.length" class="motion-filters" role="group" aria-label="动作分类">
@@ -671,6 +682,8 @@ button:disabled { opacity: .62; cursor: default; }
 }
 .feedback { position: absolute; z-index: 3; bottom: calc(var(--edge) + 52px); width: max-content; max-width: min(210px, calc(100% - 2 * var(--edge))); padding: 4px 7px; border-radius: 8px; background: #352b43f2; border: 1px solid #9dca9e75; font-size: 10px; line-height: 1.3; text-align: center; max-height: 45px; overflow: auto; }
 .feedback.error { color: #ffd8cd; border-color: #d88c80; }
+.outfit-feedback { bottom: calc(100% + 3px); max-width: min(210px, 100%); }
+.outfit-feedback button { padding: 2px 5px; margin-inline-start: 3px; font-size: inherit; }
 .waiting { display: flex; flex-direction: column; gap: 9px; align-items: center; padding: 13px; border-radius: 13px; text-align: center; background: #352b43ed; border: 1px solid #b4a4d16b; font-size: 13px; }
 .waiting small { max-width: 160px; color: #d2c4dd; font-size: 11px; }
 .waiting button { border-radius: 8px; padding: 5px 7px; font-size: 11px; }

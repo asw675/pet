@@ -31,16 +31,34 @@ function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-export async function loadSourceMotions(pack: ResolvedPack): Promise<{ data: SourceMotionData; preferBunny: boolean } | undefined> {
-  const family = modelFamilies.get(pack);
-  const read = files['../asset-packs/model-motions/' + family + '.motion'];
-  if (!read) return undefined;
+async function readMotionData(read: () => Promise<string>): Promise<SourceMotionData> {
   const url = await read();
   const bytes = decodeBase64(url.slice(url.indexOf(',') + 1));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const data = await new Response(stream).json() as SourceMotionData;
-  return { data, preferBunny: family?.endsWith('-bunny') ?? false };
+  return await new Response(stream).json() as SourceMotionData;
 }
+
+/** Outfits sharing a controller can reuse its immutable samples. Bone and face
+ * bindings stay with each model's SourceMotionPlayer. */
+export function createSourceMotionLoader(assets: typeof files) {
+  let last: { family: string; data: Promise<SourceMotionData> } | undefined;
+  return async (pack: ResolvedPack) => {
+    const family = modelFamilies.get(pack);
+    if (!family) return undefined;
+    const read = assets['../asset-packs/model-motions/' + family + '.motion'];
+    if (!read) return undefined;
+    if (last?.family !== family) last = { family, data: readMotionData(read) };
+    const entry = last;
+    try {
+      return { data: await entry.data, preferBunny: family.endsWith('-bunny') };
+    } catch (error) {
+      if (last === entry) last = undefined;
+      throw error;
+    }
+  };
+}
+
+export const loadSourceMotions = createSourceMotionLoader(files);
 
 const pathEncoder = new TextEncoder();
 function crc32(path: string): number {

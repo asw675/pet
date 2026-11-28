@@ -1,6 +1,51 @@
 import { Bone, Group, Mesh, Object3D, Quaternion, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
-import { mapSourceFace, mapSourceJoints, SourceMotionPlayer } from '../src/renderer/rendering/source-motions';
+import { gzipSync } from 'node:zlib';
+import { describe, expect, it, vi } from 'vitest';
+import { associateSourceMotions, createSourceMotionLoader, mapSourceFace, mapSourceJoints, SourceMotionPlayer } from '../src/renderer/rendering/source-motions';
+import { makeSpriteTestPack } from './fixtures/sprite-pack';
+
+describe('shared outfit motion libraries', () => {
+  const prefix = '../asset-packs/model-motions/';
+  const url = 'data:application/octet-stream;base64,' + gzipSync('{}').toString('base64');
+
+  it('shares the pending and decoded library for related outfits and evicts it when a different family loads', async () => {
+    const pack = await makeSpriteTestPack('fluffy-ranger');
+    const first = associateSourceMotions({ ...pack }, 'island');
+    const second = associateSourceMotions({ ...pack }, 'island');
+    const bunny = associateSourceMotions({ ...pack }, 'dorm-bunny');
+    const readIsland = vi.fn(async () => url);
+    const load = createSourceMotionLoader({
+      [prefix + 'island.motion']: readIsland, [prefix + 'dorm-bunny.motion']: async () => url,
+    });
+    const [a, b] = await Promise.all([load(first), load(second)]);
+    expect(a?.data).toBe(b?.data);
+    expect((await load(first))?.data).toBe(a?.data);
+    expect(readIsland).toHaveBeenCalledOnce();
+    expect((await load(bunny))?.preferBunny).toBe(true);
+    expect((await load(second))?.data).not.toBe(a?.data);
+    expect(readIsland).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries failed loads and ignores a late failure from an evicted library', async () => {
+    const pack = await makeSpriteTestPack('fluffy-ranger');
+    const a = associateSourceMotions({ ...pack }, 'a');
+    const b = associateSourceMotions({ ...pack }, 'b');
+    let fail!: (error: Error) => void;
+    const pending = new Promise<string>((_, reject) => { fail = reject; });
+    const readA = vi.fn(async () => url).mockReturnValueOnce(pending).mockRejectedValueOnce(new Error('retry'));
+    const readB = vi.fn(async () => url);
+    const load = createSourceMotionLoader({ [prefix + 'a.motion']: readA, [prefix + 'b.motion']: readB });
+    const old = load(a);
+    const latest = await load(b);
+    fail(new Error('old load'));
+    await expect(old).rejects.toThrow('old load');
+    expect((await load(b))?.data).toBe(latest?.data);
+    expect(readB).toHaveBeenCalledOnce();
+    await expect(load(a)).rejects.toThrow('retry');
+    expect((await load(a))?.data).toEqual({});
+    expect(readA).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe('Unity source motions', () => {
   it('hashes unsanitized hierarchy names and excludes non-bones and ambiguous paths', () => {

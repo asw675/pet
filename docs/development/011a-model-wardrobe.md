@@ -6,7 +6,7 @@
 
 SQLite v17 为已拥有的两版埃吉尔保留一个可操作伙伴，优先保留原主宠。承接两者中较高的经验和好感。原先两条记录的索引和冻结旅行继续保留，合并前的事件、图鉴和战报可在历史筛选中查看。选择的旧版外观继续显示，归档档案身上的装备退回共享背包。
 
-本地重新暂存完整 GLB，或核验当前资源后打包。运行命令的参数为包含 `island/characters` 与 `dorm3d/characters` 的源目录。
+本地重新暂存碧蓝航线 GLB，或核验当前资源后打包。运行命令的参数为包含 `island/characters` 与 `dorm3d/characters` 的源目录。今汐加入后，首次暂存完整模型库需同时提供鸣潮源目录，见[今汐的两套桌宠外观](011e-jinxi-wardrobe.md)。今汐已暂存时可继续使用下列命令。
 
 ```powershell
 node apps/desktop/scripts/import-model-library.mjs "<Azurlane-3D-Models>"

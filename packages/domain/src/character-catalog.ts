@@ -2,7 +2,7 @@
  * inventory, asset-license store, or AI provider configuration. */
 import { modelRoster } from '#model-roster';
 
-export const CHARACTER_CATALOG_VERSION = 3 as const;
+export const CHARACTER_CATALOG_VERSION = 4 as const;
 export const MAX_OWNED_PETS = 200;
 export const MAX_INSTANCES_PER_CHARACTER = 1; // V1 product rule, not an instance ID constraint.
 export const MAX_CHARACTER_NICKNAME_LENGTH = 80; // UTF-16 units, consistent with petSnapshot.

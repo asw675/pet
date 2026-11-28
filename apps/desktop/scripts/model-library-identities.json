@@ -469,6 +469,16 @@
       "displayName": "皇家财富号"
     }
   },
+  "wutheringWaves": {
+    "jinxi": {
+      "displayName": "今汐",
+      "folder": "Jinxi",
+      "outfits": [
+        ["wuwa-10011", "鸣潮 · 白金（10011）", "R2T1JinxiMd10011.glb", "296eb6ee63bec4c57cf1762556242771b2763836547505ad5f86c00a99553b0a"],
+        ["wuwa-20011", "鸣潮 · 粉紫（20011）", "R2T1JinxiMd20011.glb", "67c5b7039514e5734891b80f0be66e6c39d6ff880ca1f98f07a2466fcfcdd828"]
+      ]
+    }
+  },
   "dorm": {
     "aijier_db": {
       "characterId": "aegir",

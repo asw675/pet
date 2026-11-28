@@ -46,9 +46,9 @@ export async function loadModelOutfitPack(
     ],
     anchor: { x: 0.5, y: 1 },
     logicalSize: { w: 400, h: 600 },
-    hitRegions: outfit.source === 'dorm3d'
-      ? [{ id: 'head', rect: [.34, .045, .32, .19] }, { id: 'body', rect: [.17, .235, .66, .73] }]
-      : [{ id: 'head', rect: [.20, .14, .60, .34] }, { id: 'body', rect: [.08, .48, .84, .485] }],
+    hitRegions: outfit.source === 'island'
+      ? [{ id: 'head', rect: [.20, .14, .60, .34] }, { id: 'body', rect: [.08, .48, .84, .485] }]
+      : [{ id: 'head', rect: [.34, .045, .32, .19] }, { id: 'body', rect: [.17, .235, .66, .73] }],
     actions: { ...Object.fromEntries(motions.map(motion => [motion, { model: motion }])),
       idle: { model: 'idle', still: 'idle' } },
     cgIds: [],
@@ -70,6 +70,7 @@ export async function loadModelOutfitPack(
       return new Uint8Array(response.data);
     },
   }, { characterId, packVersion, appVersion, signal });
+  if (outfit.source === 'wuthering-waves') return pack;
   const controllers: Readonly<Record<string, string>> = outfit.source === 'island' ? islandControllers : dormControllers;
   const family = controllers[characterId + '/' + outfit.outfitId];
   return family ? associateSourceMotions(pack, family) : pack;

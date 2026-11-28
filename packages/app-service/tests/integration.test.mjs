@@ -143,6 +143,28 @@ describe.skipIf(!supported)('unified character outfits over real SQLite', () => 
     expect(send('PET_CYCLE_OUTFIT', { petId }, away.revision)).toMatchObject({ ok: false, error: { code: 'BUSINESS_RULE' } });
   });
 
+  it('keeps Jinxi as one companion when changing between both outfits and reopening the save', () => {
+    const f = fixture();
+    let instance = f.open();
+    const send = (type, payload) => expectSuccess(f.request(instance.service,
+      f.command(type, payload, undefined, instance.service.getSnapshot().revision)));
+    const initial = instance.service.getSnapshot();
+    const acquired = send('PET_ACQUIRE', { characterId: 'jinxi', catalogVersion: CHARACTER_CATALOG_VERSION });
+    const jinxi = acquired.pets.find(pet => pet.characterId === 'jinxi');
+    expect(jinxi).toMatchObject({ nickname: '今汐', outfitId: 'wuwa-10011' });
+    expect(acquired.walletCoins).toBe(initial.walletCoins);
+    send('PET_SET_VISIBILITY', { petId: jinxi.petId, visibility: 'VISIBLE' });
+    const changed = send('PET_CYCLE_OUTFIT', { petId: jinxi.petId });
+    expect(changed.pets.filter(pet => pet.characterId === 'jinxi')).toMatchObject([
+      { petId: jinxi.petId, outfitId: 'wuwa-20011' },
+    ]);
+    instance.close();
+    instance = f.open();
+    expect(instance.service.getSnapshot()).toEqual(changed);
+    expect(send('PET_CYCLE_OUTFIT', { petId: jinxi.petId }).pets.find(pet => pet.petId === jinxi.petId)?.outfitId)
+      .toBe('wuwa-10011');
+  });
+
   it('can claim exactly one companion for every model-library character in a fresh save', () => {
     const f = fixture();
     let instance = f.open();

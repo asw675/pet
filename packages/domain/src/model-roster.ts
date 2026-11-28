@@ -2,7 +2,7 @@
 export interface ModelOutfit {
   readonly outfitId: string;
   readonly label: string;
-  readonly source: 'island' | 'dorm3d';
+  readonly source: 'island' | 'dorm3d' | 'wuthering-waves';
   readonly bytes: number;
   readonly sha256: string;
 }
@@ -1874,6 +1874,27 @@ export const modelRoster: readonly ModelCharacter[] = [
         "source": "island",
         "bytes": 6419624,
         "sha256": "ab9d5018a83de990b5b67b1a15747518cd9e6a9f91740805d5b251ab4bb2a30b"
+      }
+    ]
+  },
+  {
+    "characterId": "jinxi",
+    "displayName": "今汐",
+    "defaultOutfitId": "wuwa-10011",
+    "outfits": [
+      {
+        "outfitId": "wuwa-10011",
+        "label": "鸣潮 · 白金（10011）",
+        "source": "wuthering-waves",
+        "bytes": 25149772,
+        "sha256": "296eb6ee63bec4c57cf1762556242771b2763836547505ad5f86c00a99553b0a"
+      },
+      {
+        "outfitId": "wuwa-20011",
+        "label": "鸣潮 · 粉紫（20011）",
+        "source": "wuthering-waves",
+        "bytes": 36818008,
+        "sha256": "67c5b7039514e5734891b80f0be66e6c39d6ff880ca1f98f07a2466fcfcdd828"
       }
     ]
   },

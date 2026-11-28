@@ -1,7 +1,7 @@
-import { idSchema } from '@pet-desktop/contracts';
+import { characterPackLimits, idSchema } from '@pet-desktop/contracts';
 import { z } from 'zod';
 
-export const modelOutfitByteLimit = 32 * 1024 * 1024;
+export const modelOutfitByteLimit = characterPackLimits.glbBytes;
 export const modelOutfitRequestSchema = z.strictObject({ characterId: idSchema, outfitId: idSchema });
 export type ModelOutfitRequest = z.infer<typeof modelOutfitRequestSchema>;
 

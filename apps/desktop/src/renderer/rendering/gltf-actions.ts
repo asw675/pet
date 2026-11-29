@@ -12,12 +12,28 @@ export const desktopGestures = [
   { id: 'gesture.bow', name: 'bow', label: '鞠躬' },
   { id: 'gesture.walk', name: 'walk', label: '原地踏步' },
   { id: 'gesture.wake', name: 'wake', label: '伸懒腰' },
+  { id: 'gesture.head-shake', name: 'head-shake', label: '摇摇头' },
+  { id: 'gesture.tilt', name: 'tilt', label: '歪头好奇' },
+  { id: 'gesture.shrug', name: 'shrug', label: '耸肩摊手' },
+  { id: 'gesture.cheer', name: 'cheer', label: '举手欢呼' },
+  { id: 'gesture.lean', name: 'lean', label: '侧身探看' },
+  { id: 'gesture.salute', name: 'salute', label: '抬手致意' },
+] as const;
+
+export const desktopExpressions = [
+  { id: 'expression.smile', name: 'face-smile', label: '微笑', morph: 'mouth_smile' },
+  { id: 'expression.blink', name: 'face-blink', label: '眨眼', morph: 'eye_blink' },
+  { id: 'expression.wink', name: 'face-wink', label: '单眼眨眼', morph: 'eye_wink' },
+  { id: 'expression.surprise', name: 'face-surprise', label: '惊讶', morph: 'face_surprise' },
+  { id: 'expression.mouth', name: 'face-mouth', label: '张嘴', morph: 'mouth_a' },
 ] as const;
 
 export const motionLengths: Readonly<Record<string, number>> = {
   idle: 4100, walk: 1200, drag: 1900, sleep: 3200, happy: 1200, celebrate: 1300,
   talk: 1000, eat: 1000, wake: 1050, 'tap.head': 580, 'tap.body': 700,
   wave: 2300, nod: 1400, 'look-around': 2600, bow: 2200,
+  'head-shake': 1650, tilt: 2100, shrug: 2150, cheer: 2050, lean: 2200, salute: 2300,
+  'face-smile': 2100, 'face-blink': 1100, 'face-wink': 1350, 'face-surprise': 1850, 'face-mouth': 1600,
 };
 const motionClips: Readonly<Record<string, AnimationClip>> = Object.fromEntries(
   Object.entries(motionLengths).map(([key, durationMs]) => [key, { frames: [{ durationMs }] }]));
@@ -28,7 +44,8 @@ interface BorrowedMotionLibrary {
 }
 
 export function createGltfActions(manifestActions: CharacterPackManifest['actions'], variantId: string,
-  source?: SourceMotionPlayer, borrowed?: BorrowedMotionLibrary) {
+  source?: SourceMotionPlayer, borrowed?: BorrowedMotionLibrary,
+  capabilities?: { gestures: ReadonlySet<string>; expressions: ReadonlySet<string> }) {
   const actions: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [semantic, variants] of Object.entries(manifestActions)) {
     const clip = variants[variantId];
@@ -49,7 +66,13 @@ export function createGltfActions(manifestActions: CharacterPackManifest['action
     }
     for (const key of Object.keys(actions)) actions[key] = source.motionFor(key) ?? actions[key]!;
   }
-  if (!menuMotions.length) menuMotions.push(...desktopGestures.filter(({ id, name }) => actions[id] === name));
+  menuMotions.push(...desktopGestures.filter(({ id, name }) => actions[id] === name
+    && (!capabilities || capabilities.gestures.has(name))).map(option => ({ ...option, category: 'universal' as const })));
+  for (const { id, name, label, morph } of desktopExpressions) {
+    if (!capabilities?.expressions.has(morph)) continue;
+    actions[id] = name;
+    menuMotions.push({ id, name, label, category: 'face' });
+  }
   if (borrowed) {
     for (const motion of borrowed.player.motions.values()) {
       const info = borrowed.options[motion.name];

@@ -51,7 +51,7 @@ export async function loadModelOutfitPack(
       ? [{ id: 'head', rect: [.20, .14, .60, .34] }, { id: 'body', rect: [.08, .48, .84, .485] }]
       : [{ id: 'head', rect: [.34, .045, .32, .19] }, { id: 'body', rect: [.17, .235, .66, .73] }],
     actions: { ...Object.fromEntries(motions.map(motion => [motion, { model: motion }])),
-      ...(outfit.source === 'wuthering-waves' || outfit.source === 'mmd'
+      ...(outfit.source !== 'mmd-spine-preview'
         ? Object.fromEntries(desktopGestures.map(({ id, name }) => [id, { model: name }])) : {}),
       idle: { model: 'idle', still: 'idle' } },
     cgIds: [],

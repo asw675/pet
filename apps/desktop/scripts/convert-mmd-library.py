@@ -4,7 +4,9 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import struct
+import unicodedata
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -108,34 +110,107 @@ def add_skin(glb, bones, mesh_nodes):
         nodes.append({"mesh": mesh, "skin": 0})
 
 
+def facial_morphs(morphs, vertex_count):
+    """Resolve named facial poses, including PMX groups made of vertex morphs."""
+    aliases = {
+        "eye_blink": ("まばたき", "blink", "眨眼", "闭眼", "閉じ"),
+        "mouth_smile": ("口角上げ", "smile", "微笑", "笑顔", "にっこり", "mouthsmile"),
+        "mouth_a": ("あ", "a", "moutha", "mouthopen", "张嘴"),
+        "eye_wink": ("ウィンク", "ウインク", "wink", "winkleft", "左ウィンク"),
+        "face_surprise": ("びっくり", "surprise", "惊讶", "驚き", "惊讶眼"),
+    }
+
+    def normalize(name):
+        return re.sub(r"[\s_.-]+", "", unicodedata.normalize("NFKC", name).casefold())
+
+    def gather(index, multiplier, output, parents):
+        if index in parents or not 0 <= index < len(morphs) or len(parents) > 16:
+            return
+        _, _, kind, offsets = morphs[index]
+        if kind == 1:
+            vertices, deltas = offsets["vertex"], offsets["delta"]
+            valid = vertices < vertex_count
+            np.add.at(output, vertices[valid], deltas[valid] * multiplier)
+        elif kind == 0:
+            for target, weight in offsets:
+                gather(target, weight * multiplier, output, parents | {index})
+
+    names = {}
+    for index, (local, universal, kind, _) in enumerate(morphs):
+        if kind in (0, 1):
+            for name in (local, universal):
+                names.setdefault(normalize(name), index)
+    result = {}
+    for target, candidates in aliases.items():
+        for alias in candidates:
+            if alias not in names:
+                continue
+            delta = np.zeros((vertex_count, 3), dtype="<f4")
+            gather(names[alias], 1, delta, set())
+            if np.isfinite(delta).all() and np.any(delta):
+                delta *= (.08, .08, -.08)
+                result[target] = delta
+                break
+    return result
+
+
+def add_geometry(glb, source, joints, weights, face_morphs):
+    position, normal, uv = source[:, :3], source[:, 3:6], source[:, 6:8]
+    view = glb.view(source.tobytes())
+    glb.data["bufferViews"][view].update(byteStride=32, target=34962)
+    attributes = {"POSITION": glb.accessor(position, 5126, "VEC3", bounds=True, view=view),
+                  "NORMAL": glb.accessor(normal, 5126, "VEC3", view=view, offset=12),
+                  "TEXCOORD_0": glb.accessor(uv, 5126, "VEC2", view=view, offset=24),
+                  "JOINTS_0": glb.accessor(joints, 5123, "VEC4"),
+                  "WEIGHTS_0": glb.accessor(weights, 5121, "VEC4", normalized=True)}
+    targets = []
+    for delta in face_morphs:
+        changed = np.flatnonzero(np.any(delta != 0, axis=1))
+        accessor = {"count": len(source), "componentType": 5126, "type": "VEC3"}
+        if len(changed):
+            values = delta[changed]
+            view_indices = glb.view(changed.astype("<u4").tobytes())
+            view_values = glb.view(values.tobytes())
+            accessor.update(sparse={"count": len(changed), "indices": {"bufferView": view_indices, "componentType": 5125},
+                                    "values": {"bufferView": view_values}},
+                            min=np.minimum(0, values.min(axis=0)).tolist(), max=np.maximum(0, values.max(axis=0)).tolist())
+        glb.data["accessors"].append(accessor)
+        targets.append({"POSITION": len(glb.data["accessors"]) - 1})
+    return attributes, targets
+
+
 def convert_pmx(root, path):
-    _, _, vertices, indices, textures, materials, bones, joints, weights = read_pmx(path)
+    _, _, vertices, indices, textures, materials, bones, joints, weights, morphs = read_pmx(path)
     glb = Glb()
     textures_used = {}
+    face = facial_morphs(morphs, len(vertices))
+    changed = np.any(np.stack([np.any(delta != 0, axis=1) for delta in face.values()]), axis=0) if face else None
     spans, offset = [], 0
     for material in materials:
         end = offset + material.indices
         if material.indices and material.diffuse[3] > 0.001:
-            spans.append((material, indices[offset:end]))
+            span = indices[offset:end]
+            animated = changed is not None and bool(changed[span].any())
+            spans.append((material, span, animated))
         offset = end
-    active = np.unique(np.concatenate([outline for _, outline in spans]))
-    remap = np.zeros(len(vertices), dtype="<u4")
-    remap[active] = np.arange(len(active), dtype="<u4")
-    vertices = vertices[active]
-    joints, weights = normalize_weights(weights[active], joints[active], len(bones))
     vertices[:, :3] *= (.08, .08, -.08)
     vertices[:, 5] *= -1
-    position, normal, uv = vertices[:, :3], vertices[:, 3:6], vertices[:, 6:8]
-    vertex_view = glb.view(vertices.tobytes())
-    glb.data["bufferViews"][vertex_view].update(byteStride=32, target=34962)
-    attributes = {"POSITION": glb.accessor(position, 5126, "VEC3", bounds=True, view=vertex_view),
-                  "NORMAL": glb.accessor(normal, 5126, "VEC3", view=vertex_view, offset=12),
-                  "TEXCOORD_0": glb.accessor(uv, 5126, "VEC2", view=vertex_view, offset=24),
-                  "JOINTS_0": glb.accessor(joints, 5123, "VEC4"),
-                  "WEIGHTS_0": glb.accessor(weights, 5121, "VEC4", normalized=True)}
-    primitives = []
-    edge = 512 if len(active) > 420_000 else 1024
-    for material, source_indices in spans:
+    geometry = {}
+    for animated in (False, True):
+        selected = [indices for _, indices, has_morphs in spans if has_morphs == animated]
+        if not selected:
+            continue
+        active = np.unique(np.concatenate(selected))
+        remap = np.zeros(len(vertices), dtype="<u4")
+        remap[active] = np.arange(len(active), dtype="<u4")
+        skin_indices, skin_weights = normalize_weights(weights[active], joints[active], len(bones))
+        local_morphs = [delta[active] for delta in face.values()] if animated else []
+        attributes, targets = add_geometry(glb, vertices[active], skin_indices, skin_weights, local_morphs)
+        geometry[animated] = (remap, len(active), attributes, targets)
+    primitives = {False: [], True: []}
+    edge = 512 if len(vertices) > 420_000 else 1024
+    for material, source_indices, animated in spans:
+        remap, active_count, attributes, targets = geometry[animated]
         pbr = {"baseColorFactor": np.clip(material.diffuse, 0, 1).tolist(), "metallicFactor": 0, "roughnessFactor": .9}
         alpha_mode = "BLEND" if material.diffuse[3] < .999 else "OPAQUE"
         if material.texture >= 0:
@@ -151,18 +226,31 @@ def convert_pmx(root, path):
             pbr["baseColorTexture"] = {"index": texture}
             if transparent and alpha_mode == "OPAQUE":
                 alpha_mode = "MASK"
+        mapped_face = material.texture >= 0 and bool(re.search(
+            r"顔|脸|臉|眼[白睛球]|瞳|眉|口腔|牙齿|舌头|(?:^|[_ .-])(?:face|eyes?|eyebrows?|teeth|mouth|lashes|iris)(?:$|[\d_ .-])",
+            material.name, re.I))
         glb.data["materials"].append({"name": material.name, "pbrMetallicRoughness": pbr,
                                       "doubleSided": bool(material.flags & 1), "alphaMode": alpha_mode,
+                                      **({"extras": {"mmdFace": True}} if mapped_face else {}),
                                       **({"alphaCutoff": .38} if alpha_mode == "MASK" else {})})
         material_id = len(glb.data["materials"]) - 1
         index = remap[source_indices].reshape(-1, 3)[:, [0, 2, 1]].reshape(-1)
-        index_type = 5123 if len(active) <= 65_536 else 5125
+        index_type = 5123 if active_count <= 65_536 else 5125
         dtype = "<u2" if index_type == 5123 else "<u4"
         for start in range(0, len(index), 999_999):
             triangles = glb.accessor(index[start:start + 999_999].astype(dtype), index_type, "SCALAR")
-            primitives.append({"attributes": attributes, "indices": triangles, "material": material_id})
-    glb.data.update(nodes=[], scenes=[{"nodes": []}],
-                    meshes=[{"primitives": primitives[i:i + 32]} for i in range(0, len(primitives), 32)])
+            primitive = {"attributes": attributes, "indices": triangles, "material": material_id}
+            if targets:
+                primitive["targets"] = targets
+            primitives[animated].append(primitive)
+    meshes = []
+    for animated, group in primitives.items():
+        for index in range(0, len(group), 32):
+            mesh = {"primitives": group[index:index + 32]}
+            if animated:
+                mesh.update(weights=[0] * len(face), extras={"targetNames": list(face)})
+            meshes.append(mesh)
+    glb.data.update(nodes=[], scenes=[{"nodes": []}], meshes=meshes)
     add_skin(glb, bones, len(glb.data["meshes"]))
     return glb.encode()
 

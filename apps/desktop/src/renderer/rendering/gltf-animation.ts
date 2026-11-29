@@ -9,12 +9,15 @@ export interface GltfAnimationFrame {
   readonly base: string;
   readonly still: boolean;
   readonly action?: { readonly name: string; readonly progress: number };
+  readonly expression?: { readonly name: string; readonly progress: number };
 }
 
 export interface GltfAvatar {
   readonly avatar: Group;
   readonly width: number;
   readonly height: number;
+  readonly gestures: ReadonlySet<string>;
+  readonly expressions: ReadonlySet<string>;
   animate(frame: GltfAnimationFrame): void;
 }
 
@@ -123,11 +126,24 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
   const eyeDelta = new Vector3();
   const morph = (name: string) => morphs.get(key(name)) ?? [];
   const blink = [morph('eye_l_blink'), morph('eye_r_blink')];
-  const closedEyes = blink.some(set => set.length) ? blink.flat() : [...morph('eye_l_close'), ...morph('eye_r_close')];
+  const closedEyes = [...morph('eye_blink'), ...(blink.some(set => set.length)
+    ? blink.flat() : [...morph('eye_l_close'), ...morph('eye_r_close')])];
+  const wink = morph('eye_wink'), surprise = morph('face_surprise');
   const mouthOpen = [...morph('mouth_a'), ...morph('mouth_m_open')];
   const smile = [...morph('mouth_smile'), ...morph('mouth_m_happy')];
   const pupilLeft = morph('pupil_left'), pupilRight = morph('pupil_right');
   const pupilUp = morph('pupil_up'), pupilDown = morph('pupil_down');
+  const expressions = new Set([
+    ...(closedEyes.length ? ['eye_blink'] : []), ...(wink.length ? ['eye_wink'] : []),
+    ...(surprise.length ? ['face_surprise'] : []), ...(mouthOpen.length ? ['mouth_a'] : []),
+    ...(smile.length ? ['mouth_smile'] : []),
+  ]);
+  const gestures = new Set<string>();
+  if (joints.head) for (const name of ['nod', 'look-around', 'head-shake', 'tilt']) gestures.add(name);
+  if (joints.spine) for (const name of ['bow', 'lean']) gestures.add(name);
+  if (joints.rightShoulder && joints.rightElbow) for (const name of ['wave', 'salute']) gestures.add(name);
+  if (joints.leftShoulder && joints.rightShoulder) for (const name of ['wake', 'shrug', 'cheer']) gestures.add(name);
+  if (joints.leftThigh && joints.rightThigh) gestures.add('walk');
   function weight(items: readonly Morph[], value: number): void {
     for (const { mesh, index, rest } of items) {
       mesh.morphTargetInfluences![index] = rest + (1 - rest) * Math.max(0, Math.min(1, value));
@@ -137,7 +153,7 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
   let walking = 0, dragging = 0, sleeping = 0, cheerful = 0, idleInterest = 0;
   let height = 0;
   function animate(frame: GltfAnimationFrame): void {
-    const { seconds, base, still, action } = frame;
+    const { seconds, base, still, action, expression } = frame;
     const blend = still ? 1 : 1 - Math.exp(-9 * frame.dt);
     walking += ((base === 'walk' && !still ? 1 : 0) - walking) * blend;
     dragging += ((base === 'drag' && !still ? 1 : 0) - dragging) * blend;
@@ -147,7 +163,7 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
     const lively = still ? 0 : 1 - sleeping * 0.75;
     const lookX = frame.lookX * lively, lookY = frame.lookY * lively;
     const breathe = Math.sin(t * 2.3) * lively;
-    const freeToLook = idleDetails && !still && base === 'idle' && !action;
+    const freeToLook = (idleDetails || morphs.has(key('eye_blink'))) && !still && base === 'idle' && !action;
     idleInterest += ((freeToLook ? 1 - Math.max(Math.abs(lookX), Math.abs(lookY)) : 0) - idleInterest) * blend;
     const idleGlance = idleInterest * (0.15 * Math.sin(t * 0.85) + 0.07 * Math.sin(t * 1.43));
     const stride = Math.sin(t * 10.5) * walking;
@@ -163,27 +179,36 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
     const bow = action?.name === 'bow' ? hold : 0;
     const nod = action?.name === 'nod' ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 4) : 0;
     const scan = action?.name === 'look-around' ? Math.sin(progress * Math.PI * 2) * hold : 0;
+    const shake = action?.name === 'head-shake' ? Math.sin(progress * Math.PI * 5) * hold : 0;
+    const tilt = action?.name === 'tilt' ? hold : 0;
+    const shrug = action?.name === 'shrug' ? hold : 0;
+    const cheer = action?.name === 'cheer' ? hold : 0;
+    const lean = action?.name === 'lean' ? hold : 0;
+    const salute = action?.name === 'salute' ? hold : 0;
     const hop = cheerful * (0.5 + 0.5 * Math.sin(t * 8)) * lively;
     const bite = base === 'eat' ? (0.5 + 0.5 * Math.sin(t * 15)) * lively : 0;
 
-    pivot.position.y = height * (0.007 * breathe + 0.033 * Math.abs(stride) + 0.047 * bodyTap + 0.014 * hop + 0.021 * stretch);
+    pivot.position.y = height * (0.007 * breathe + 0.033 * Math.abs(stride) + 0.047 * bodyTap + 0.014 * hop
+      + 0.021 * stretch + 0.033 * cheer * Math.abs(Math.sin(progress * Math.PI * 4)));
     const wholeBodyLook = !joints.head && !joints.spine;
     pivot.rotation.set(-0.09 * dragging + 0.07 * sleeping + (wholeBodyLook ? -0.05 * lookY : 0),
-      0.42 * walking + 0.13 * bodyTap + (wholeBodyLook ? 0.11 * lookX : 0),
-      -0.09 * sleeping + 0.16 * dragging + 0.065 * stride + 0.022 * breathe - (!joints.head ? 0.07 * headTap : 0));
+      0.42 * walking + 0.13 * bodyTap + 0.32 * lean + (wholeBodyLook ? 0.11 * lookX : 0),
+      -0.09 * sleeping + 0.16 * dragging + 0.065 * stride + 0.022 * breathe - (!joints.head ? 0.07 * headTap : 0) - 0.13 * lean);
     turn(joints.spine, -0.022 * breathe + 0.08 * sleeping - 0.085 * bodyTap - 0.15 * stretch + 0.80 * bow,
       -0.09 * stride + 0.065 * lookX + 0.18 * scan + 0.25 * idleGlance,
-      0.028 * breathe + 0.10 * dragging);
+      0.028 * breathe + 0.10 * dragging - 0.10 * lean);
     turn(joints.neck, -0.048 * lookY + 0.075 * sleeping + 0.09 * nod, 0.09 * lookX + 0.11 * scan, -0.07 * headTap);
     turn(joints.head, -0.15 * lookY + 0.16 * headTap + 0.14 * sleeping + 0.11 * bite - 0.18 * stretch + 0.18 * bow + 0.36 * nod,
-      0.35 * lookX + 0.065 * breathe + idleGlance + 0.46 * scan, -0.19 * headTap + 0.05 * breathe - 0.11 * sleeping + 0.11 * wave);
+      0.35 * lookX + 0.065 * breathe + idleGlance + 0.46 * scan + 0.46 * shake - 0.29 * lean,
+      -0.19 * headTap + 0.05 * breathe - 0.11 * sleeping + 0.11 * wave + 0.26 * tilt - 0.16 * shrug);
     turn(joints.leftShoulder, -0.30 * stride - 0.17 * bodyTap, 0.035 * dragging,
-      -leftDrop + 0.13 * dragging + 0.27 * bodyTap - 0.025 * breathe + 0.47 * stretch);
-    turn(joints.rightShoulder, 0.30 * stride - 0.15 * bodyTap - 0.19 * wave, -0.035 * dragging + 0.15 * wave,
-      rightDrop - 0.13 * dragging - 0.22 * bodyTap - 0.025 * breathe - 0.47 * stretch - 0.98 * wave);
-    turn(joints.leftElbow, -0.095 - 0.28 * bodyTap - 0.13 * Math.max(0, stride), 0, 0);
-    turn(joints.rightElbow, -0.095 - 0.26 * bodyTap + 0.13 * Math.min(0, stride), 0, -1.78 * wave + 0.21 * flick);
-    turn(joints.rightHand, -0.11 * wave, 0.33 * wave, -0.08 * wave + 0.44 * flick);
+      -leftDrop + 0.13 * dragging + 0.27 * bodyTap - 0.025 * breathe + 0.47 * stretch + 0.38 * shrug + 2.0 * cheer);
+    turn(joints.rightShoulder, 0.30 * stride - 0.15 * bodyTap - 0.19 * wave - 0.34 * salute, -0.035 * dragging + 0.15 * wave,
+      rightDrop - 0.13 * dragging - 0.22 * bodyTap - 0.025 * breathe - 0.47 * stretch - 0.98 * wave - 0.38 * shrug - 2.0 * cheer - 1.07 * salute);
+    turn(joints.leftElbow, -0.095 - 0.28 * bodyTap - 0.13 * Math.max(0, stride) - 0.88 * shrug, 0, 0.19 * cheer);
+    turn(joints.rightElbow, -0.095 - 0.26 * bodyTap + 0.13 * Math.min(0, stride) - 0.88 * shrug,
+      0.35 * salute, -1.78 * wave + 0.21 * flick - 0.19 * cheer - 1.84 * salute);
+    turn(joints.rightHand, -0.11 * wave, 0.33 * wave, -0.08 * wave + 0.44 * flick - 0.19 * salute);
     turn(joints.leftThigh, 0.39 * stride - 0.11 * dragging, 0, 0.055 * dragging);
     turn(joints.rightThigh, -0.39 * stride - 0.07 * dragging, 0, -0.055 * dragging);
     turn(joints.leftCalf, 0.58 * Math.max(0, -stride) + 0.13 * dragging + 0.08 * sleeping, 0, 0);
@@ -194,10 +219,17 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
       turn(joint, amplitude * Math.sin(t * 1.32 + phase) * lively, 0, amplitude * sway * lively);
     }
 
-    const blinkCycle = still ? 0 : Math.max(0, 1 - Math.abs(t % 4.1 - 3.78) / 0.105);
-    weight(closedEyes, Math.max(blinkCycle, sleeping, 0.75 * headTap));
-    weight(mouthOpen, still ? 0 : Math.max(frame.mouth * 0.81, 0.25 * bodyTap, 0.35 * bite, 0.63 * stretch));
-    weight(smile, (0.35 * cheerful + 0.58 * headTap + 0.45 * bodyTap) * lively);
+    const strength = expression && !still ? Math.sin(Math.PI * expression.progress) : 0;
+    const eyeExpression = expression?.name === 'face-wink' || expression?.name === 'face-surprise';
+    const blinkCycle = still || eyeExpression ? 0 : Math.max(0, 1 - Math.abs(t % 4.1 - 3.78) / 0.105);
+    weight(closedEyes, Math.max(blinkCycle, sleeping, 0.75 * headTap, expression?.name === 'face-blink' ? strength : 0));
+    weight(wink, expression?.name === 'face-wink' ? strength : 0);
+    weight(surprise, expression?.name === 'face-surprise' ? strength : 0);
+    weight(mouthOpen, still ? 0 : Math.max(frame.mouth * 0.81, 0.25 * bodyTap, 0.35 * bite, 0.63 * stretch,
+      base === 'talk' ? (0.12 + 0.28 * Math.abs(Math.sin(t * 13))) : 0,
+      expression?.name === 'face-mouth' ? strength : expression?.name === 'face-surprise' ? strength * .46 : 0));
+    weight(smile, Math.max((0.35 * cheerful + 0.58 * headTap + 0.45 * bodyTap + 0.35 * wave + .45 * cheer) * lively,
+      expression?.name === 'face-smile' ? strength : 0));
     weight(pupilLeft, Math.max(0, -lookX) * 0.75);
     weight(pupilRight, Math.max(0, lookX) * 0.75);
     weight(pupilUp, Math.max(0, lookY) * 0.66);
@@ -217,5 +249,5 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
   height = size.y;
   // Translate in stage coordinates outside the rotated source so the bottom of the model is the pivot.
   oriented.position.set(-center.x, -bounds.min.y, -center.z);
-  return { avatar, width: size.x, height: size.y, animate };
+  return { avatar, width: size.x, height: size.y, gestures, expressions, animate };
 }

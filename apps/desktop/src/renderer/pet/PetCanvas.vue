@@ -10,6 +10,7 @@ import type { AdaptiveRenderState, SourceMotionOption } from '../rendering/adapt
 import { CanvasRenderer } from '../rendering/canvas-renderer';
 import { semanticIdForActivity } from '../rendering/action-controller';
 import type { HitRegion, MouthSample, RenderProfile } from '../rendering/contract';
+import type { ModelPart } from '../rendering/gltf-model-parts';
 import PetPortrait from '../shared/PetPortrait.vue';
 import { hasOutfitModelFrame, outfitFeedbackFor, type OutfitLoadReason } from './outfit-feedback';
 
@@ -21,6 +22,7 @@ const props = defineProps<{
   reducedMotion: boolean;
   interactive: boolean;
   dragging?: boolean;
+  automaticMotion: boolean;
 }>();
 const emit = defineEmits<{
   touch: [region: string];
@@ -36,6 +38,27 @@ let outfitNoticeTimer: number | undefined;
 const sourceMotions = ref<readonly SourceMotionOption[]>([]);
 const selectedSourceMotion = ref<string>();
 const sourceMotionEnabled = ref(false);
+const modelParts = ref<readonly ModelPart[]>([]);
+const hiddenParts = ref<readonly string[]>([]);
+
+function partStorageKey(): string {
+  return 'pet-model-parts:' + props.characterId + '/' + (modelOutfit(props.characterId, props.outfitId)?.outfitId ?? 'default');
+}
+
+function restoreParts(): void {
+  let requested: unknown;
+  try { requested = JSON.parse(window.localStorage.getItem(partStorageKey()) ?? '[]'); }
+  catch { requested = []; }
+  hiddenParts.value = renderer?.setHiddenParts(Array.isArray(requested)
+    ? requested.filter((id): id is string => typeof id === 'string') : []) ?? [];
+}
+
+function setHiddenParts(ids: readonly string[]): void {
+  if (!renderer || !modelParts.value.length || loadState.value !== 'ready') return;
+  hiddenParts.value = renderer.setHiddenParts(ids);
+  try { window.localStorage.setItem(partStorageKey(), JSON.stringify(hiddenParts.value)); }
+  catch { /* Keep the selection in the current session if storage is unavailable. */ }
+}
 
 // GPU/Canvas objects and clocks remain outside reactive state and Pinia.
 let renderer: AdaptiveRendererHost | null = null;
@@ -108,6 +131,10 @@ function acceptRenderState(state: AdaptiveRenderState): void {
   hasFrame.value = state.hasFrame;
   loadState.value = state.stage === 'fallback' ? 'failed' : state.stage;
   sourceMotions.value = state.stage === 'ready' ? renderer?.sourceMotions ?? [] : [];
+  modelParts.value = state.stage === 'ready' ? renderer?.modelParts ?? [] : [];
+  if (modelParts.value.length) restoreParts();
+  else hiddenParts.value = [];
+  renderer?.setAutomaticMotion(state.stage === 'ready' && props.automaticMotion);
   const target = outfitLoad;
   if (!target || target.characterId !== props.characterId || target.outfitId !== modelOutfit(props.characterId, props.outfitId)?.outfitId) return;
   window.clearTimeout(outfitNoticeTimer);
@@ -214,7 +241,8 @@ function setVoiceMouth(sample: MouthSample | null): void {
   renderer.setMouth(sample);
 }
 
-defineExpose({ outfitFeedback, retryOutfit, hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions, sourceMotionEnabled, selectedSourceMotion });
+defineExpose({ outfitFeedback, retryOutfit, hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions,
+  sourceMotionEnabled, selectedSourceMotion, modelParts, hiddenParts, setHiddenParts });
 
 watch([() => props.characterId, () => props.outfitId], ([characterId, outfitId], [previousCharacter, previousOutfit]) => {
   const changed = characterId === previousCharacter && modelOutfit(characterId, outfitId)?.outfitId !== modelOutfit(characterId, previousOutfit)?.outfitId;
@@ -232,6 +260,7 @@ watch([() => props.interactive, () => props.dragging], ([interactive, dragging])
 }, { flush: 'sync' });
 watch(() => props.paused, syncAnimation);
 watch(() => props.reducedMotion, syncQuality);
+watch(() => props.automaticMotion, enabled => renderer?.setAutomaticMotion(enabled && loadState.value === 'ready'));
 
 onMounted(() => {
   const stage = surface.value;

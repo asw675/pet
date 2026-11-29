@@ -11,6 +11,7 @@ const config = JSON.parse(readFileSync(join(desktop, 'scripts/mmd-library-identi
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const width = 224;
 const height = 328;
+const refresh = process.argv.includes('--refresh');
 
 function paeth(a, b, c) {
   const p = a + b - c;
@@ -97,7 +98,7 @@ function drawAvatar(avatar) {
       positions[4 * i + 1] = (center.y - point.y) * scale + height / 2;
       positions[4 * i + 2] = point.z;
       point.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
-      positions[4 * i + 3] = .87 + .13 * Math.max(0, point.dot(light));
+      positions[4 * i + 3] = material.isMeshBasicMaterial ? 1 : .87 + .13 * Math.max(0, point.dot(light));
     }
     const tint = material.color.toArray();
     for (let k = 0; k < index.count; k += 3) {
@@ -151,7 +152,7 @@ try {
       const bytes = new Uint8Array(readFileSync(join(desktop, 'model-library', characterId, id, 'model.glb')));
       validateEmbeddedGlb(bytes);
       const target = join(desktop, 'src/renderer/asset-packs/model-portraits', characterId, id + '.png');
-      if (existsSync(target) || id.startsWith('spine-')) continue;
+      if (id.startsWith('spine-') || (!refresh && existsSync(target))) continue;
       const model = await loadGltfAsset(bytes.buffer, signal);
       try {
         const avatar = prepareGltfAvatar(model.model);

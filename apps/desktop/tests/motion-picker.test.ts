@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { categoryOnOpen, groupMenuMotions } from '../src/renderer/pet/motion-picker';
 import { createGltfActions, desktopGestures } from '../src/renderer/rendering/gltf-actions';
 import { SourceMotionPlayer } from '../src/renderer/rendering/source-motions';
+import { IdleMotion } from '../src/renderer/rendering/idle-motion';
 
 describe('pet motion picker', () => {
   it('plays every enabled gesture by semantic ID and can replay or interrupt it', async () => {
     const manifest = Object.fromEntries(desktopGestures.map(({ id, name }) => [id, { model: name }]));
     const { actions, menuMotions } = createGltfActions(manifest, 'model');
-    expect(groupMenuMotions(menuMotions).body.map(row => row.label))
-      .toEqual(['挥手', '点头', '左右张望', '鞠躬', '原地踏步', '伸懒腰']);
+    expect(groupMenuMotions(menuMotions).universal.map(row => row.label))
+      .toEqual(['挥手', '点头', '左右张望', '鞠躬', '原地踏步', '伸懒腰', '摇摇头', '歪头好奇', '耸肩摊手', '举手欢呼', '侧身探看', '抬手致意']);
     expect(createGltfActions(manifest, 'still').menuMotions).toEqual([]);
     const play = (semanticId: string, requestId: string) => actions.play({ semanticId, requestId, loop: false, priority: 10, blendMs: 0 });
     const first = play('gesture.wave', 'first');
@@ -37,7 +38,7 @@ describe('pet motion picker', () => {
     const { actions, menuMotions } = createGltfActions({ 'gesture.wave': { model: 'wave' }, walk: { model: 'walk' } },
       'model', undefined, { player, options });
     const groups = groupMenuMotions(menuMotions);
-    expect(groups.body.map(row => row.id)).toEqual(['gesture.wave']);
+    expect(groups.universal.map(row => row.id)).toEqual(['gesture.wave']);
     expect(groups.borrowed).toEqual([{ id: 'borrowed.donor.walk', name: 'donor.walk', ...options['donor.walk'] }]);
     expect(categoryOnOpen(groups, 'borrowed.donor.walk', 'body')).toBe('borrowed');
     actions.setBaseAction('walk');
@@ -47,6 +48,22 @@ describe('pet motion picker', () => {
     actions.tick(.2);
     await expect(playing).resolves.toMatchObject({ status: 'completed' });
     expect(actions.current).toMatchObject({ clipId: 'walk', requestId: null });
+  });
+
+  it('schedules idle gestures without repeating them or selecting locomotion or borrowed motions', () => {
+    const clock = new IdleMotion(() => 0);
+    const options = [
+      { id: 'gesture.walk', name: 'walk', category: 'universal' as const },
+      { id: 'gesture.nod', name: 'nod', category: 'universal' as const },
+      { id: 'gesture.wave', name: 'wave', category: 'universal' as const },
+      { id: 'borrowed.wave', name: 'wave', borrowedFrom: 'other' },
+    ];
+    expect(clock.tick(44, options)).toBeUndefined();
+    expect(clock.tick(1, options)).toBe('gesture.nod');
+    expect(clock.tick(45, options)).toBe('gesture.wave');
+    clock.tick(30, options);
+    clock.reset();
+    expect(clock.tick(15, options)).toBeUndefined();
   });
 
   it('keeps every real Aegir dorm motion selectable in its own category', () => {

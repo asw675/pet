@@ -1,6 +1,7 @@
 import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-character-pack';
 import type { PetRenderer, RenderProfile, HitRegion, MouthSample, ActionRequest, ActionResult, RenderPose } from './contract';
 import type { PixiHealth } from './pixi-renderer';
+import type { ModelPart } from './gltf-model-parts';
 
 export type RenderBackend = 'gltf-webgl' | 'cubism-webgl' | 'pixi-webgl' | 'canvas2d';
 export interface SourceMotionOption {
@@ -9,12 +10,16 @@ export interface SourceMotionOption {
   readonly clipName?: string;
   readonly label?: string;
   readonly borrowedFrom?: string;
+  readonly category?: 'face' | 'universal';
 }
 export interface VisualRenderer extends PetRenderer {
   readonly activeCharacterId: string | null;
   readonly activeVariant: ResolvedPackVariant | null;
   readonly hasDrawnFrame?: boolean;
   readonly sourceMotions?: readonly SourceMotionOption[];
+  readonly modelParts?: readonly ModelPart[];
+  setHiddenParts?(ids: readonly string[]): readonly string[];
+  setAutomaticMotion?(enabled: boolean): void;
   setBaseAction(semanticId: string): void;
   setLook?(x: number, y: number): void;
   clearMouth(): void;
@@ -108,6 +113,15 @@ export class AdaptiveRendererHost {
   get interactive(): boolean { return !this.disposed && !this.loading && this.hasFrame && this.wanted?.manifest.characterId === this.activeCharacterId; }
   get sourceMotions(): readonly SourceMotionOption[] {
     return this.interactive ? this.current?.renderer?.sourceMotions ?? [] : [];
+  }
+  get modelParts(): readonly ModelPart[] {
+    return this.interactive ? this.current?.renderer?.modelParts ?? [] : [];
+  }
+  setHiddenParts(ids: readonly string[]): readonly string[] {
+    return this.interactive ? this.current?.renderer?.setHiddenParts?.(ids) ?? [] : [];
+  }
+  setAutomaticMotion(enabled: boolean): void {
+    this.current?.renderer?.setAutomaticMotion?.(enabled);
   }
 
   async loadPack(pack: ResolvedPack, signal: AbortSignal): Promise<void> {

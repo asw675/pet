@@ -1,11 +1,12 @@
 import {
   ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter,
-  LoadingManager, Mesh, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
+  LoadingManager, Mesh, MeshBasicMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
   NearestMipmapNearestFilter, RepeatWrapping, SkinnedMesh, Texture,
   Object3D, type BufferGeometry, type Group, type Material, type Skeleton,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mapSourceJoints } from './source-motions';
+import { collectModelParts } from './gltf-model-parts';
 
 interface TextureDef { source?: number; sampler?: number }
 interface ImageDef { bufferView?: number; mimeType?: string; uri?: string }
@@ -61,7 +62,30 @@ function disposeModel(model: Group): void {
 export interface GltfAsset {
   readonly model: Group;
   readonly sourceJoints: ReturnType<typeof mapSourceJoints>;
+  readonly parts: ReturnType<typeof collectModelParts>;
   dispose(): void;
+}
+
+/** Painted face and eye tones already include their shading in the original MMD textures. */
+function usePaintedFace(model: Group): void {
+  const replacements = new Map<MeshStandardMaterial, MeshBasicMaterial>();
+  model.traverse(object => {
+    if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
+    const source = object.material;
+    if (source.userData.mmdFace !== true || !source.map) return;
+    let material = replacements.get(source);
+    if (!material) {
+      material = new MeshBasicMaterial({ name: source.name, map: source.map, color: source.color,
+        opacity: source.opacity, transparent: source.transparent, alphaTest: source.alphaTest,
+        alphaMap: source.alphaMap, side: source.side, depthTest: source.depthTest, depthWrite: source.depthWrite,
+        vertexColors: source.vertexColors, toneMapped: false, polygonOffset: source.polygonOffset,
+        polygonOffsetFactor: source.polygonOffsetFactor, polygonOffsetUnits: source.polygonOffsetUnits });
+      material.userData = source.userData;
+      replacements.set(source, material);
+    }
+    object.material = material;
+  });
+  for (const material of replacements.keys()) material.dispose();
 }
 
 /** Decode verified, self-contained GLB data in the renderer without loading any URL. */
@@ -136,13 +160,18 @@ export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): P
         throw new Error('GLB loading was aborted');
       }
       model = gltf.scene;
+      const parts = collectModelParts(model, mesh => {
+        const association = gltf.parser.associations.get(mesh);
+        return gltf.parser.json.meshes?.[association?.meshes ?? -1]?.primitives?.[association?.primitives ?? -1]?.material;
+      });
+      usePaintedFace(model);
       const instances = new Map<number, Object3D>();
       for (const [instance, association] of gltf.parser.associations) {
         const index = (association as { nodes?: number }).nodes;
         if (instance instanceof Object3D && index !== undefined) instances.set(index, instance);
       }
       const sourceJoints = mapSourceJoints(gltf.parser.json.nodes ?? [], instances);
-      return { model, sourceJoints, dispose };
+      return { model, sourceJoints, parts, dispose };
     });
     const aborted = new Promise<never>((_resolve, reject) => {
       cancel = () => reject(signal.reason);

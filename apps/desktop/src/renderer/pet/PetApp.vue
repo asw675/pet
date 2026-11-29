@@ -37,6 +37,9 @@ const canChooseRandomPet = computed(() => canUseMenu.value && canAct.value
 const hasAlternateOutfits = computed(() => !!pet.value && (modelCharacter(pet.value.characterId)?.outfits.length ?? 0) > 1);
 const menuVisible = ref(false);
 const motionPickerOpen = ref(false);
+const partPickerOpen = ref(false);
+const partTrigger = ref<HTMLButtonElement | null>(null);
+const partPicker = ref<HTMLElement | null>(null);
 const motionTrigger = ref<HTMLButtonElement | null>(null);
 const motionPicker = ref<HTMLElement | null>(null);
 const dragging = ref(false);
@@ -51,11 +54,18 @@ const canIncreaseScale = computed(() => canChangeScale.value && scalePercent.val
 const minScale = hostScalePercents[0];
 const proactiveBubble = ref<string | null>(null);
 const sourceMotions = computed(() => petCanvas.value?.sourceMotions ?? []);
-const hasDesktopGestures = computed(() => sourceMotions.value.some(motion => motion.id.startsWith('gesture.')));
+const modelParts = computed(() => petCanvas.value?.modelParts ?? []);
+const hiddenParts = computed(() => petCanvas.value?.hiddenParts ?? []);
+const motionSettingKey = 'pet-automatic-motion';
+const automaticMotion = ref(true);
+try { automaticMotion.value = window.localStorage.getItem(motionSettingKey) !== 'off'; }
+catch { /* Automatic motion is enabled by default. */ }
+const automaticMotionEligible = computed(() => automaticMotion.value && canAct.value && !quietMotion.value
+  && pet.value?.activity === 'IDLE' && !menuVisible.value && !dragging.value && !resizing.value && !changingScale.value);
 const motionGroups = computed(() => groupMenuMotions(sourceMotions.value));
 const motionTabs = computed(() => {
   const tabs: { id: MotionCategory; label: string }[] = [
-    { id: 'body', label: hasDesktopGestures.value ? '桌宠动作' : '动作' },
+    { id: 'body', label: '原版动作' }, { id: 'universal', label: '通用动作' },
     { id: 'face', label: '表情' }, { id: 'borrowed', label: '借用动作' },
   ];
   return tabs.filter(tab => motionGroups.value[tab.id].length);
@@ -63,8 +73,7 @@ const motionTabs = computed(() => {
 const motionButtonTitle = computed(() => {
   if (petCanvas.value?.sourceMotionEnabled === false) return '应用或系统已开启「减少动态效果」，动作播放已停用';
   if (motionPickerOpen.value) return '收起动作列表';
-  if (motionGroups.value.borrowed.length) return '选择桌宠动作或借用动作';
-  return hasDesktopGestures.value ? '选择桌宠动作' : '选择当前服装的原版动作或表情';
+  return '选择当前服装的动作或表情';
 });
 const canPickMotion = computed(() => canAct.value && canHit.value && !dragging.value && !resizing.value
   && !changingScale.value && petCanvas.value?.sourceMotionEnabled === true && sourceMotions.value.length > 0);
@@ -74,11 +83,13 @@ const visibleMotions = computed(() => motionGroups.value[motionCategory.value]);
 watch([() => pet.value?.characterId, () => pet.value?.outfitId], () => {
   motionCategory.value = 'body';
   motionPickerOpen.value = false;
+  partPickerOpen.value = false;
 });
 
 watch([canPickMotion, sourceMotions], () => {
   motionPickerOpen.value = false;
 });
+watch(modelParts, () => { partPickerOpen.value = false; });
 let unsubscribeProactive: (() => void) | undefined;
 let proactiveTimeout: number | undefined;
 
@@ -323,6 +334,7 @@ function clearMenuTimer(): void {
 function hideMenu(): void {
   clearMenuTimer();
   motionPickerOpen.value = false;
+  partPickerOpen.value = false;
   menuVisible.value = false;
 }
 
@@ -490,6 +502,32 @@ function closeMotionPicker(): void {
   motionTrigger.value?.focus({ preventScroll: true });
 }
 
+function toggleAutomaticMotion(): void {
+  automaticMotion.value = !automaticMotion.value;
+  try { window.localStorage.setItem(motionSettingKey, automaticMotion.value ? 'on' : 'off'); }
+  catch { /* The current window still uses the setting. */ }
+}
+
+function closePartPicker(): void {
+  if (!partPickerOpen.value) return;
+  partPickerOpen.value = false;
+  partTrigger.value?.focus({ preventScroll: true });
+}
+
+async function togglePartPicker(): Promise<void> {
+  if (partPickerOpen.value) { closePartPicker(); return; }
+  if (!menuVisible.value || !canAct.value || !modelParts.value.length) return;
+  motionPickerOpen.value = false;
+  partPickerOpen.value = true;
+  await nextTick();
+  partPicker.value?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+}
+
+function togglePart(id: string): void {
+  const hidden = hiddenParts.value;
+  petCanvas.value?.setHiddenParts(hidden.includes(id) ? hidden.filter(other => other !== id) : [...hidden, id]);
+}
+
 async function focusMotionOption(): Promise<void> {
   await nextTick();
   const list = motionPicker.value;
@@ -511,6 +549,7 @@ async function toggleMotionPicker(): Promise<void> {
     return;
   }
   if (!menuVisible.value || !canPickMotion.value) return;
+  partPickerOpen.value = false;
   motionCategory.value = categoryOnOpen(motionGroups.value, lastMotionId.value, motionCategory.value);
   motionPickerOpen.value = true;
   await focusMotionOption();
@@ -558,7 +597,7 @@ function onModelTouch(region: string): void {
 <template>
   <main class="pet-shell" :data-pet-menu="menuVisible ? 'visible' : 'hidden'" :data-pet-drag="dragging ? 'active' : 'idle'"
     :data-pet-resize="resizing ? 'active' : 'idle'"
-    @keydown.esc="closeMotionPicker"
+    @keydown.esc="closePartPicker(); closeMotionPicker()"
     @pointerdown.capture="beginPointerDrag" @click.capture="suppressClickAfterDrag" @contextmenu.prevent="openControlCenter()">
     <template v-if="pet">
       <div v-show="menuVisible" class="plate" data-hit data-menu-hit>
@@ -576,27 +615,45 @@ function onModelTouch(region: string): void {
       <div ref="portraitSurface" class="portrait-surface">
         <PetCanvas ref="petCanvas" :character-id="pet.characterId" :outfit-id="pet.outfitId" :activity="pet.activity" :paused="quietMotion"
           :reduced-motion="reducedMotion" :interactive="canAct && canHit" :dragging="dragging"
+          :automatic-motion="automaticMotionEligible"
           @touch="onModelTouch" @visual="visual = $event" />
       </div>
       <span v-for="grip in petResizeGrips" :key="grip" ref="resizeGrips" class="resize-grip"
         :class="{ 'resize-grip-ready': canChangeScale }" :data-resize-grip="grip" data-menu-hit
         aria-hidden="true" title="拖动角落调整大小"></span>
       <p v-if="proactiveBubble" class="proactive-bubble" role="status">{{ proactiveBubble }}</p>
-      <div v-show="menuVisible" class="bottom-menu" :class="{ 'choosing-motion': motionPickerOpen }">
-        <div v-if="outfitMessage && !motionPickerOpen" class="feedback outfit-feedback" role="status" data-hit data-menu-hit data-outfit-feedback>
+      <div v-show="menuVisible" class="bottom-menu" :class="{ 'choosing-motion': motionPickerOpen || partPickerOpen }">
+        <div v-if="outfitMessage && !motionPickerOpen && !partPickerOpen" class="feedback outfit-feedback" role="status" data-hit data-menu-hit data-outfit-feedback>
           {{ outfitMessage }}
           <button v-if="!cyclingOutfit && petCanvas?.outfitFeedback?.stage === 'fallback'" type="button" @click="petCanvas?.retryOutfit()">重试模型</button>
         </div>
         <section v-if="motionPickerOpen" id="pet-motion-list" ref="motionPicker" class="motion-picker"
           aria-label="选择动作或表情" data-hit data-menu-hit>
+          <div v-if="motionGroups.universal.length" class="picker-header">
+            <label title="待机 45–75 秒后自动播放一个通用动作"><input type="checkbox" :checked="automaticMotion" @change="toggleAutomaticMotion"> 随机摆动作</label>
+          </div>
           <div v-if="motionTabs.length > 1" class="motion-filters" role="group" aria-label="动作分类">
             <button v-for="tab in motionTabs" :key="tab.id" type="button" :aria-pressed="motionCategory === tab.id" @click="chooseMotionCategory(tab.id)">{{ tab.label }}</button>
           </div>
           <div class="motion-options">
             <button v-for="motion in visibleMotions" :key="motion.id" type="button" :data-source-motion-option="motion.id"
-              :aria-current="motion.id === lastMotionId ? 'true' : undefined" :title="motion.borrowedFrom ? motion.borrowedFrom + ' · ' + motion.name : motion.label && hasDesktopGestures ? '桌宠动作 · ' + motion.label : motion.name" @click="pickSourceMotion(motion.id)">
+              :aria-current="motion.id === lastMotionId ? 'true' : undefined" :title="motion.borrowedFrom ? motion.borrowedFrom + ' · ' + motion.name : motion.label" @click="pickSourceMotion(motion.id)">
               <span>{{ motion.label }}</span><small v-if="motion.borrowedFrom">{{ motion.borrowedFrom }}</small><small v-if="motion.id === lastMotionId">上次</small>
             </button>
+          </div>
+        </section>
+        <section v-if="partPickerOpen" id="pet-part-list" ref="partPicker" class="motion-picker"
+          aria-label="显示模型部件" data-hit data-menu-hit>
+          <div class="picker-header">
+            <span>显示模型部件</span>
+            <button type="button" :disabled="!hiddenParts.length" @click="petCanvas?.setHiddenParts([])">全部显示</button>
+          </div>
+          <div class="motion-options">
+            <label v-for="part in modelParts" :key="part.id" class="part-option" :title="part.label">
+              <input type="checkbox" :checked="!hiddenParts.includes(part.id)"
+                :disabled="modelParts.length - hiddenParts.length <= 1 && !hiddenParts.includes(part.id)" @change="togglePart(part.id)">
+              <span>{{ part.label }}</span>
+            </label>
           </div>
         </section>
         <div class="state" data-hit data-menu-hit>
@@ -617,7 +674,9 @@ function onModelTouch(region: string): void {
             :title="canChooseRandomPet ? '随机换一只在家的桌宠' : '当前没有可切换的桌宠'" @click="chooseRandomPet">随机</button>
           <button v-if="hasAlternateOutfits" data-hit data-menu-hit data-pet-outfit :disabled="!canUseMenu || !canAct"
             title="切换到当前角色的下一套服装" @click="cycleOutfit">换装</button>
-          <button v-if="sourceMotions.length" ref="motionTrigger" type="button" data-hit data-menu-hit data-pet-motion
+          <button v-if="modelParts.length && !motionPickerOpen" ref="partTrigger" type="button" data-hit data-menu-hit data-pet-parts
+            :disabled="!canAct" :aria-expanded="partPickerOpen" aria-controls="pet-part-list" @click="togglePartPicker">{{ partPickerOpen ? '收起' : '部件' }}</button>
+          <button v-if="sourceMotions.length && !partPickerOpen" ref="motionTrigger" type="button" data-hit data-menu-hit data-pet-motion
             :disabled="!canPickMotion" :aria-expanded="motionPickerOpen" aria-controls="pet-motion-list"
             :title="motionButtonTitle" @click="toggleMotionPicker">{{ motionPickerOpen ? '收起' : '动作' }}</button>
         </div>
@@ -685,12 +744,17 @@ button:disabled { opacity: .62; cursor: default; }
 .motion-options { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .motion-picker button { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; min-height: 25px; padding: 3px 6px; border-radius: 6px; text-align: left; font-size: 11px; }
 .motion-filters button { justify-content: center; }
+.picker-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 5px; padding: 2px 4px; font-size: 11px; }
+.picker-header label, .part-option { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.picker-header input, .part-option input { accent-color: #e4c59d; }
+.part-option { min-height: 24px; padding: 2px 4px; border-radius: 6px; font-size: 11px; }
+.part-option:hover, .part-option:focus-within { background: #51415c; }
 .motion-picker span, .motion-picker small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .motion-picker small { color: #d2c4dd; text-align: right; font-size: 9px; }
 @media (max-height: 210px) {
-  .choosing-motion .state, .choosing-motion .actions button:not([data-pet-motion]) { display: none; }
+  .choosing-motion .state, .choosing-motion .actions button:not([data-pet-motion], [data-pet-parts]) { display: none; }
   .bottom-menu.choosing-motion { grid-template-rows: minmax(0, max-content) auto; }
-  .choosing-motion .actions, .choosing-motion [data-pet-motion] { width: 100%; }
+  .choosing-motion .actions, .choosing-motion :is([data-pet-motion], [data-pet-parts]) { width: 100%; }
   .motion-picker { max-height: calc(100vh - 38px); }
 }
 .feedback { position: absolute; z-index: 3; bottom: calc(var(--edge) + 52px); width: max-content; max-width: min(210px, calc(100% - 2 * var(--edge))); padding: 4px 7px; border-radius: 8px; background: #352b43f2; border: 1px solid #9dca9e75; font-size: 10px; line-height: 1.3; text-align: center; max-height: 45px; overflow: auto; }

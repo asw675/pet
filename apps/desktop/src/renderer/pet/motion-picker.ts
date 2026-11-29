@@ -1,6 +1,6 @@
 import type { SourceMotionOption } from '../rendering/adaptive-renderer-host';
 
-export type MotionCategory = 'body' | 'face' | 'borrowed';
+export type MotionCategory = 'body' | 'face' | 'borrowed' | 'universal';
 type MenuMotion = SourceMotionOption & { label: string };
 type MotionGroups = Record<MotionCategory, MenuMotion[]>;
 
@@ -51,9 +51,9 @@ function optionLabel(motion: SourceMotionOption, category: MotionCategory): stri
 }
 
 export function groupMenuMotions(motions: readonly SourceMotionOption[]): MotionGroups {
-  const groups: MotionGroups = { body: [], face: [], borrowed: [] };
+  const groups: MotionGroups = { body: [], face: [], borrowed: [], universal: [] };
   for (const motion of motions) {
-    const category = motion.borrowedFrom ? 'borrowed' : motion.name.startsWith('face_') ? 'face' : 'body';
+    const category = motion.category ?? (motion.borrowedFrom ? 'borrowed' : motion.name.startsWith('face_') ? 'face' : 'body');
     groups[category].push({ ...motion, label: optionLabel(motion, category) });
   }
   for (const group of Object.values(groups)) {
@@ -71,7 +71,7 @@ export function groupMenuMotions(motions: readonly SourceMotionOption[]): Motion
 }
 
 export function categoryOnOpen(groups: MotionGroups, selectedId: string | undefined, previous: MotionCategory): MotionCategory {
-  const categories = ['body', 'face', 'borrowed'] as const;
+  const categories = ['body', 'universal', 'face', 'borrowed'] as const;
   const last = selectedId && categories.find(category => groups[category].some(option => option.id === selectedId));
   if (last) return last;
   if (groups[previous].length) return previous;

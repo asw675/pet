@@ -9,6 +9,7 @@ import { loadGltfAsset, type GltfAsset } from './gltf-asset';
 import { createGltfActions, motionLengths } from './gltf-actions';
 import { loadBorrowedMotions } from './borrowed-motions';
 import { loadSourceMotions, mapSourceFace, SourceMotionPlayer } from './source-motions';
+import { IdleMotion } from './idle-motion';
 import type { PixiHealth } from './pixi-renderer';
 
 type Variant = Extract<ResolvedPackVariant, { renderer: 'gltf' }>;
@@ -67,6 +68,9 @@ export class GltfRenderer implements VisualRenderer {
   private mouth: MouthSample | undefined;
   private mouthGeneration = -1;
   private mouthUntil = 0;
+  private readonly idleMotion = new IdleMotion();
+  private automaticMotion = false;
+  private automaticRequestId: string | undefined;
 
   constructor(private readonly onHealth: (event: PixiHealth) => void) {}
 
@@ -75,6 +79,22 @@ export class GltfRenderer implements VisualRenderer {
   get hasDrawnFrame(): boolean { return this.frame; }
   get sourceMotions(): readonly SourceMotionOption[] {
     return this.active?.menuMotions ?? [];
+  }
+  get modelParts() { return this.active?.asset.parts.options ?? []; }
+  setHiddenParts(ids: readonly string[]): readonly string[] {
+    const hidden = this.active?.asset.parts.applyHidden(ids) ?? [];
+    this.refresh();
+    return hidden;
+  }
+  setAutomaticMotion(enabled: boolean): void {
+    if (enabled === this.automaticMotion) return;
+    this.automaticMotion = enabled;
+    this.resetAutomaticMotion();
+  }
+  private resetAutomaticMotion(): void {
+    if (this.automaticRequestId) this.active?.actions.cancel(this.automaticRequestId);
+    this.automaticRequestId = undefined;
+    this.idleMotion.reset();
   }
 
   async init(canvas: HTMLCanvasElement, profile: RenderProfile): Promise<void> {
@@ -123,12 +143,13 @@ export class GltfRenderer implements VisualRenderer {
       const borrowed = borrowedLibrary
         ? { player: new SourceMotionPlayer(borrowedLibrary.data, asset.sourceJoints, false), options: borrowedLibrary.options }
         : undefined;
-      const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed);
+      const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed, model);
       actions.setPaused(this.paused || this.profile.reducedMotion);
       this.active = { pack, variant, model, asset, actions, menuMotions,
         ...(source ? { source } : {}), ...(borrowed ? { borrowed: borrowed.player } : {}) };
       this.scene.add(model.avatar);
       this.time = 0;
+      this.idleMotion.reset();
       this.baseSince = 0;
       this.look = { x: 0, y: 0 };
       this.mouth = undefined;
@@ -154,6 +175,7 @@ export class GltfRenderer implements VisualRenderer {
     if (semanticId === this.base) return;
     this.base = Object.hasOwn(motionLengths, semanticId) ? semanticId : 'idle';
     this.baseSince = this.time;
+    this.resetAutomaticMotion();
     if (this.profile.reducedMotion) this.refresh();
   }
   setExpression(): void { /* Facial morphs are driven by the current action and voice. */ }
@@ -173,6 +195,7 @@ export class GltfRenderer implements VisualRenderer {
     this.profile = { ...profile };
     const actions = this.active?.actions;
     if (profile.reducedMotion) {
+      this.resetAutomaticMotion();
       const request = actions?.current?.requestId;
       if (request) actions?.cancel(request);
       this.mouth = undefined;
@@ -185,12 +208,14 @@ export class GltfRenderer implements VisualRenderer {
   setPaused(value: boolean): void {
     if (this.paused === value) return;
     this.paused = value;
+    if (value) this.resetAutomaticMotion();
     this.active?.actions.setPaused(value || this.profile.reducedMotion);
     if (value) this.clearMouth();
   }
   play(request: ActionRequest): Promise<ActionResult> {
     if (!this.active || this.destroyed || this.lost || this.paused) return Promise.resolve({ requestId: request.requestId, status: 'failed' });
     if (this.profile.reducedMotion) return Promise.resolve({ requestId: request.requestId, status: 'interrupted' });
+    this.resetAutomaticMotion();
     return this.active.actions.play(request);
   }
   tick(dt: number): void {
@@ -201,6 +226,15 @@ export class GltfRenderer implements VisualRenderer {
     this.look.x += (this.lookTarget.x - this.look.x) * follow;
     this.look.y += (this.lookTarget.y - this.look.y) * follow;
     this.active.actions.tick(step);
+    if (this.automaticMotion && this.base === 'idle' && !this.active.actions.current?.requestId) {
+      const semanticId = this.idleMotion.tick(step, this.active.menuMotions);
+      if (semanticId) {
+        const requestId = this.automaticRequestId = 'idle-' + crypto.randomUUID();
+        void this.active.actions.play({ requestId, semanticId, priority: 0, loop: false, blendMs: 0 }).then(() => {
+          if (this.automaticRequestId === requestId) this.automaticRequestId = undefined;
+        });
+      }
+    }
     this.refresh(step);
   }
   hitTest(x: number, y: number) {
@@ -235,6 +269,7 @@ export class GltfRenderer implements VisualRenderer {
     this.onHealth('context-restored');
   };
   private releaseModel(): void {
+    this.resetAutomaticMotion();
     const asset = this.active;
     this.active = undefined;
     this.frame = false;
@@ -275,7 +310,8 @@ export class GltfRenderer implements VisualRenderer {
     // Dorm controllers play their expression layer independently. Keep the
     // current body action and its clock running while a face is selected.
     const faceAction = override && source?.motions.get(override.clipId)?.faceOnly ? override : undefined;
-    const bodyAction = faceAction ? undefined : override;
+    const expression = override?.semanticId.startsWith('expression.') ? override : undefined;
+    const bodyAction = faceAction || expression ? undefined : override;
     const borrowedKey = bodyAction?.clipId.startsWith('borrowed.') ? 'source.' + bodyAction.clipId.slice('borrowed.'.length) : undefined;
     const sourceKey = borrowedKey ? undefined : source?.motionFor(bodyAction?.semanticId ?? this.base);
     source?.restore();
@@ -287,6 +323,8 @@ export class GltfRenderer implements VisualRenderer {
       ...(bodyAction && !sourceKey && !borrowedKey
         ? { action: { name: bodyAction.clipId, progress: bodyAction.elapsedInFrameMs / (motionLengths[bodyAction.clipId] ?? 1) } }
         : {}),
+      ...(expression ? { expression: { name: expression.clipId,
+        progress: expression.elapsedInFrameMs / (motionLengths[expression.clipId] ?? 1) } } : {}),
     });
     if (!this.profile.reducedMotion && borrowedKey && bodyAction && active.borrowed) {
       poseRequestedMotion(active.borrowed, borrowedKey, bodyAction.elapsedInFrameMs);

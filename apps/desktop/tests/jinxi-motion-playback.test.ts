@@ -44,7 +44,7 @@ it.skipIf(!existsSync(new URL('../model-library/jinxi/', import.meta.url)))(
         if (previous) await expect(previous).resolves.toMatchObject({ status: 'interrupted' });
         expect(renderer.hasDrawnFrame).toBe(true);
         const groups = groupMenuMotions(renderer.sourceMotions);
-        expect(groups.body).toHaveLength(6);
+        expect(groups.universal).toHaveLength(12);
         expect(groups.borrowed.map(({ id, borrowedFrom }) => [id, borrowedFrom])).toEqual([
           ['borrowed.aegir.shake', '埃吉尔'], ['borrowed.aegir.think', '埃吉尔'], ['borrowed.aegir.shy', '埃吉尔'],
           ['borrowed.new-jersey.hello', '新泽西'], ['borrowed.sirius.surprise', '天狼星'],

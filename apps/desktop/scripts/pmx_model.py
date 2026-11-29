@@ -57,7 +57,7 @@ def read_pmx(path: Path):
     r = Reader(path.read_bytes())
     if r.take(4) != b"PMX " or round(r.one("f"), 1) not in (2.0, 2.1):
         raise ValueError("Unsupported PMX header")
-    encoding, extra_uv, vertex_index, texture_index, _, bone_index, *_ = r.take(r.one("B"))
+    encoding, extra_uv, vertex_index, texture_index, material_index, bone_index, morph_index, rigid_index = r.take(r.one("B"))
     r.encoding = ("utf-16-le", "utf-8")[encoding]
     name, english = r.text(), r.text()
     r.text()
@@ -127,4 +127,21 @@ def read_pmx(path: Path):
         raise ValueError("Invalid PMX material spans")
     if len(indices) and indices.max() >= len(vertices):
         raise ValueError("Invalid PMX vertex index")
-    return name, english, vertices, indices, textures, materials, bones, joints, weights
+    morphs = []
+    for _ in range(r.count(4096)):
+        local, universal = r.text(), r.text()
+        _, kind = r.read("BB")
+        entries = r.count(4_000_000)
+        if kind == 1:
+            layout = np.dtype([("vertex", f"<u{vertex_index}"), ("delta", "<f4", (3,))])
+            offsets = np.frombuffer(r.take(entries * layout.itemsize), dtype=layout)
+        elif kind in (0, 9):
+            offsets = [(r.index(morph_index), r.one("f")) for _ in range(entries)]
+        else:
+            size = {2: bone_index + 28, 3: vertex_index + 16, 4: vertex_index + 16,
+                    5: vertex_index + 16, 6: vertex_index + 16, 7: vertex_index + 16,
+                    8: material_index + 113, 10: rigid_index + 25}[kind]
+            r.take(entries * size)
+            offsets = None
+        morphs.append((local, universal, kind, offsets))
+    return name, english, vertices, indices, textures, materials, bones, joints, weights, morphs

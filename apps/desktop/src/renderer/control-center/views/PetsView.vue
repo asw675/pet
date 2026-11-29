@@ -10,6 +10,7 @@ import Icon from '../components/Icon.vue';
 import PetBuildProfile from '../components/PetBuildProfile.vue';
 import PetCard from '../components/PetCard.vue';
 import PetOutfitPanel from '../components/PetOutfitPanel.vue';
+import ModelResourcesPanel from '../components/ModelResourcesPanel.vue';
 import PetSkillsPanel from '../components/PetSkillsPanel.vue';
 import { useInventoryProjection } from '../useInventoryProjection';
 import { usePetLibrary } from '../usePetLibrary';
@@ -21,6 +22,12 @@ const generation = computed(() => store.ready && store.serviceStatus?.stage === 
 const catalog = computed(() => usableCharacterCatalog(stamp.value, generation.value, store.snapshot));
 const { section, pets, pet, selectedPetId, openProfile, catalogIndex, catalogSearch, pageCount, matchingTemplates, visibleTemplates }
   = usePetLibrary(toRef(store, 'snapshot'), catalog);
+const resourcesOpen = ref(false);
+const resourceSearch = ref('');
+function openResources(name = ''): void {
+  resourceSearch.value = name;
+  resourcesOpen.value = true;
+}
 const visibleCount = computed(() => pets.value.filter((pet) => pet.visibility === 'VISIBLE').length);
 const revision = computed(() => generation.value === null ? null : store.snapshot?.revision ?? null);
 const canAct = computed(() => generation.value !== null && !store.busy && !store.loading);
@@ -185,13 +192,15 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
 <template>
   <div class="panel library-toolbar">
     <div class="library-sections" role="group" aria-label="宠物馆视图">
-      <button type="button" class="button" :class="section === 'owned' ? 'button-primary' : 'button-secondary'" :aria-pressed="section === 'owned'" @click="section = 'owned'"><Icon name="pet" /> 我的伙伴</button>
-      <button type="button" class="button" :class="section === 'catalog' ? 'button-primary' : 'button-secondary'" :aria-pressed="section === 'catalog'" @click="section = 'catalog'"><Icon name="spark" /> 角色库</button>
+      <button type="button" class="button" :class="!resourcesOpen && section === 'owned' ? 'button-primary' : 'button-secondary'" :aria-pressed="!resourcesOpen && section === 'owned'" @click="resourcesOpen = false; section = 'owned'"><Icon name="pet" /> 我的伙伴</button>
+      <button type="button" class="button" :class="!resourcesOpen && section === 'catalog' ? 'button-primary' : 'button-secondary'" :aria-pressed="!resourcesOpen && section === 'catalog'" @click="resourcesOpen = false; section = 'catalog'"><Icon name="spark" /> 角色库</button>
+      <button type="button" class="button" :class="resourcesOpen ? 'button-primary' : 'button-secondary'" :aria-pressed="resourcesOpen" @click="openResources()">模型资源</button>
     </div>
-    <span v-if="section === 'owned' && store.snapshot" class="small muted">{{ pets.length }} 位伙伴 · {{ visibleCount }} 位设置为显示</span>
-    <span v-else-if="section === 'catalog' && catalog" class="small muted">{{ catalog.rows.length }} 个角色</span>
+    <span v-if="!resourcesOpen && section === 'owned' && store.snapshot" class="small muted">{{ pets.length }} 位伙伴 · {{ visibleCount }} 位设置为显示</span>
+    <span v-else-if="!resourcesOpen && section === 'catalog' && catalog" class="small muted">{{ catalog.rows.length }} 个角色</span>
   </div>
-  <template v-if="section === 'owned'">
+  <ModelResourcesPanel v-if="resourcesOpen" v-model="resourceSearch" />
+  <template v-else-if="section === 'owned'">
     <label v-if="pets.length" class="profile-selector">查看伙伴
       <select ref="profileSelector" v-model="selectedPetId">
         <option v-for="owned in pets" :key="owned.petId" :value="owned.petId">{{ owned.nickname }}{{ owned.petId === store.snapshot?.primaryPetId ? ' · 主宠' : '' }}</option>
@@ -199,7 +208,7 @@ onBeforeUnmount(() => { disposed = true; requestEpoch++; closeQuote(true); draft
     </label>
     <div v-if="pet" :key="pet.petId" class="owned-instance">
       <PetCard :pet="pet" />
-      <PetOutfitPanel :pet="pet" />
+      <PetOutfitPanel :pet="pet" @manage="openResources" />
       <PetBuildProfile :pet-id="pet.petId" :inventory="buildInventory" :error="buildError" @retry="reloadBuild" />
       <div v-if="pet.skillSlots" class="panel build-skills"><PetSkillsPanel :pet="pet" /></div>
       <form class="panel nickname-form" :aria-label="`修改${pet.nickname}的昵称`" @submit.prevent="submitNickname(pet)">

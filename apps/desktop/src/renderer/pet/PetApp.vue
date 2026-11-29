@@ -6,7 +6,7 @@ import { petStatus, serviceStatusLabel } from '../shared/presentation';
 import PetCanvas from './PetCanvas.vue';
 import { categoryOnOpen, groupMenuMotions, type MotionCategory } from './motion-picker';
 import { createInteractionLease } from '../shared/interaction-lease';
-import { modelCharacter } from '../asset-packs/model-outfit-portraits';
+import { modelOutfits } from '../asset-packs/model-outfit-portraits';
 import { hostScalePercents } from '../../shared/host-settings-ipc';
 import { petResizeGrips, petResizeGripSchema } from '../../shared/protocol';
 import type { PetResizeGrip, PetVisualReady } from '../../shared/protocol';
@@ -34,7 +34,7 @@ const canUseMenu = computed(() => store.ready && !store.snapshot?.doNotDisturb
   && pet.value?.presence === 'HOME' && pet.value.visibility === 'VISIBLE');
 const canChooseRandomPet = computed(() => canUseMenu.value && canAct.value
   && !!store.snapshot?.pets.some(candidate => candidate.petId !== petId && candidate.presence === 'HOME'));
-const hasAlternateOutfits = computed(() => !!pet.value && (modelCharacter(pet.value.characterId)?.outfits.length ?? 0) > 1);
+const hasAlternateOutfits = computed(() => !!pet.value && modelOutfits(pet.value.characterId).length > 1);
 const menuVisible = ref(false);
 const motionPickerOpen = ref(false);
 const partPickerOpen = ref(false);

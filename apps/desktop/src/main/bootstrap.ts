@@ -5,13 +5,14 @@ import {
   app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, screen, session, shell, Tray, utilityProcess,
 } from 'electron';
 import type { IpcMainInvokeEvent, PermissionRequest, Rectangle, WebContents } from 'electron';
-import type { AppSnapshot, IpcErrorCode } from '@pet-desktop/contracts';
+import type { AppSnapshot, IpcErrorCode, IpcRequest, IpcResult } from '@pet-desktop/contracts';
 import { hostShortcutIds } from '@pet-desktop/contracts/host-shortcuts';
 import { inspectVoiceAudio } from '@pet-desktop/contracts/voice';
 import { version as appVersion } from '../../package.json';
 import { characterPackRequestSchema } from '../shared/character-pack-ipc';
-import { modelOutfitRequestSchema, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
-import { readLibraryModel } from './model-library';
+import { modelOutfitRequestSchema, type ModelLibraryDeleteResult, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
+import { availableOutfit, availableOutfits, libraryCharacters, libraryKey, missingModelKeys } from '../shared/model-library-selection';
+import { LocalModelLibrary, readLibraryModel } from './model-library';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
 import { CharacterPackStoreError, InstalledCharacterPacks } from './installed-character-packs';
 import { DESKTOP_IPC, petDragRequestSchema, petVisualReadySchema } from '../shared/protocol';
@@ -152,6 +153,7 @@ function spawnService(databasePath: string, recoverySource?: string): ServiceChi
 
 export class DesktopHost {
   private readonly characterPacks = new InstalledCharacterPacks(app.getPath('userData'), appVersion);
+  private modelLibrary: LocalModelLibrary | undefined;
   private changingCharacterPack = false;
   private readonly service: HostService & ProactiveHostService;
   private readonly credentialVault: HostVault;
@@ -328,6 +330,11 @@ export class DesktopHost {
   private registerIpc(): void {
     ipcMain.handle(DESKTOP_IPC.characterPackRequest, (event, ...args: unknown[]) => this.handleCharacterPack(event, args));
     ipcMain.handle(DESKTOP_IPC.modelOutfitRead, (event, ...args: unknown[]) => this.handleModelOutfit(event, args));
+    ipcMain.handle(DESKTOP_IPC.modelLibraryState, (event, ...args: unknown[]) => {
+      const { record, sender } = this.senderOf(event);
+      return args.length === 0 && authorizeSender(record?.binding, sender) ? this.localModelLibrary().state() : null;
+    });
+    ipcMain.handle(DESKTOP_IPC.modelLibraryDelete, (event, ...args: unknown[]) => this.handleModelDelete(event, args));
     ipcMain.handle(DESKTOP_IPC.request, (event, ...args: unknown[]) => {
       const { record, sender } = this.senderOf(event);
       const activePetRevision = record !== undefined && this.isActivePet(record) && record.window.isVisible()
@@ -336,7 +343,7 @@ export class DesktopHost {
         const started = performance.now();
         let outcome: IpcErrorCode | 'OK' = 'SERVICE_UNAVAILABLE';
         try {
-          const result = await this.service.request(request);
+          const result = await this.requestWithModelAvailability(request);
           outcome = result.ok ? 'OK' : result.error.code;
           return result;
         } finally {
@@ -471,6 +478,70 @@ export class DesktopHost {
     }catch{return fail('SERVICE_UNAVAILABLE');}
   }
 
+  private modelLibraryRoot(): string {
+    return join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'model-library');
+  }
+
+  private localModelLibrary(): LocalModelLibrary {
+    return this.modelLibrary ??= new LocalModelLibrary(this.modelLibraryRoot(), path => shell.trashItem(path));
+  }
+
+  private async handleModelDelete(event: IpcMainInvokeEvent, args: unknown[]): Promise<ModelLibraryDeleteResult> {
+    const parsed = modelOutfitRequestSchema.safeParse(args[0]);
+    if (args.length !== 1 || !parsed.success) return { ok: false, code: 'INVALID_REQUEST' };
+    const stamp = this.authorizedFeature(event, true);
+    if (!stamp || !app.isPackaged) return { ok: false, code: 'FORBIDDEN' };
+    const { characterId, outfitId } = parsed.data;
+    const character = libraryCharacters.get(characterId);
+    const outfit = character?.outfits.find(candidate => candidate.outfitId === outfitId);
+    if (!character || !outfit) return { ok: false, code: 'NOT_FOUND' };
+    if (this.nativePrompt || this.changingCharacterPack || this.backupInProgress || this.voiceOwner || this.micLease) {
+      return { ok: false, code: 'BUSY' };
+    }
+    this.nativePrompt = true;
+    try {
+      const { response } = await dialog.showMessageBox(stamp.record.window, {
+        type: 'warning', title: '删除本地模型', message: '删除「' + character.displayName + ' · ' + outfit.label + '」？',
+        detail: '模型文件将移到系统回收站。若删除当前外观，桌宠会切到下一套可用外观。全部外观删除后会显示占位形象。',
+        buttons: ['取消', '移到回收站'], cancelId: 0, defaultId: 0, noLink: true,
+      });
+      if (response !== 1) return { ok: false, code: 'CANCELLED' };
+      const result = await this.localModelLibrary().delete(parsed.data, () => this.recheckFeature(event, stamp));
+      if (result.ok) {
+        for (const record of this.windows.values()) this.send(record, DESKTOP_IPC.modelLibraryChanged, result.state);
+      }
+      return result;
+    } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
+    finally { this.nativePrompt = false; }
+  }
+
+  private async requestWithModelAvailability(request: IpcRequest): Promise<IpcResult> {
+    if (request.method !== 'command/dispatch') return this.service.request(request);
+    const { command } = request.payload;
+    if (command.type !== 'PET_CYCLE_OUTFIT' && command.type !== 'PET_SET_OUTFIT') return this.service.request(request);
+    const { missing } = await this.localModelLibrary().state();
+    const snapshot = this.snapshot;
+    const pet = snapshot?.pets.find(candidate => candidate.petId === command.payload.petId);
+    const character = pet && libraryCharacters.get(pet.characterId);
+    if (!character || !pet || !snapshot) return this.service.request(request);
+    const blocked = missingModelKeys(missing);
+    const unavailable: IpcResult = { schemaVersion: 1, ok: false,
+      error: { requestId: request.requestId, code: 'NOT_FOUND', message: 'The local model is unavailable.', retryable: false } };
+    if (command.type === 'PET_SET_OUTFIT') {
+      return blocked.has(libraryKey(character.characterId, command.payload.outfitId))
+        ? unavailable : this.service.request(request);
+    }
+    const outfits = availableOutfits(character, blocked);
+    if (outfits.length === character.outfits.length || pet.presence !== 'HOME' || pet.visibility !== 'VISIBLE'
+      || snapshot.doNotDisturb || command.expectedRevision !== snapshot.revision) return this.service.request(request);
+    const current = availableOutfit(character, pet.outfitId, blocked);
+    if (!current) return unavailable;
+    const index = outfits.findIndex(outfit => outfit.outfitId === current.outfitId);
+    const next = outfits[(index + 1) % outfits.length]!;
+    return this.service.request({ ...request, payload: { command: { ...command, type: 'PET_SET_OUTFIT',
+      payload: { petId: pet.petId, outfitId: next.outfitId } } } });
+  }
+
   private async handleModelOutfit(event: IpcMainInvokeEvent, args: unknown[]): Promise<ModelOutfitReadResult> {
     const request = modelOutfitRequestSchema.safeParse(args[0]);
     if (args.length !== 1 || !request.success) return { ok: false, code: 'INVALID_REQUEST' };
@@ -478,14 +549,19 @@ export class DesktopHost {
     const identity = record?.pet?.identity;
     if (!record || !identity || !authorizeSender(record.binding, sender, 'pet')) return { ok: false, code: 'FORBIDDEN' };
     const { characterId, outfitId } = request.data;
-    const assignedOutfit = () => this.snapshot?.pets.find(pet => pet.petId === identity.petId
-      && pet.characterId === characterId)?.outfitId;
-    if (identity.characterId !== characterId || assignedOutfit() !== outfitId) return { ok: false, code: 'FORBIDDEN' };
     const epoch = record.documentEpoch;
-    const root = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'model-library');
-    const result = await readLibraryModel(root, request.data);
+    const character = libraryCharacters.get(characterId);
+    if (identity.characterId !== characterId || !character) return { ok: false, code: 'FORBIDDEN' };
+    const assignedOutfit = async () => {
+      const { missing } = await this.localModelLibrary().state();
+      const pet = this.snapshot?.pets.find(candidate => candidate.petId === identity.petId && candidate.characterId === characterId);
+      return pet && availableOutfit(character, pet.outfitId, missingModelKeys(missing))?.outfitId;
+    };
+    if (await assignedOutfit() !== outfitId) return { ok: false, code: 'FORBIDDEN' };
+    const result = await readLibraryModel(this.modelLibraryRoot(), request.data);
+    const assigned = await assignedOutfit();
     const current = this.senderOf(event);
-    if (current.record !== record || record.documentEpoch !== epoch || assignedOutfit() !== outfitId
+    if (current.record !== record || record.documentEpoch !== epoch || assigned !== outfitId
       || !authorizeSender(record.binding, current.sender, 'pet')) return { ok: false, code: 'FORBIDDEN' };
     return result;
   }

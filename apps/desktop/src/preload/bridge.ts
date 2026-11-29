@@ -9,7 +9,8 @@ import type {
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import { characterPackChangedSchema, characterPackRequestSchema, characterPackResultMatches, characterPackResultSchema } from '../shared/character-pack-ipc';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
-import { modelOutfitReadResultSchema, modelOutfitRequestSchema, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
+import { modelLibraryDeleteResultSchema, modelLibraryStateSchema, modelOutfitReadResultSchema, modelOutfitRequestSchema,
+  type ModelLibraryState, type ModelOutfitRequest, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
 import { chatStreamEventSchema } from '@pet-desktop/contracts/ai';
 import { aiIntentSchema,aiResultMatches,aiResultSchema,credentialSaveSchema,credentialRevokeSchema } from '../shared/ai-ipc';
 import type { AiIntent,AiRequest,AiResult,CredentialSave,CredentialRevoke } from '../shared/ai-ipc';
@@ -43,6 +44,7 @@ import { diagnosticsExportResultSchema } from '../shared/diagnostics-ipc';
 import type { DiagnosticsExportResult } from '../shared/diagnostics-ipc';
 
 type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IPC.modelOutfitRead | typeof DESKTOP_IPC.hostRequest | typeof DESKTOP_IPC.request | typeof DESKTOP_IPC.getStatus
+  | typeof DESKTOP_IPC.modelLibraryState | typeof DESKTOP_IPC.modelLibraryDelete
   | typeof DESKTOP_IPC.openControlCenter | typeof DESKTOP_IPC.petInteractive | typeof DESKTOP_IPC.petDrag | typeof DESKTOP_IPC.changePetScale
   | typeof DESKTOP_IPC.petVisualReady | typeof DESKTOP_IPC.aiRequest | typeof DESKTOP_IPC.credentialSave | typeof DESKTOP_IPC.credentialRevoke
   | typeof DESKTOP_IPC.voiceRequest | typeof DESKTOP_IPC.micAuthorize | typeof DESKTOP_IPC.micRequest | typeof DESKTOP_IPC.micRevoke
@@ -50,6 +52,7 @@ type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IP
   | typeof DESKTOP_IPC.exportDiagnostics
   | typeof DESKTOP_IPC.voiceChatCancel | typeof DESKTOP_IPC.voiceMouth | typeof DESKTOP_IPC.voiceSettingsRequest | typeof DESKTOP_IPC.workspaceRequest;
 type PushChannel = typeof DESKTOP_IPC.hostRenderPreferences | typeof DESKTOP_IPC.snapshot | typeof DESKTOP_IPC.status | typeof DESKTOP_IPC.chatEvent | typeof DESKTOP_IPC.voiceMouth | typeof DESKTOP_IPC.voiceSuspend
+  | typeof DESKTOP_IPC.modelLibraryChanged
   | typeof DESKTOP_IPC.proactiveNotice | typeof DESKTOP_IPC.proactiveBubble | typeof DESKTOP_IPC.travelMapRequested;
 type PushListener = (event: unknown, ...args: unknown[]) => void;
 
@@ -197,6 +200,7 @@ function baseBridge(ipc: DesktopIpcPort, requestId: () => string): DesktopBridge
   };
 
   return {
+    ...modelLibraryBridge(ipc),
     getSnapshot: () => sendRequest(ipc, requestId, 'snapshot/get', {}),
     dispatch: (command: DomainCommand) => sendRequest(ipc, requestId, 'command/dispatch', { command }),
     subscribeSnapshot: (listener: (snapshot: AppSnapshot) => void) =>
@@ -258,6 +262,17 @@ async function characterPackRequest(ipc: DesktopIpcPort, input: unknown): Promis
   return { ok: false, code: 'STORAGE_ERROR' };
 }
 
+function modelLibraryBridge(ipc: DesktopIpcPort) {
+  return {
+    async getModelLibraryState(): Promise<ModelLibraryState | null> {
+      try { return parse(modelLibraryStateSchema, await ipc.invoke(DESKTOP_IPC.modelLibraryState)) ?? null; }
+      catch { return null; }
+    },
+    subscribeModelLibraryChanged: (listener: (state: ModelLibraryState) => void) =>
+      subscribe(ipc, DESKTOP_IPC.modelLibraryChanged, modelLibraryStateSchema, listener),
+  };
+}
+
 export function createPetBridge(ipc: DesktopIpcPort, requestId = newRequestId): PetDesktopBridge {
   return Object.freeze({
     role: 'pet',
@@ -304,6 +319,14 @@ export function createPetBridge(ipc: DesktopIpcPort, requestId = newRequestId): 
 export function createControlCenterBridge(ipc: DesktopIpcPort, requestId = newRequestId): ControlCenterBridge {
   return Object.freeze({
     role: 'control-center',
+    async deleteModelOutfit(...args: [outfit: ModelOutfitRequest]) {
+      const request = parse(modelOutfitRequestSchema, args[0]);
+      if (args.length !== 1 || !request) return { ok: false, code: 'INVALID_REQUEST' } as const;
+      try {
+        return parse(modelLibraryDeleteResultSchema, await ipc.invoke(DESKTOP_IPC.modelLibraryDelete, request))
+          ?? { ok: false, code: 'STORAGE_ERROR' } as const;
+      } catch { return { ok: false, code: 'STORAGE_ERROR' } as const; }
+    },
     subscribeTravelMapRequested: (listener: (petId: string) => void) =>
       subscribe(ipc, DESKTOP_IPC.travelMapRequested, idSchema, listener),
     listCharacterPacks: () => characterPackRequest(ipc, { kind: 'list' }),

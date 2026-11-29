@@ -1,6 +1,7 @@
 import type { HostAuthorityRequest, HostAuthorityResult, HostPreferencesView } from '../src/shared/host-settings-ipc';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import type { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppSnapshot } from '@pet-desktop/contracts';
@@ -24,7 +25,7 @@ const electronMock = vi.hoisted(() => ({ handlers: new Map<string, (...args: any
   device: undefined as (() => boolean) | undefined, prompt: vi.fn(), savePrompt: vi.fn(), openPrompt: vi.fn(), power: undefined as EventEmitter | undefined,
   screen: undefined as EventEmitter | undefined,
   cursor: { x: 0, y: 0 },
-  balloon: vi.fn(), menu: vi.fn(),
+  balloon: vi.fn(), menu: vi.fn(), trash: vi.fn(),
   registeredShortcuts: new Map<string, () => void>(), blockedShortcuts: new Set<string>() }));
 
 vi.mock('electron', async () => {
@@ -110,14 +111,16 @@ vi.mock('electron', async () => {
       unregister: (key: string) => { electronMock.registeredShortcuts.delete(key); },
     },
     Menu: { buildFromTemplate: (value: unknown) => value }, nativeImage: { createFromBitmap: () => ({ setTemplateImage() {} }) }, powerMonitor: electronMock.power,
-    safeStorage: {}, screen: electronMock.screen, session: { defaultSession: {
+    safeStorage: {}, screen: electronMock.screen, shell: { trashItem: electronMock.trash }, session: { defaultSession: {
       setPermissionRequestHandler: (handler: any) => { electronMock.permission = handler; },
       setPermissionCheckHandler: (handler: any) => { electronMock.check = handler; },
       setDevicePermissionHandler: (handler: any) => { electronMock.device = handler; },
     } }, Tray, utilityProcess: { fork: () => { throw new Error('Native process must not be created'); } } };
 });
 
-vi.mock('../src/main/model-library', () => ({ readLibraryModel: vi.fn() }));
+vi.mock(import('../src/main/model-library'), async importOriginal => ({
+  ...await importOriginal(), readLibraryModel: vi.fn(),
+}));
 
 import { DesktopHost } from '../src/main/bootstrap';
 import { readLibraryModel } from '../src/main/model-library';
@@ -253,11 +256,16 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     const pet = electronMock.windows.at(-1);
     const handler = electronMock.handlers.get(channel)!;
     const load = vi.mocked(readLibraryModel);
-    const resourcesPath = join(tmpdir(), 'mock-pet-resources');
+    const resourcesPath = await mkdtemp(join(tmpdir(), 'mock-pet-resources-'));
     const original = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
     Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
     const model = { ok: true, data: new Uint8Array([0x67, 0x6c, 0x54, 0x46]).buffer } as const;
     try {
+      for (const id of [request.outfitId, 'island-00']) {
+        const directory = join(resourcesPath, 'model-library', request.characterId, id);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, 'model.glb'), id);
+      }
       await expect(f.call(channel, request)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
       await expect(handler(f.event(pet, { url: pet.webContents.url }), request)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
       await expect(f.callFrom(pet, channel, { ...request, characterId: 'anchorage' })).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
@@ -274,12 +282,14 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
       const pauseRead = () => new Promise<ModelOutfitReadResult>(resolve => { finish = resolve; });
       load.mockImplementationOnce(pauseRead);
       const beforeOutfitChange = f.callFrom(pet, channel, request);
+      await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
       f.snapshot(wardrobeSnapshot(2, 'island-00'));
       finish(model);
       await expect(beforeOutfitChange).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
 
       load.mockImplementationOnce(pauseRead);
       const beforeReload = f.callFrom(pet, channel, { ...request, outfitId: 'island-00' });
+      await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
       pet.reload();
       finish(model);
       await expect(beforeReload).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
@@ -287,6 +297,81 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
       load.mockReset();
       if (original) Object.defineProperty(process, 'resourcesPath', original);
       else Reflect.deleteProperty(process, 'resourcesPath');
+      await rm(resourcesPath, { recursive: true, force: true });
+    }
+  });
+
+  it('requires a live control center confirmation, broadcasts removal and serves the replacement model', async () => {
+    const resourcesPath = await mkdtemp(join(tmpdir(), 'mock-pet-delete-'));
+    const previous = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const selected = { characterId: 'jinxi', outfitId: 'wuwa-10011' };
+    const replacement = { ...selected, outfitId: 'wuwa-20011' };
+    const removing = DESKTOP_IPC.modelLibraryDelete;
+    electronMock.trash.mockReset().mockImplementation((path: string) => rename(path, join(resourcesPath, 'recycled.glb')));
+    const load = vi.mocked(readLibraryModel);
+    try {
+      for (const outfit of [selected, replacement]) {
+        const directory = join(resourcesPath, 'model-library', outfit.characterId, outfit.outfitId);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, 'model.glb'), 'local');
+      }
+      f.snapshot({ ...snapshot(), revision: 1,
+        pets: snapshot().pets.map(pet => pet.petId === 'pet-a' ? { ...pet, ...selected } : pet) });
+      const desktopPet = electronMock.windows.at(-1);
+      f.cc.focus();
+      await expect(f.callFrom(desktopPet, removing, selected)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      electronMock.prompt.mockResolvedValueOnce({ response: 0 });
+      await expect(f.call(removing, selected)).resolves.toEqual({ ok: false, code: 'CANCELLED' });
+      expect(electronMock.trash).not.toHaveBeenCalled();
+      const result = await f.call(removing, selected);
+      expect(result).toMatchObject({ ok: true, state: { revision: 1, missing: expect.arrayContaining([selected]) } });
+      expect(electronMock.trash).toHaveBeenCalledOnce();
+      expect(desktopPet.webContents.sent).toContainEqual({ channel: DESKTOP_IPC.modelLibraryChanged, value: result.state });
+      await expect(f.callFrom(desktopPet, DESKTOP_IPC.modelOutfitRead, selected)).resolves.toEqual({ ok: false, code: 'FORBIDDEN' });
+      const bytes = { ok: true, data: new Uint8Array([1, 2, 3]).buffer } as const;
+      load.mockResolvedValueOnce(bytes);
+      await expect(f.callFrom(desktopPet, DESKTOP_IPC.modelOutfitRead, replacement)).resolves.toEqual(bytes);
+    } finally {
+      load.mockReset();
+      electronMock.trash.mockReset();
+      if (previous) Object.defineProperty(process, 'resourcesPath', previous);
+      else Reflect.deleteProperty(process, 'resourcesPath');
+      await rm(resourcesPath, { recursive: true, force: true });
+    }
+  });
+
+  it('skips a missing outfit when cycling and rejects explicitly choosing it', async () => {
+    const resourcesPath = await mkdtemp(join(tmpdir(), 'mock-pet-cycle-'));
+    const previous = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const wardrobe: AppSnapshot = { ...snapshot(), revision: 1,
+      pets: snapshot().pets.map(pet => pet.petId === 'pet-a' ? { ...pet, characterId: 'aegir', outfitId: 'island-00' } : pet) };
+    try {
+      for (const outfitId of ['island-00', 'island-02']) {
+        const directory = join(resourcesPath, 'model-library', 'aegir', outfitId);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, 'model.glb'), 'local');
+      }
+      f.snapshot(wardrobe);
+      const pet = electronMock.windows.at(-1);
+      expect(f.callFrom(pet, DESKTOP_IPC.petVisualReady, { characterId: 'aegir', generation: 1, result: 'READY' })).toEqual({ ok: true });
+      const invoke = (type: string, outfitId?: string) => ({ schemaVersion: 1, requestId: 'model-request',
+        method: 'command/dispatch', payload: { command: { commandId: 'outfit-command', issuedAt: 1,
+          expectedRevision: 1, type, payload: { petId: 'pet-a', ...(outfitId ? { outfitId } : {}) } } } });
+      await expect(f.call(DESKTOP_IPC.request, invoke('PET_SET_OUTFIT', 'island-01')))
+        .resolves.toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+      expect(f.service.request).not.toHaveBeenCalled();
+      f.service.request.mockImplementationOnce(async request =>
+        ({ schemaVersion: 1, ok: true, requestId: request.requestId, snapshot: wardrobe }));
+      await expect(f.callFrom(pet, DESKTOP_IPC.request, invoke('PET_CYCLE_OUTFIT'))).resolves.toMatchObject({ ok: true });
+      expect(f.service.request).toHaveBeenCalledWith(expect.objectContaining({
+        payload: { command: expect.objectContaining({ type: 'PET_SET_OUTFIT', payload: { petId: 'pet-a', outfitId: 'island-02' } }) },
+      }));
+    } finally {
+      if (previous) Object.defineProperty(process, 'resourcesPath', previous);
+      else Reflect.deleteProperty(process, 'resourcesPath');
+      await rm(resourcesPath, { recursive: true, force: true });
     }
   });
 

@@ -49,6 +49,9 @@ function testBridge() {
   const listTravelReports = vi.fn<ControlCenterBridge['listTravelReports']>();
   const listEvents = vi.fn<ControlCenterBridge['listEvents']>();
   const bridge: ControlCenterBridge = {
+    getModelLibraryState: vi.fn<ControlCenterBridge['getModelLibraryState']>(),
+    subscribeModelLibraryChanged: vi.fn<ControlCenterBridge['subscribeModelLibraryChanged']>(),
+    deleteModelOutfit: vi.fn<ControlCenterBridge['deleteModelOutfit']>(),
     listCharacterPacks: vi.fn<ControlCenterBridge['listCharacterPacks']>(),
     importCharacterPack: vi.fn<ControlCenterBridge['importCharacterPack']>(),
     activateCharacterPack: vi.fn<ControlCenterBridge['activateCharacterPack']>(),

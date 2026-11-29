@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 import App from './App.vue';
 import { router } from './router';
 import { useAppStore } from '../shared/store';
+import { connectModelLibrary } from '../asset-packs/model-outfit-portraits';
 import './styles.css';
 
 const app = createApp(App);
@@ -11,6 +12,7 @@ app.use(pinia);
 app.use(router);
 const store = useAppStore(pinia);
 const bridge = window.petDesktop;
+const stopModels = connectModelLibrary(bridge);
 store.connect(bridge?.role === 'control-center' ? bridge : undefined);
 const stopTravelRequests = bridge?.role === 'control-center' ? bridge.subscribeTravelMapRequested(async petId => {
   await router.isReady();
@@ -19,4 +21,4 @@ const stopTravelRequests = bridge?.role === 'control-center' ? bridge.subscribeT
   else await router.push(target);
 }) : undefined;
 app.mount('#app');
-window.addEventListener('pagehide', () => { stopTravelRequests?.(); store.disconnect(); }, { once: true });
+window.addEventListener('pagehide', () => { stopModels?.(); stopTravelRequests?.(); store.disconnect(); }, { once: true });

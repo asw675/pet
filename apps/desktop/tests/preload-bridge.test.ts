@@ -102,7 +102,7 @@ describe('role-specific preload bridges', () => {
     const ipc = new FakeIpc();
     const commonKeys = [
       'role', 'getSnapshot', 'dispatch', 'subscribeSnapshot', 'getServiceStatus',
-      'subscribeServiceStatus', 'openControlCenter',
+      'subscribeServiceStatus', 'openControlCenter', 'getModelLibraryState', 'subscribeModelLibraryChanged',
     ];
     const pet = createPetBridge(ipc);
     const center = createControlCenterBridge(ipc);
@@ -111,7 +111,7 @@ describe('role-specific preload bridges', () => {
     expect(Object.keys(center).sort()).toEqual([...commonKeys, 'listGallery', 'listCharacters', 'listInventory', 'listActiveTravel', 'listTravelCatalog', 'previewTravel', 'listTravelReports', 'listEvents',
       'getHostSettings','setHostShortcutEnabled','getHostShortcutBindings','saveHostShortcutBindings','setLoginStart','getHostPreferences','saveHostPreferences','exportBackup','exportDiagnostics','restoreBackup','getRestoreBackupStatus','getPeriodicBackupStatus',
       'aiRequest','subscribeChatEvents','saveProviderCredential','revokeProviderCredential','voiceRequest','voiceSettingsRequest','workspaceRequest','authorizeMicrophone','requestMic','revokeMic','cancelVoiceChat','publishMouth','subscribeSuspend',
-      'proactiveRequest','subscribeProactiveNotices','listCharacterPacks','importCharacterPack','activateCharacterPack','subscribeTravelMapRequested'].sort());
+      'proactiveRequest','subscribeProactiveNotices','listCharacterPacks','importCharacterPack','activateCharacterPack','subscribeTravelMapRequested','deleteModelOutfit'].sort());
     expect('reportVisualReady' in center).toBe(false);
     expect('readModelOutfit' in center).toBe(false);
     expect('listGallery' in pet).toBe(false);

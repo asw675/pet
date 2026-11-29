@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import islandPortrait from '../asset-packs/builtin/aegir-island/assets/portrait.png?url';
 import dormPortrait from '../asset-packs/builtin/aegir-dorm/assets/portrait.png?url';
-import { loadModelPortrait } from '../asset-packs/model-outfit-portraits';
+import { loadModelPortrait, modelOutfit } from '../asset-packs/model-outfit-portraits';
 
 const props = withDefaults(defineProps<{
   characterId: string;
@@ -18,11 +18,11 @@ const portraits = new Map([
 ]);
 const imported = ref<string>();
 const portrait = computed(() => imported.value ?? portraits.get(props.characterId));
-watch([() => props.characterId, () => props.outfitId], ([characterId, outfitId], _, invalidate) => {
+watch([() => props.characterId, () => modelOutfit(props.characterId, props.outfitId)?.outfitId], ([characterId], _, invalidate) => {
   let live = true;
   invalidate(() => { live = false; });
   imported.value = undefined;
-  void loadModelPortrait(characterId, outfitId).then(src => {
+  void loadModelPortrait(characterId, props.outfitId).then(src => {
     if (live) imported.value = src;
   }, () => {});
 }, { immediate: true });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Activity } from '@pet-desktop/contracts';
 import { loadBuiltinPack } from '../asset-packs/builtin-registry';
 import { loadInstalledPack } from '../asset-packs/installed-pack';
@@ -31,6 +31,7 @@ const emit = defineEmits<{
 const surface = ref<HTMLDivElement | null>(null);
 const hasFrame = ref(false);
 const loadState = ref<'loading' | 'ready' | 'failed'>('loading');
+const modelRemoved = computed(() => !!modelCharacter(props.characterId) && !modelOutfit(props.characterId, props.outfitId));
 const loadedOutfitId = ref<string>();
 const outfitFeedback = ref<ReturnType<typeof outfitFeedbackFor>>(null);
 let outfitLoad: { characterId: string; outfitId: string; label: string; reason: OutfitLoadReason } | undefined;
@@ -244,8 +245,9 @@ function setVoiceMouth(sample: MouthSample | null): void {
 defineExpose({ outfitFeedback, retryOutfit, hitTestClient, playSemantic, setVoiceMouth, playSourceMotion, sourceMotions,
   sourceMotionEnabled, selectedSourceMotion, modelParts, hiddenParts, setHiddenParts });
 
-watch([() => props.characterId, () => props.outfitId], ([characterId, outfitId], [previousCharacter, previousOutfit]) => {
-  const changed = characterId === previousCharacter && modelOutfit(characterId, outfitId)?.outfitId !== modelOutfit(characterId, previousOutfit)?.outfitId;
+watch([() => props.characterId, () => modelOutfit(props.characterId, props.outfitId)?.outfitId],
+  ([characterId, outfitId], [previousCharacter, previousOutfit]) => {
+  const changed = characterId === previousCharacter && outfitId !== previousOutfit;
   void replacePack(changed ? 'change' : 'initial');
 });
 watch([() => props.activity, () => props.dragging], ([activity, dragging], [previous]) => {
@@ -337,7 +339,7 @@ onBeforeUnmount(() => {
     <div v-if="!hasFrame" class="initial-fallback" aria-hidden="true">
       <PetPortrait :character-id="characterId" :outfit-id="outfitId" :sleeping="activity === 'REST' || activity === 'SLEEP'" :paused="paused" />
     </div>
-    <small v-if="loadState === 'failed' && !outfitFeedback" class="resource-notice" role="status">角色素材暂不可用</small>
+    <small v-if="loadState === 'failed' && !outfitFeedback" class="resource-notice" role="status">{{ modelRemoved ? '该角色没有可用的本地模型' : '角色素材暂不可用' }}</small>
   </div>
 </template>
 

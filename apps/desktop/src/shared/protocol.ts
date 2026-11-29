@@ -4,7 +4,7 @@ import type { ActiveTravelIpcResult, AppBridge, AppSnapshot, CharactersIpcResult
   TravelCatalogIpcResult, TravelPreviewIpcResult, TravelReportsIpcResult, EventsIpcResult } from '@pet-desktop/contracts';
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import type { CharacterPackChanged, CharacterPackResult } from './character-pack-ipc';
-import type { ModelOutfitReadResult } from './model-outfit-ipc';
+import type { ModelLibraryDeleteResult, ModelLibraryState, ModelOutfitReadResult, ModelOutfitRequest } from './model-outfit-ipc';
 import type { DiagnosticsExportResult } from './diagnostics-ipc';
 import type { TripPreparationPayload, TravelReportsQuery } from '@pet-desktop/contracts/travel';
 import { featureInputSchema, featureOutputSchema } from './feature-protocol';
@@ -23,6 +23,9 @@ export const DESKTOP_IPC = Object.freeze({
   characterPackRequest: 'pet-desktop:character-pack-request:v1',
   characterPackChanged: 'pet-desktop:character-pack-changed:v1',
   modelOutfitRead: 'pet-desktop:model-outfit-read:v1',
+  modelLibraryState: 'pet-desktop:model-library-state:v1',
+  modelLibraryChanged: 'pet-desktop:model-library-changed:v1',
+  modelLibraryDelete: 'pet-desktop:model-library-delete:v1',
   hostRequest: 'pet-desktop:host-settings:v1',
   hostRenderPreferences: 'pet-desktop:host-render-preferences:v1',
   request: 'pet-desktop:request:v1',
@@ -79,6 +82,8 @@ export interface DesktopBridgeBase extends AppBridge {
   getServiceStatus(): Promise<ServiceStatus>;
   subscribeServiceStatus(listener: (status: ServiceStatus) => void): () => void;
   openControlCenter(): Promise<HostActionResult>;
+  getModelLibraryState(): Promise<ModelLibraryState | null>;
+  subscribeModelLibraryChanged(listener: (state: ModelLibraryState) => void): () => void;
 }
 
 export interface PetDesktopBridge extends DesktopBridgeBase {
@@ -99,6 +104,7 @@ export interface ControlCenterBridge extends DesktopBridgeBase {
   readonly role: 'control-center';
   subscribeTravelMapRequested(listener: (petId: string) => void): () => void;
   listCharacterPacks(): Promise<CharacterPackResult>;
+  deleteModelOutfit(outfit: ModelOutfitRequest): Promise<ModelLibraryDeleteResult>;
   importCharacterPack(): Promise<CharacterPackResult>;
   activateCharacterPack(change: CharacterPackChanged): Promise<CharacterPackResult>;
   getHostSettings(): Promise<HostSettingsResult>;

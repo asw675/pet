@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readLibraryModel } from '../src/main/model-library';
 import { createPetBridge } from '../src/preload/bridge';
 import { loadModelOutfitPack } from '../src/renderer/asset-packs/model-outfit-pack';
+import { createGltfActions } from '../src/renderer/rendering/gltf-actions';
 import { loadSourceMotions } from '../src/renderer/rendering/source-motions';
 import { modelOutfitByteLimit, modelOutfitReadResultSchema, modelOutfitRequestSchema } from '../src/shared/model-outfit-ipc';
 import { DESKTOP_IPC, type PetDesktopBridge } from '../src/shared/protocol';
@@ -47,6 +48,10 @@ describe('model library outfit pack', () => {
     const portraits = new Set<string>();
     for (const [outfitId, modelHash] of Object.entries(expectedModels)) {
       const pack = await loadModelOutfitPack(bridge, 'jinxi', outfitId, new AbortController().signal);
+      const { menuMotions } = createGltfActions(pack.manifest.actions, 'model');
+      expect(menuMotions.map(motion => motion.id)).toEqual([
+        'gesture.wave', 'gesture.nod', 'gesture.look-around', 'gesture.bow', 'gesture.walk', 'gesture.wake',
+      ]);
       expect(pack.manifest.characterId).toBe('jinxi');
       expect(pack.variants.map(variant => variant.renderer)).toEqual(['gltf', 'static']);
       expect(pack.manifest.files.find(file => file.path === 'assets/model.glb')?.sha256).toBe(modelHash);

@@ -32,6 +32,7 @@ const bones = {
   head: 'Head', neck: 'Neck', spine: 'Spine1',
   leftShoulder: 'L UpperArm', rightShoulder: 'R UpperArm',
   leftElbow: 'L Forearm', rightElbow: 'R Forearm',
+  rightHand: 'R Hand',
   leftThigh: 'L Thigh', rightThigh: 'R Thigh',
   leftCalf: 'L Calf', rightCalf: 'R Calf',
 } as const;
@@ -48,7 +49,7 @@ function armDrop(shoulder: Object3D | undefined, elbow: Object3D | undefined): n
 }
 
 /** Uses named rig joints when available, with avatar-wide motion for unrigged exports. */
-export function prepareGltfAvatar(model: Group): GltfAvatar {
+export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): GltfAvatar {
   const avatar = new Group();
   const pivot = new Group();
   const oriented = new Group();
@@ -86,13 +87,26 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
   avatar.updateMatrixWorld(true);
   const leftDrop = armDrop(node(bones.leftShoulder), node(bones.leftElbow));
   const rightDrop = armDrop(node(bones.rightShoulder), node(bones.rightElbow));
+  function restJoint(object: Object3D): RestJoint {
+    const parentRotation = object.parent?.getWorldQuaternion(new Quaternion()) ?? new Quaternion();
+    return { node: object, rotation: object.quaternion.clone(),
+      parentRotation, inverseParentRotation: parentRotation.clone().invert() };
+  }
   const joints = Object.fromEntries(Object.entries(bones).map(([name, label]) => {
     const object = node(label);
-    if (!object) return [name, undefined];
-    const parentRotation = object.parent?.getWorldQuaternion(new Quaternion()) ?? new Quaternion();
-    return [name, { node: object, rotation: object.quaternion.clone(),
-      parentRotation, inverseParentRotation: parentRotation.clone().invert() } satisfies RestJoint];
+    return [name, object && restJoint(object)];
   })) as Record<keyof typeof bones, RestJoint | undefined>;
+  // Only turn the attachment at the top of each chain. Its children and the
+  // skinned vertices follow naturally without accumulating rotations down the strand.
+  const looseJoints: { joint: RestJoint; amplitude: number; phase: number }[] = [];
+  if (idleDetails) {
+    for (const object of nodes.values()) {
+      const match = /^Bone_(Hair|Skirt)\d+_[LMR]$/u.exec(object.name);
+      if (!match || object.parent?.name.startsWith('Bone_' + match[1])) continue;
+      const side = object.name.endsWith('_R') ? 1 : object.name.endsWith('_L') ? -1 : 0;
+      looseJoints.push({ joint: restJoint(object), amplitude: match[1] === 'Hair' ? 0.050 : 0.027, phase: side * 0.43 });
+    }
+  }
   const rotation = new Quaternion(), angles = new Euler(0, 0, 0, 'YXZ');
   function turn(joint: RestJoint | undefined, pitch: number, yaw: number, roll: number): void {
     if (!joint) return;
@@ -120,7 +134,7 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
     }
   }
 
-  let walking = 0, dragging = 0, sleeping = 0, cheerful = 0;
+  let walking = 0, dragging = 0, sleeping = 0, cheerful = 0, idleInterest = 0;
   let height = 0;
   function animate(frame: GltfAnimationFrame): void {
     const { seconds, base, still, action } = frame;
@@ -133,11 +147,22 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
     const lively = still ? 0 : 1 - sleeping * 0.75;
     const lookX = frame.lookX * lively, lookY = frame.lookY * lively;
     const breathe = Math.sin(t * 2.3) * lively;
+    const freeToLook = idleDetails && !still && base === 'idle' && !action;
+    idleInterest += ((freeToLook ? 1 - Math.max(Math.abs(lookX), Math.abs(lookY)) : 0) - idleInterest) * blend;
+    const idleGlance = idleInterest * (0.15 * Math.sin(t * 0.85) + 0.07 * Math.sin(t * 1.43));
     const stride = Math.sin(t * 10.5) * walking;
     const tap = action && !still ? Math.sin(Math.PI * action.progress) : 0;
     const headTap = action?.name === 'tap.head' ? tap : 0;
     const bodyTap = action?.name === 'tap.body' ? tap : 0;
     const stretch = action?.name === 'wake' ? tap : 0;
+    const progress = still ? 0 : Math.max(0, Math.min(1, action?.progress ?? 0));
+    const reach = Math.min(1, progress / 0.24, (1 - progress) / 0.26);
+    const hold = reach * reach * (3 - 2 * reach);
+    const wave = action?.name === 'wave' ? hold : 0;
+    const flick = wave * Math.sin(progress * Math.PI * 6);
+    const bow = action?.name === 'bow' ? hold : 0;
+    const nod = action?.name === 'nod' ? 0.5 - 0.5 * Math.cos(progress * Math.PI * 4) : 0;
+    const scan = action?.name === 'look-around' ? Math.sin(progress * Math.PI * 2) * hold : 0;
     const hop = cheerful * (0.5 + 0.5 * Math.sin(t * 8)) * lively;
     const bite = base === 'eat' ? (0.5 + 0.5 * Math.sin(t * 15)) * lively : 0;
 
@@ -146,21 +171,28 @@ export function prepareGltfAvatar(model: Group): GltfAvatar {
     pivot.rotation.set(-0.09 * dragging + 0.07 * sleeping + (wholeBodyLook ? -0.05 * lookY : 0),
       0.42 * walking + 0.13 * bodyTap + (wholeBodyLook ? 0.11 * lookX : 0),
       -0.09 * sleeping + 0.16 * dragging + 0.065 * stride + 0.022 * breathe - (!joints.head ? 0.07 * headTap : 0));
-    turn(joints.spine, -0.022 * breathe + 0.08 * sleeping - 0.085 * bodyTap - 0.15 * stretch, -0.09 * stride + 0.065 * lookX,
+    turn(joints.spine, -0.022 * breathe + 0.08 * sleeping - 0.085 * bodyTap - 0.15 * stretch + 0.80 * bow,
+      -0.09 * stride + 0.065 * lookX + 0.18 * scan + 0.25 * idleGlance,
       0.028 * breathe + 0.10 * dragging);
-    turn(joints.neck, -0.048 * lookY + 0.075 * sleeping, 0.09 * lookX, -0.07 * headTap);
-    turn(joints.head, -0.15 * lookY + 0.16 * headTap + 0.14 * sleeping + 0.11 * bite - 0.18 * stretch,
-      0.35 * lookX + 0.065 * breathe, -0.19 * headTap + 0.05 * breathe - 0.11 * sleeping);
+    turn(joints.neck, -0.048 * lookY + 0.075 * sleeping + 0.09 * nod, 0.09 * lookX + 0.11 * scan, -0.07 * headTap);
+    turn(joints.head, -0.15 * lookY + 0.16 * headTap + 0.14 * sleeping + 0.11 * bite - 0.18 * stretch + 0.18 * bow + 0.36 * nod,
+      0.35 * lookX + 0.065 * breathe + idleGlance + 0.46 * scan, -0.19 * headTap + 0.05 * breathe - 0.11 * sleeping + 0.11 * wave);
     turn(joints.leftShoulder, -0.30 * stride - 0.17 * bodyTap, 0.035 * dragging,
       -leftDrop + 0.13 * dragging + 0.27 * bodyTap - 0.025 * breathe + 0.47 * stretch);
-    turn(joints.rightShoulder, 0.30 * stride - 0.15 * bodyTap, -0.035 * dragging,
-      rightDrop - 0.13 * dragging - 0.22 * bodyTap - 0.025 * breathe - 0.47 * stretch);
+    turn(joints.rightShoulder, 0.30 * stride - 0.15 * bodyTap - 0.19 * wave, -0.035 * dragging + 0.15 * wave,
+      rightDrop - 0.13 * dragging - 0.22 * bodyTap - 0.025 * breathe - 0.47 * stretch - 0.98 * wave);
     turn(joints.leftElbow, -0.095 - 0.28 * bodyTap - 0.13 * Math.max(0, stride), 0, 0);
-    turn(joints.rightElbow, -0.095 - 0.26 * bodyTap + 0.13 * Math.min(0, stride), 0, 0);
+    turn(joints.rightElbow, -0.095 - 0.26 * bodyTap + 0.13 * Math.min(0, stride), 0, -1.78 * wave + 0.21 * flick);
+    turn(joints.rightHand, -0.11 * wave, 0.33 * wave, -0.08 * wave + 0.44 * flick);
     turn(joints.leftThigh, 0.39 * stride - 0.11 * dragging, 0, 0.055 * dragging);
     turn(joints.rightThigh, -0.39 * stride - 0.07 * dragging, 0, -0.055 * dragging);
     turn(joints.leftCalf, 0.58 * Math.max(0, -stride) + 0.13 * dragging + 0.08 * sleeping, 0, 0);
     turn(joints.rightCalf, 0.58 * Math.max(0, stride) + 0.20 * dragging + 0.08 * sleeping, 0, 0);
+
+    for (const { joint, amplitude, phase } of looseJoints) {
+      const sway = Math.sin(t * 1.70 + phase) + 0.35 * Math.sin(t * 2.61 - phase);
+      turn(joint, amplitude * Math.sin(t * 1.32 + phase) * lively, 0, amplitude * sway * lively);
+    }
 
     const blinkCycle = still ? 0 : Math.max(0, 1 - Math.abs(t % 4.1 - 3.78) / 0.105);
     weight(closedEyes, Math.max(blinkCycle, sleeping, 0.75 * headTap));

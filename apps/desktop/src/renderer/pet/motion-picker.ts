@@ -1,6 +1,6 @@
 import type { SourceMotionOption } from '../rendering/adaptive-renderer-host';
 
-export type MotionCategory = 'body' | 'face';
+export type MotionCategory = 'body' | 'face' | 'borrowed';
 type MenuMotion = SourceMotionOption & { label: string };
 type MotionGroups = Record<MotionCategory, MenuMotion[]>;
 
@@ -42,6 +42,7 @@ function motionLabel(name: string): string | undefined {
 }
 
 function optionLabel(motion: SourceMotionOption, category: MotionCategory): string {
+  if (motion.label) return motion.label;
   const label = motionLabel(motion.name);
   const clipLabel = motion.clipName && motionLabel(motion.clipName);
   if (!label) return clipLabel || (category === 'face' ? '表情' : '动作');
@@ -50,9 +51,9 @@ function optionLabel(motion: SourceMotionOption, category: MotionCategory): stri
 }
 
 export function groupMenuMotions(motions: readonly SourceMotionOption[]): MotionGroups {
-  const groups: MotionGroups = { body: [], face: [] };
+  const groups: MotionGroups = { body: [], face: [], borrowed: [] };
   for (const motion of motions) {
-    const category = motion.name.startsWith('face_') ? 'face' : 'body';
+    const category = motion.borrowedFrom ? 'borrowed' : motion.name.startsWith('face_') ? 'face' : 'body';
     groups[category].push({ ...motion, label: optionLabel(motion, category) });
   }
   for (const group of Object.values(groups)) {
@@ -70,8 +71,9 @@ export function groupMenuMotions(motions: readonly SourceMotionOption[]): Motion
 }
 
 export function categoryOnOpen(groups: MotionGroups, selectedId: string | undefined, previous: MotionCategory): MotionCategory {
-  if (selectedId && groups.face.some(option => option.id === selectedId)) return 'face';
-  if (selectedId && groups.body.some(option => option.id === selectedId)) return 'body';
+  const categories = ['body', 'face', 'borrowed'] as const;
+  const last = selectedId && categories.find(category => groups[category].some(option => option.id === selectedId));
+  if (last) return last;
   if (groups[previous].length) return previous;
-  return previous === 'body' ? 'face' : 'body';
+  return categories.find(category => groups[category].length) ?? 'body';
 }

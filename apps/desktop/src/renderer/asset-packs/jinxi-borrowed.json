@@ -1,0 +1,18 @@
+[
+  {
+    "characterId": "aegir", "outfitId": "dorm-noshoes", "displayName": "埃吉尔",
+    "motions": [
+      { "id": "shake", "clip": "shake_01", "label": "摇头" },
+      { "id": "think", "clip": "think_01", "label": "思考" },
+      { "id": "shy", "clip": "shy_01", "label": "害羞" }
+    ]
+  },
+  {
+    "characterId": "new-jersey", "outfitId": "dorm-noshoes", "displayName": "新泽西",
+    "motions": [{ "id": "hello", "clip": "hello_01", "label": "问候" }]
+  },
+  {
+    "characterId": "sirius", "outfitId": "dorm-noshoes", "displayName": "天狼星",
+    "motions": [{ "id": "surprise", "clip": "shuohua_jingya_1", "label": "惊讶地交谈" }]
+  }
+]

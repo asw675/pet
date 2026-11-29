@@ -51,10 +51,24 @@ const canIncreaseScale = computed(() => canChangeScale.value && scalePercent.val
 const minScale = hostScalePercents[0];
 const proactiveBubble = ref<string | null>(null);
 const sourceMotions = computed(() => petCanvas.value?.sourceMotions ?? []);
+const hasDesktopGestures = computed(() => sourceMotions.value.some(motion => motion.id.startsWith('gesture.')));
+const motionGroups = computed(() => groupMenuMotions(sourceMotions.value));
+const motionTabs = computed(() => {
+  const tabs: { id: MotionCategory; label: string }[] = [
+    { id: 'body', label: hasDesktopGestures.value ? '桌宠动作' : '动作' },
+    { id: 'face', label: '表情' }, { id: 'borrowed', label: '借用动作' },
+  ];
+  return tabs.filter(tab => motionGroups.value[tab.id].length);
+});
+const motionButtonTitle = computed(() => {
+  if (petCanvas.value?.sourceMotionEnabled === false) return '应用或系统已开启「减少动态效果」，动作播放已停用';
+  if (motionPickerOpen.value) return '收起动作列表';
+  if (motionGroups.value.borrowed.length) return '选择桌宠动作或借用动作';
+  return hasDesktopGestures.value ? '选择桌宠动作' : '选择当前服装的原版动作或表情';
+});
 const canPickMotion = computed(() => canAct.value && canHit.value && !dragging.value && !resizing.value
   && !changingScale.value && petCanvas.value?.sourceMotionEnabled === true && sourceMotions.value.length > 0);
 const motionCategory = ref<MotionCategory>('body');
-const motionGroups = computed(() => groupMenuMotions(sourceMotions.value));
 const lastMotionId = computed(() => petCanvas.value?.selectedSourceMotion);
 const visibleMotions = computed(() => motionGroups.value[motionCategory.value]);
 watch([() => pet.value?.characterId, () => pet.value?.outfitId], () => {
@@ -575,14 +589,13 @@ function onModelTouch(region: string): void {
         </div>
         <section v-if="motionPickerOpen" id="pet-motion-list" ref="motionPicker" class="motion-picker"
           aria-label="选择动作或表情" data-hit data-menu-hit>
-          <div v-if="motionGroups.body.length && motionGroups.face.length" class="motion-filters" role="group" aria-label="动作分类">
-            <button type="button" :aria-pressed="motionCategory === 'body'" @click="chooseMotionCategory('body')">动作</button>
-            <button type="button" :aria-pressed="motionCategory === 'face'" @click="chooseMotionCategory('face')">表情</button>
+          <div v-if="motionTabs.length > 1" class="motion-filters" role="group" aria-label="动作分类">
+            <button v-for="tab in motionTabs" :key="tab.id" type="button" :aria-pressed="motionCategory === tab.id" @click="chooseMotionCategory(tab.id)">{{ tab.label }}</button>
           </div>
           <div class="motion-options">
             <button v-for="motion in visibleMotions" :key="motion.id" type="button" :data-source-motion-option="motion.id"
-              :aria-current="motion.id === lastMotionId ? 'true' : undefined" :title="motion.name" @click="pickSourceMotion(motion.id)">
-              <span>{{ motion.label }}</span><small v-if="motion.id === lastMotionId">上次</small>
+              :aria-current="motion.id === lastMotionId ? 'true' : undefined" :title="motion.borrowedFrom ? motion.borrowedFrom + ' · ' + motion.name : motion.label && hasDesktopGestures ? '桌宠动作 · ' + motion.label : motion.name" @click="pickSourceMotion(motion.id)">
+              <span>{{ motion.label }}</span><small v-if="motion.borrowedFrom">{{ motion.borrowedFrom }}</small><small v-if="motion.id === lastMotionId">上次</small>
             </button>
           </div>
         </section>
@@ -606,7 +619,7 @@ function onModelTouch(region: string): void {
             title="切换到当前角色的下一套服装" @click="cycleOutfit">换装</button>
           <button v-if="sourceMotions.length" ref="motionTrigger" type="button" data-hit data-menu-hit data-pet-motion
             :disabled="!canPickMotion" :aria-expanded="motionPickerOpen" aria-controls="pet-motion-list"
-            :title="motionPickerOpen ? '收起动作列表' : '选择当前服装的原版动作或表情'" @click="toggleMotionPicker">{{ motionPickerOpen ? '收起' : '动作' }}</button>
+            :title="motionButtonTitle" @click="toggleMotionPicker">{{ motionPickerOpen ? '收起' : '动作' }}</button>
         </div>
       </div>
     </template>

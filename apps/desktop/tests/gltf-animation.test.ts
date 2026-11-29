@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadGltfAsset } from '../src/renderer/rendering/gltf-asset';
 import { prepareGltfAvatar } from '../src/renderer/rendering/gltf-animation';
@@ -12,6 +13,19 @@ async function modelBytes(id: string): Promise<ArrayBuffer> {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+function mockPngDecoder() {
+  const bitmaps = new Set<{ width: number; height: number; close(): void }>();
+  vi.stubGlobal('self', globalThis);
+  vi.stubGlobal('createImageBitmap', async (blob: Blob, options?: ImageBitmapOptions) => {
+    const header = new DataView(await blob.arrayBuffer());
+    const bitmap = { width: options?.resizeWidth ?? header.getUint32(16), height: options?.resizeHeight ?? header.getUint32(20),
+      close() { bitmaps.delete(bitmap); } };
+    bitmaps.add(bitmap);
+    return bitmap;
+  });
+  return bitmaps;
+}
 
 describe('embedded GLB avatar', () => {
   it('fits and animates an export with no humanoid rig', () => {
@@ -32,15 +46,7 @@ describe('embedded GLB avatar', () => {
     }
   });
   it.each([['aegir-island', 5], ['aegir-dorm', 6]] as const)('animates the supplied %s skeleton and face', async (id, imageCount) => {
-    const bitmaps = new Set<{ width: number; height: number; close(): void }>();
-    vi.stubGlobal('self', globalThis);
-    vi.stubGlobal('createImageBitmap', async (blob: Blob, options?: ImageBitmapOptions) => {
-      const header = new DataView(await blob.arrayBuffer());
-      const bitmap = { width: options?.resizeWidth ?? header.getUint32(16), height: options?.resizeHeight ?? header.getUint32(20),
-        close() { bitmaps.delete(bitmap); } };
-      bitmaps.add(bitmap);
-      return bitmap;
-    });
+    const bitmaps = mockPngDecoder();
     const asset = await loadGltfAsset(await modelBytes(id), new AbortController().signal);
     try {
       const rig = prepareGltfAvatar(asset.model);
@@ -84,6 +90,56 @@ describe('embedded GLB avatar', () => {
     }
     expect(bitmaps.size).toBe(0);
   });
+
+  const jinxiLibrary = new URL('../model-library/jinxi/', import.meta.url);
+  it.skipIf(!existsSync(jinxiLibrary)).each(['wuwa-10011', 'wuwa-20011'])(
+    'animates distinct gestures, loose hair and cloth on the original Jinxi %s rig', async outfitId => {
+      mockPngDecoder();
+      const bytes = new Uint8Array(await readFile(new URL(outfitId + '/model.glb', jinxiLibrary)));
+      const asset = await loadGltfAsset(bytes.buffer, new AbortController().signal);
+      try {
+        const rig = prepareGltfAvatar(asset.model, { idleDetails: true });
+        const joint = (name: string) => asset.model.getObjectByName(name)!;
+        const position = (name: string) => joint(name).getWorldPosition(new Vector3());
+        const orientation = (name: string) => joint(name).getWorldQuaternion(new Quaternion());
+        const gesture = (name: string, progress: number) => rig.animate({ ...idle, base: name, action: { name, progress } });
+        const hand = 'Bip001RHand', head = 'Bip001Head', spine = 'Bip001Spine1', foot = 'Bip001LFoot';
+        const restHand = position(hand), restHead = position(head), restFoot = position(foot);
+        const restHeadRotation = orientation(head), restSpineRotation = orientation(spine);
+        const hair = joint('Bone_Hair001_L'), skirt = joint('Bone_Skirt001_L');
+        const restHair = hair.quaternion.clone(), restSkirt = skirt.quaternion.clone();
+
+        gesture('wave', 0.40);
+        const raisedHand = position(hand);
+        expect(raisedHand.y).toBeGreaterThan(restHead.y);
+        gesture('wave', 0.58);
+        expect(Math.abs(position(hand).x - raisedHand.x)).toBeGreaterThan(0.05);
+        expect(position(foot).distanceTo(restFoot)).toBeLessThan(0.001);
+        gesture('nod', 0.25);
+        expect(orientation(head).angleTo(restHeadRotation)).toBeGreaterThan(0.35);
+        expect(orientation(spine).angleTo(restSpineRotation)).toBeLessThan(0.001);
+        gesture('bow', 0.5);
+        expect(position(head).z - restHead.z).toBeGreaterThan(0.20);
+        expect(restHead.y - position(head).y).toBeGreaterThan(0.05);
+        gesture('look-around', 0.25);
+        const lookLeft = orientation(head);
+        gesture('look-around', 0.75);
+        expect(orientation(head).angleTo(lookLeft)).toBeGreaterThan(1);
+        gesture('wave', 1);
+        expect(position(hand).distanceTo(restHand)).toBeLessThan(0.001);
+
+        rig.animate({ ...idle, seconds: 1, dt: 1 });
+        expect(orientation(head).angleTo(restHeadRotation)).toBeGreaterThan(0.18);
+        expect(hair.quaternion.angleTo(restHair)).toBeGreaterThan(0.02);
+        expect(skirt.quaternion.angleTo(restSkirt)).toBeGreaterThan(0.01);
+        rig.animate({ ...idle, seconds: 1, dt: 1, still: true, action: { name: 'wave', progress: 0.5 } });
+        expect(position(hand).distanceTo(restHand)).toBeLessThan(0.001);
+        expect(hair.quaternion.angleTo(restHair)).toBeLessThan(0.001);
+        expect(skirt.quaternion.angleTo(restSkirt)).toBeLessThan(0.001);
+      } finally {
+        asset.dispose();
+      }
+    });
 
   it('cancels an unfinished decoder and closes every bitmap that arrives late', async () => {
     let begin!: () => void, finish!: () => void;

@@ -31,7 +31,7 @@ function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function readMotionData(read: () => Promise<string>): Promise<SourceMotionData> {
+export async function readMotionData(read: () => Promise<string>): Promise<SourceMotionData> {
   const url = await read();
   const bytes = decodeBase64(url.slice(url.indexOf(',') + 1));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));

@@ -1,11 +1,13 @@
 import { AmbientLight, DirectionalLight, OrthographicCamera, Scene, WebGLRenderer } from 'three';
 import type { ResolvedPack, ResolvedPackVariant } from '../../shared/resolve-character-pack';
-import { ActionController, type AnimationClip } from './action-controller';
+import type { ActionController } from './action-controller';
 import type { SourceMotionOption, VisualRenderer } from './adaptive-renderer-host';
 import type { ActionRequest, ActionResult, MouthSample, RenderPose, RenderProfile } from './contract';
 import { backingStoreSize, calculateModelGeometry, hitTestModel, modelToCss } from './geometry';
 import { prepareGltfAvatar, type GltfAvatar } from './gltf-animation';
 import { loadGltfAsset, type GltfAsset } from './gltf-asset';
+import { createGltfActions, motionLengths } from './gltf-actions';
+import { loadBorrowedMotions } from './borrowed-motions';
 import { loadSourceMotions, mapSourceFace, SourceMotionPlayer } from './source-motions';
 import type { PixiHealth } from './pixi-renderer';
 
@@ -16,33 +18,9 @@ interface Active {
   readonly model: GltfAvatar;
   readonly asset: GltfAsset;
   readonly actions: ActionController;
+  readonly menuMotions: readonly SourceMotionOption[];
   readonly source?: SourceMotionPlayer;
-}
-
-const motionLengths: Readonly<Record<string, number>> = {
-  idle: 4100, walk: 1200, drag: 1900, sleep: 3200, happy: 1200, celebrate: 1300,
-  talk: 1000, eat: 1000, wake: 1050, 'tap.head': 580, 'tap.body': 700,
-};
-const motionClips: Readonly<Record<string, AnimationClip>> = Object.fromEntries(
-  Object.entries(motionLengths).map(([key, durationMs]) => [key, { frames: [{ durationMs }] }]));
-
-function createActions(pack: ResolvedPack, variant: Variant, source?: SourceMotionPlayer): ActionController {
-  const actions: Record<string, string> = Object.create(null) as Record<string, string>;
-  for (const [semantic, variants] of Object.entries(pack.manifest.actions)) {
-    const clip = variants[variant.id];
-    if (clip && Object.hasOwn(motionClips, clip)) actions[semantic] = clip;
-  }
-  actions.idle ??= 'idle';
-  actions.wake ??= 'wake';
-  const clips = { ...motionClips };
-  if (source) {
-    for (const [key, motion] of source.motions) {
-      clips[key] = { frames: [{ durationMs: Math.ceil(motion.duration * 1000) }] };
-      actions[key] = key;
-    }
-    for (const key of Object.keys(actions)) actions[key] = source.motionFor(key) ?? actions[key]!;
-  }
-  return new ActionController(clips, actions);
+  readonly borrowed?: SourceMotionPlayer;
 }
 
 function hasVisiblePixels(gl: WebGL2RenderingContext, width: number, height: number): boolean {
@@ -96,13 +74,7 @@ export class GltfRenderer implements VisualRenderer {
   get activeVariant(): Variant | null { return this.active?.variant ?? null; }
   get hasDrawnFrame(): boolean { return this.frame; }
   get sourceMotions(): readonly SourceMotionOption[] {
-    const motions = this.active?.source?.motions;
-    return motions ? Array.from(motions, ([id, motion]) => {
-      const bodyClips = motion.faceOnly ? [] : motion.parts.flatMap(part => part.clips);
-      const mainClip = bodyClips.find(name => /[-_]loop$/iu.test(name)) ?? bodyClips[0];
-      const clipName = mainClip?.toLowerCase().replace(/[-_](start|loop|end)$/u, '');
-      return clipName && clipName !== motion.name ? { id, name: motion.name, clipName } : { id, name: motion.name };
-    }) : [];
+    return this.active?.menuMotions ?? [];
   }
 
   async init(canvas: HTMLCanvasElement, profile: RenderProfile): Promise<void> {
@@ -141,15 +113,20 @@ export class GltfRenderer implements VisualRenderer {
     let asset: GltfAsset | undefined;
     try {
       const sourceData = loadSourceMotions(pack).catch(() => undefined);
+      const borrowedData = loadBorrowedMotions(pack).catch(() => undefined);
       asset = await loadGltfAsset(bytes.buffer, load.signal);
-      const data = await sourceData;
+      const [data, borrowedLibrary] = await Promise.all([sourceData, borrowedData]);
       load.signal.throwIfAborted();
       if (this.pending !== load || this.destroyed || this.lost) throw new Error('GLB load was superseded');
-      const model = prepareGltfAvatar(asset.model);
+      const model = prepareGltfAvatar(asset.model, { idleDetails: pack.manifest.characterId === 'jinxi' });
       const source = data ? new SourceMotionPlayer(data.data, asset.sourceJoints, data.preferBunny, mapSourceFace(asset.model)) : undefined;
-      const actions = createActions(pack, variant, source);
+      const borrowed = borrowedLibrary
+        ? { player: new SourceMotionPlayer(borrowedLibrary.data, asset.sourceJoints, false), options: borrowedLibrary.options }
+        : undefined;
+      const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed);
       actions.setPaused(this.paused || this.profile.reducedMotion);
-      this.active = { pack, variant, model, asset, actions, ...(source ? { source } : {}) };
+      this.active = { pack, variant, model, asset, actions, menuMotions,
+        ...(source ? { source } : {}), ...(borrowed ? { borrowed: borrowed.player } : {}) };
       this.scene.add(model.avatar);
       this.time = 0;
       this.baseSince = 0;
@@ -299,16 +276,21 @@ export class GltfRenderer implements VisualRenderer {
     // current body action and its clock running while a face is selected.
     const faceAction = override && source?.motions.get(override.clipId)?.faceOnly ? override : undefined;
     const bodyAction = faceAction ? undefined : override;
-    const sourceKey = source?.motionFor(bodyAction?.semanticId ?? this.base);
+    const borrowedKey = bodyAction?.clipId.startsWith('borrowed.') ? 'source.' + bodyAction.clipId.slice('borrowed.'.length) : undefined;
+    const sourceKey = borrowedKey ? undefined : source?.motionFor(bodyAction?.semanticId ?? this.base);
     source?.restore();
+    active.borrowed?.restore();
     active.model.animate({ seconds: this.time, dt, lookX: this.look.x * geometry.facing, lookY: this.look.y,
       base: sourceKey ? 'idle' : bodyAction && !bodyAction.clipId.startsWith('tap.') ? bodyAction.clipId : this.base,
       still: this.profile.reducedMotion,
       mouth: !this.paused && this.mouth && this.time < this.mouthUntil ? this.mouth.open : 0,
-      ...(bodyAction && !sourceKey
+      ...(bodyAction && !sourceKey && !borrowedKey
         ? { action: { name: bodyAction.clipId, progress: bodyAction.elapsedInFrameMs / (motionLengths[bodyAction.clipId] ?? 1) } }
         : {}),
     });
+    if (!this.profile.reducedMotion && borrowedKey && bodyAction && active.borrowed) {
+      poseRequestedMotion(active.borrowed, borrowedKey, bodyAction.elapsedInFrameMs);
+    }
     if (!this.profile.reducedMotion && source) {
       if (sourceKey) {
         if (bodyAction) poseRequestedMotion(source, sourceKey, bodyAction.elapsedInFrameMs);

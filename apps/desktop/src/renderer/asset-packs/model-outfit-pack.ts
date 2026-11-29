@@ -6,6 +6,7 @@ import { decodeDataUrl } from './builtin-registry';
 import placeholderPortrait from './model-placeholder.png?inline';
 import { loadModelPortrait, modelCharacter, modelOutfit } from './model-outfit-portraits';
 import { associateSourceMotions } from '../rendering/source-motions';
+import { desktopGestures } from '../rendering/gltf-actions';
 import dormControllers from './model-motions/dorm-controllers.json';
 import islandControllers from './model-motions/island-controllers.json';
 
@@ -50,6 +51,8 @@ export async function loadModelOutfitPack(
       ? [{ id: 'head', rect: [.20, .14, .60, .34] }, { id: 'body', rect: [.08, .48, .84, .485] }]
       : [{ id: 'head', rect: [.34, .045, .32, .19] }, { id: 'body', rect: [.17, .235, .66, .73] }],
     actions: { ...Object.fromEntries(motions.map(motion => [motion, { model: motion }])),
+      ...(outfit.source === 'wuthering-waves'
+        ? Object.fromEntries(desktopGestures.map(({ id, name }) => [id, { model: name }])) : {}),
       idle: { model: 'idle', still: 'idle' } },
     cgIds: [],
     license: { owner: '原素材权利人', reference: '用户提供的本地 GLB' },

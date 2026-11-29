@@ -16,7 +16,7 @@ export class EmbeddedMotions {
     }
     const idle = [...this.clips].filter(([, clip]) =>
       /(?:^|_)idle(?:_(?:loop|[01]))?$/iu.test(clip.name)
-      && !/sleep|lying|sit|down|dead|injur|fight|aim/iu.test(clip.name));
+      && !/sleep|lying|sit|down|dead|injur|fight|aim|bedroom|barracksp/iu.test(clip.name));
     this.idle = (idle.find(([, clip]) => /^c_.+_idle$/iu.test(clip.name)) ?? idle[0])?.[0];
   }
 

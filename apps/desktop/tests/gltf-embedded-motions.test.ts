@@ -14,11 +14,12 @@ test('exposes and plays the selected original clip and restores the current desk
   const salute = new AnimationClip('c_Test_slg_Salute', 1, [
     new VectorKeyframeTrack('hand.position', [0, 1], [0, 0, 0, 0, 4, 0]),
   ]);
-  const embedded = new EmbeddedMotions(model, [idle, salute]);
+  const bedroom = new AnimationClip('c_TestDorm_Bedroom_01_Idle', 1, idle.tracks);
+  const embedded = new EmbeddedMotions(model, [bedroom, idle, salute]);
   const { actions, menuMotions } = createGltfActions({}, 'model', undefined, undefined, undefined, embedded);
-  expect(menuMotions.map(option => option.id)).toEqual(['gltf.0', 'gltf.1']);
-  expect(embedded.idle).toBe('gltf.0');
-  const finished = actions.play({ requestId: 'salute', semanticId: 'gltf.1', priority: 1, loop: false, blendMs: 0 });
+  expect(menuMotions.map(option => option.id)).toEqual(['gltf.0', 'gltf.1', 'gltf.2']);
+  expect(embedded.idle).toBe('gltf.1');
+  const finished = actions.play({ requestId: 'salute', semanticId: 'gltf.2', priority: 1, loop: false, blendMs: 0 });
   bone.position.y = 7;
   actions.tick(0.5);
   embedded.pose(actions.current!.clipId, actions.current!.elapsedInFrameMs / 1000);

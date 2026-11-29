@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import type { ModelLibraryDeleteResult, ModelOutfitRequest } from '../../../shared/model-outfit-ipc';
-import { libraryCharacters, libraryKey } from '../../../shared/model-library-selection';
+import { libraryCharacters, libraryKey, matchesModelOutfitSearch } from '../../../shared/model-library-selection';
 import { acceptModelLibraryState, modelOutfit, modelOutfits } from '../../asset-packs/model-outfit-portraits';
 import PetPortrait from '../../shared/PetPortrait.vue';
 import { useAppStore } from '../../shared/store';
@@ -25,11 +25,7 @@ const rows = computed(() => [...libraryCharacters.values()].flatMap(character =>
     ...outfit, characterId: character.characterId, displayName: character.displayName,
     key: libraryKey(character.characterId, outfit.outfitId),
   }))));
-const filtered = computed(() => {
-  const query = search.value.normalize('NFKC').trim().toLocaleLowerCase();
-  return rows.value.filter(row => [row.displayName, row.label, row.characterId]
-    .some(value => value.normalize('NFKC').toLocaleLowerCase().includes(query)));
-});
+const filtered = computed(() => rows.value.filter(row => matchesModelOutfitSearch(row, search.value)));
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)));
 const visible = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
 const selectedRows = computed(() => rows.value.filter(row => selected.value.has(row.key)));
@@ -88,7 +84,7 @@ async function remove(outfits: readonly (ModelOutfitRequest & { key: string; lab
       <span class="small muted">{{ rows.length }} 套</span>
     </header>
     <label class="resource-search">搜索模型
-      <input ref="searchInput" v-model="search" type="search" placeholder="角色名或服装名" />
+      <input ref="searchInput" v-model="search" type="search" placeholder="角色名、服装名或宿舍" />
     </label>
     <div v-if="rows.length" class="resource-selection">
       <label class="resource-check">

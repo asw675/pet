@@ -7,6 +7,16 @@ export function libraryKey(characterId: string, outfitId: string): string {
   return characterId + '/' + outfitId;
 }
 
+export function matchesModelOutfitSearch(outfit: {
+  displayName: string; characterId: string; label: string; outfitId: string;
+}, search: string): boolean {
+  const normalize = (value: string) => value.normalize('NFKC').toLocaleLowerCase();
+  const terms = normalize(search).trim().split(/\s+/u).filter(Boolean);
+  const fields = [outfit.displayName, outfit.characterId, outfit.label, outfit.outfitId].map(normalize);
+  if (outfit.label.includes('宿舍')) fields.push('dorm', 'bedroom');
+  return terms.every(term => fields.some(field => field.includes(term)));
+}
+
 export function missingModelKeys(missing: readonly ModelOutfitRequest[]): ReadonlySet<string> {
   return new Set(missing.map(model => libraryKey(model.characterId, model.outfitId)));
 }

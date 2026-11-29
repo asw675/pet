@@ -18,7 +18,26 @@ from PIL import Image
 
 
 SKIN = re.compile(r"_(?:s[li]g_|dorm_)?(?:nobag_)?skin$", re.I)
-DOLL = re.compile(r"^c_(\w+?)(?:SSR|SR|R)(\d{2})(\d{2})?$", re.I)
+DOLL = re.compile(r"^c_(\w+?)(?-i:SSR|SR|R)(\d{2})(\d{2})?$", re.I)
+DORM_CONTAINER = re.compile(r"^(?:c_)?([a-z][a-z0-9]*)Dorm$", re.I)
+HELENA_STATIC = re.compile(r"^c_Helena01_dorm_skin$", re.I)
+ACTOR_PART = re.compile(r"^c_(?P<actor>[A-Za-z][A-Za-z0-9]*?)(?:(?P<dorm>Dorm)|(?-i:SSR|SR|R)\d{2}(?P<outfit>\d{2})?)"
+                        r"_(?:slg_|dorm_)?(?P<part>.+?)_lod(?P<medium>m?)(?P<lod>\d+)(?P<suffix>.*)$", re.I)
+COMPONENTS = {
+    'head': re.compile(r"(?:^|_)(?:face|head)(?:\d|_|$)", re.I),
+    'hair': re.compile(r"(?:^|_)(?:hair|fringe)(?:\d|_|$)", re.I),
+    'torso': re.compile(r"(?:^|_)(?:body|boby|cloth|dress|costume)(?:\d|_|$)", re.I),
+}
+PEOPLE = {
+    'cf-darture-default', 'cf-losesextans', 'cf-sextans', 'helena', 'mayling',
+    'plds-chiloveig', 'plds-iris', 'plds-isomern', 'plds-nyto',
+}
+# Reviewed complete people whose meshes do not use the standard doll part names.
+PEOPLE_WITH_UNUSUAL_GEOMETRY = {
+    'aelg-cocoon', 'aelg-cocoonphase2', 'aelg-cordyceps', 'bolidao-strangedoll',
+    'fb-commander', 'fb-commanderelite', 'jf-surveyingteam', 'jle-needlegalaxy01',
+    'plds-ateraxis', 'plds-ateraxisfusion', 'xj-niter',
+}
 PART = re.compile(r"(?:^|_)(?:arm|head|tentacle|leg|weapon|axe|blade|cannon|flag|shield|"
                   r"plush|led|emitter|accessory|bag|bandaid|shadow|lollipop|suitcase|bracelet|boomerang)(?:_|$)", re.I)
 EXTRA_LOD = re.compile(r"_lod(?:m\d+|[1-9]\d*)(?:_|$)", re.I)
@@ -36,7 +55,70 @@ def slug(name):
     return re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
 
 
-def model_index(models, actions):
+def scene_nodes(document):
+    nodes = document['nodes']
+    visible = set()
+    pending = list(document['scenes'][document.get('scene', 0)]['nodes'])
+    while pending:
+        index = pending.pop()
+        if index not in visible:
+            visible.add(index)
+            pending.extend(nodes[index].get('children', []))
+    return visible
+
+
+def has_complete_body(names):
+    return all(any(pattern.search(name) for name in names) for pattern in COMPONENTS.values())
+
+
+def embedded_characters(document):
+    """Find complete costume meshes attached to the same original character rig."""
+    nodes = document['nodes']
+    parents = {child: i for i, node in enumerate(nodes) for child in node.get('children', [])}
+    actor_parts = defaultdict(list)
+    for index in scene_nodes(document):
+        node = nodes[index]
+        match = ACTOR_PART.fullmatch(node.get('name', ''))
+        if not match or 'skin' not in node or 'mesh' not in node:
+            continue
+        skin = document['skins'][node['skin']]
+        if not skin['joints']:
+            continue
+        root = skin['joints'][0]
+        while root in parents and nodes[root].get('name', '').lower() != 'root':
+            root = parents[root]
+        if nodes[root].get('name', '').lower() != 'root':
+            continue
+        actor = match['actor']
+        outfit = 'dorm' if match['dorm'] else 'outfit-' + match['outfit'] if match['outfit'] else 'default'
+        actor_parts[root, actor].append((outfit, index, match))
+    for (root, actor), parts in actor_parts.items():
+        for outfit in {outfit for outfit, _, _ in parts}:
+            options = defaultdict(list)
+            for source_outfit, index, match in parts:
+                name = match['part']
+                if PART.search('_' + name) and not COMPONENTS['head'].search(name):
+                    continue
+                shared_face = source_outfit == 'default' and (
+                    COMPONENTS['head'].search(name) or COMPONENTS['hair'].search(name))
+                if source_outfit != outfit and not shared_face:
+                    continue
+                slot = re.sub(r'_(?:fight|dorm)$', '', name.lower())
+                options[slot].append((int(source_outfit != outfit), int(match['lod']), bool(match['medium']),
+                                      'fight' in match['suffix'].lower(), index, name))
+            selection = [min(entries) for entries in options.values()]
+            names = [item[-1] for item in selection]
+            if has_complete_body(names):
+                indices = {row[-2] for row in selection}
+                primary = min((row for row in selection if row[0] == 0), key=lambda row: row[:5])
+                stem = nodes[primary[-2]]['name'].split('_', 2)[1]
+                source_name = 'c_' + stem + '_slg_skin'
+                # Prefer a clean LOD0 donor over low-detail cutscenes and duplicate scene exports.
+                score = sum(row[1] == 0 for row in selection) * 10 - len(nodes) // 30
+                yield slug(actor), outfit, source_name, root, indices, score
+
+
+def model_index(models, actions, binder):
     groups = defaultdict(list)
     parts = defaultdict(list)
     for line in (models / 'models.jsonl').open(encoding='utf-8'):
@@ -44,6 +126,20 @@ def model_index(models, actions):
         name, stats = row['container'], row['stats']
         if row['file'].startswith('MeshParts/Characters/') and stats['skins']:
             parts[name.lower()].append((stats['textures'], stats['vertices'], models / row['file']))
+        dorm = DORM_CONTAINER.fullmatch(name)
+        if dorm and row['file'].startswith(('Characters/', 'Other/')) and stats['skins'] and stats['textures']:
+            groups[slug(dorm[1]), 'dorm'].append((3, stats['vertices'], stats['textures'], name, models / row['file'], None))
+            continue
+        if HELENA_STATIC.fullmatch(name) and row['file'].startswith('Characters/') and stats['textures']:
+            groups['helena', 'dorm-01'].append((3, stats['vertices'], stats['textures'], name, models / row['file'], None))
+            continue
+        category = row['file'].split('/')[0]
+        if category in ('Characters', 'Other', 'Props', 'Environment', 'Effects') and stats['skins'] >= 3 and stats['textures'] >= 2 and stats['vertices'] >= 5500:
+            path = models / row['file']
+            document, _ = binder.glb_parts(path, include_buffer=False)
+            if any(ACTOR_PART.fullmatch(node.get('name', '')) for node in document.get('nodes', []) if 'mesh' in node):
+                for actor, variant, source_name, rig, renderers, score in embedded_characters(document):
+                    groups[actor, variant].append((1, score, stats['textures'], source_name, path, (rig, renderers)))
         if not row['file'].startswith('Characters/') or not SKIN.search(name):
             continue
         if not name.lower().startswith('c_') or not stats['skins'] or not stats['textures'] or stats['vertices'] < 650:
@@ -65,11 +161,12 @@ def model_index(models, actions):
         elif key in ('kurodorm', 'mayling'):
             key, outfit = ('kuro', 'dorm') if key == 'kurodorm' else (
                 'mayling', 'dorm-no-bag' if 'nobag' in name.lower() else 'dorm' if '_dorm_' in name.lower() else 'default')
-        groups[key, outfit].append((stats['vertices'], stats['textures'], name, models / row['file']))
+        if match or key in PEOPLE or key in PEOPLE_WITH_UNUSUAL_GEOMETRY or key.startswith('commander') or key == 'kuro':
+            groups[key, outfit].append((3, stats['vertices'], stats['textures'], name, models / row['file'], None))
 
     for row in json.loads((actions / 'Playable/index.json').read_text(encoding='utf-8')):
         key, outfit = ('mayling', 'dorm') if row['name'] == 'Mayling' else ('plds-nyto', 'default')
-        groups[key, outfit].append((math.inf, math.inf, row['name'], actions / row['file']))
+        groups[key, outfit].append((4, math.inf, math.inf, row['name'], actions / row['file'], None))
     return groups, parts
 
 
@@ -84,7 +181,7 @@ def image_bytes(path, edge):
 
 
 class Model:
-    def __init__(self, source, model, document, data, texture_edge, collect_scene=True):
+    def __init__(self, source, model, document, data, texture_edge, collect_scene=True, selection=None):
         self.source, self.model, self.document, self.data = source, model, document, data
         self.texture_edge = texture_edge
         self.output = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': []}]}
@@ -95,35 +192,48 @@ class Model:
         self.parents = {child: i for i, node in enumerate(self.nodes) for child in node.get('children', [])}
         if not collect_scene:
             return
-        scene = document['scenes'][document.get('scene', 0)]
-        alternatives = {child for node in self.nodes for child in node.get('extensions', {}).get('MSFT_lod', {}).get('ids', [])}
-        hidden = alternatives | {i for i, node in enumerate(self.nodes) if EXTRA_LOD.search(node.get('name', '')) and 'mesh' in node}
-        roots = [i for i in scene['nodes'] if i not in hidden]
         visible = set()
 
-        def walk(i):
-            if i not in visible and i not in hidden:
+        def walk(i, ignored):
+            if i not in visible and i not in ignored:
                 visible.add(i)
                 for child in self.nodes[i].get('children', []):
-                    walk(child)
+                    walk(child, ignored)
 
-        for i in roots:
-            walk(i)
+        def include_ancestors(i):
+            while i not in visible:
+                visible.add(i)
+                if i not in self.parents:
+                    break
+                i = self.parents[i]
+
+        if selection:
+            rig, meshes = selection
+            hidden = {i for i, node in enumerate(self.nodes) if 'mesh' in node and i not in meshes}
+            include_ancestors(rig)
+            for child in self.nodes[rig].get('children', []):
+                walk(child, set())
+            for i in meshes:
+                include_ancestors(i)
+        else:
+            scene = document['scenes'][document.get('scene', 0)]
+            hidden = {child for node in self.nodes for child in node.get('extensions', {}).get('MSFT_lod', {}).get('ids', [])}
+            hidden.update(i for i, node in enumerate(self.nodes) if EXTRA_LOD.search(node.get('name', '')) and 'mesh' in node)
+            for i in scene['nodes']:
+                walk(i, hidden)
+
         for i in tuple(visible):
             node = self.nodes[i]
-            if 'skin' not in node:
+            if 'skin' not in node or i in hidden:
                 continue
             skin = document['skins'][node['skin']]
             dependencies = skin['joints'] + ([skin['skeleton']] if 'skeleton' in skin else [])
             for index in dependencies:
-                while index not in visible:
-                    visible.add(index)
-                    if index not in self.parents:
-                        roots.append(index)
-                        break
-                    index = self.parents[index]
+                include_ancestors(index)
         self.visible, self.hidden = visible, hidden
-        self.output['scenes'][0]['nodes'] = [self.copy('nodes', i) for i in dict.fromkeys(roots)]
+        scene_roots = document['scenes'][document.get('scene', 0)]['nodes']
+        roots = dict.fromkeys([*scene_roots, *sorted(visible)])
+        self.output['scenes'][0]['nodes'] = [self.copy('nodes', i) for i in roots if i in visible and i not in self.parents]
         self.check_geometry()
 
     def check_geometry(self):
@@ -131,6 +241,18 @@ class Model:
             raise ValueError('No textured mesh in visible scene')
         if len(self.output['nodes']) > 1024 or len(self.output.get('skins', [])) > 32 or len(self.output['textures']) > 24:
             raise ValueError('Model exceeds runtime resource limits')
+
+    def has_textured_body(self):
+        names = []
+        for node in self.output['nodes']:
+            if 'mesh' not in node:
+                continue
+            primitives = self.output['meshes'][node['mesh']]['primitives']
+            if any('COLOR_0' in primitive['attributes'] or (
+                'material' in primitive and 'baseColorTexture' in self.output['materials'][primitive['material']].get('pbrMetallicRoughness', {})
+            ) for primitive in primitives):
+                names.append(node.get('name', ''))
+        return has_complete_body(names)
 
     def append(self, data, **settings):
         self.buffer.extend(b'\0' * (-len(self.buffer) % 4))
@@ -314,7 +436,7 @@ def action_index(actions, prefixes):
             parts = name.split('_')
             for end in range(1, len(parts)):
                 prefix = '_'.join(parts[:end])
-                if (prefix in prefixes or DOLL.fullmatch(re.sub(r'_(?:slg|dorm)$', '', prefix, flags=re.I))
+                if (prefix in prefixes or DOLL.fullmatch(re.sub(r'_(?:slg|dorm)$', '', prefix, flags=re.I).upper())
                         or re.fullmatch(r'c_[a-z0-9]+dorm(?:_slg)?', prefix)):
                     found[prefix].append(row)
     return found, avatars
@@ -322,6 +444,16 @@ def action_index(actions, prefixes):
 
 def prefix_for(name):
     return re.sub(r'_?(?:nobag|skin)$', '', name.removesuffix('Avatar'), flags=re.I).rstrip('_').lower()
+
+
+def outfit_label(outfit, source_name):
+    if outfit == 'dorm-01':
+        return '少前 2 · 宿舍 01（静态）'
+    if outfit == 'dorm-no-bag':
+        return '少前 2 · 宿舍（无背包）'
+    if outfit == 'dorm' or '_dorm_skin' in source_name.lower():
+        return '少前 2 · 宿舍' + (' ' + outfit.removeprefix('outfit-') if outfit.startswith('outfit-') else '')
+    return '少前 2 · 默认外观' if outfit == 'default' else '少前 2 · 外观 ' + outfit.removeprefix('outfit-')
 
 
 def read_archive(actions, row, kind):
@@ -462,7 +594,8 @@ def assembled_avatar(models, actions, parts, textures, binder, row, texture_edge
 
 def archived_actions(model, binder, rows, actions, maximum):
     roots = binder.hierarchy_paths({'nodes': model.nodes})
-    roots = {i: paths for i, paths in roots.items() if i in model.visible and len(paths) >= 4}
+    roots = {i: {key: node for key, node in paths.items() if node in model.visible}
+             for i, paths in roots.items() if i in model.visible and len(paths) >= 4}
     if not roots:
         return
     # Prefer distinct desktop-friendly full-body motions ahead of combat transitions.
@@ -500,25 +633,32 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--texture-edge', type=int, default=640)
     parser.add_argument('--max-actions', type=int, default=16)
+    parser.add_argument('--character', action='append', help='Stage only the requested canonical GF2 IDs')
     args = parser.parse_args()
     models, actions = args.models.resolve(), args.actions.resolve()
     sys.path.insert(0, str(args.binder.resolve()))
     import bind_action_to_glb as binder
 
-    groups, parts = model_index(models, actions)
+    groups, parts = model_index(models, actions, binder)
     textures = texture_index(models)
-    prefixes = {prefix_for(item[2]) for candidates in groups.values() for item in candidates}
+    prefixes = {prefix_for(item[3]) for candidates in groups.values() for item in candidates}
     clips, avatars = action_index(actions, prefixes)
     roster, report, skipped = {}, [], []
     for key, outfit in sorted(groups.keys() | avatars.keys(), key=lambda item: (item[0], item[1] != 'default', item[1])):
         character = 'gf2-' + key
-        models_to_try = [(name, path) for _, _, name, path in sorted(groups.get((key, outfit), []), reverse=True)]
-        avatars_to_try = [(row['Name'], row) for row in avatars.get((key, outfit), [])]
-        for name, source in models_to_try + avatars_to_try:
+        if args.character and character not in args.character:
+            continue
+        ordered = sorted(groups.get((key, outfit), []), key=lambda entry: entry[:5], reverse=True)
+        direct = [(name, path, selection) for priority, _, _, name, path, selection in ordered if priority >= 3]
+        embedded = [(name, path, selection) for priority, _, _, name, path, selection in ordered if priority < 3]
+        avatars_to_try = [(row['Name'], row, None) for row in avatars.get((key, outfit), [])]
+        for name, source, selection in direct + avatars_to_try + embedded:
             try:
                 if isinstance(source, Path):
                     document, data = binder.glb_parts(source)
-                    model = Model(source, models, document, data, args.texture_edge)
+                    model = Model(source, models, document, data, args.texture_edge, selection=selection)
+                    if key not in PEOPLE_WITH_UNUSUAL_GEOMETRY and not model.has_textured_body():
+                        raise ValueError('Scene lacks a complete textured character')
                 else:
                     model = assembled_avatar(models, actions, parts, textures, binder, source, args.texture_edge)
                     document = model.document
@@ -531,22 +671,23 @@ def main():
                 if not document.get('animations'):
                     prefix = prefix_for(name)
                     candidates = clips.get(prefix, [])
-                    if prefix.endswith('_slg'):
-                        candidates = candidates + clips.get(prefix.removesuffix('_slg'), [])
+                    if prefix.endswith('_slg') or DORM_CONTAINER.fullmatch(name):
+                        family = prefix.removesuffix('_slg')
+                        family = family if family.startswith('c_') else 'c_' + family
+                        candidates = candidates + (clips.get(family, []) if family != prefix else [])
                     archived_actions(model, binder, candidates, actions, args.max_actions)
                 destination = args.library / character / outfit / 'model.glb'
                 model.write(destination)
                 titles = [clip['name'] for clip in model.output.get('animations', [])]
-                item = roster.setdefault(character, {'characterId': character, 'displayName': DISPLAY_NAMES.get(
-                    key, re.sub(r'^[cC]_', '', DOLL.fullmatch(SKIN.sub('', name.removesuffix('Avatar')))[1]
-                                if DOLL.fullmatch(SKIN.sub('', name.removesuffix('Avatar')))
-                                else SKIN.sub('', name.removesuffix('Avatar'))).replace('_', ' ')), 'outfits': []})
-                label = {'default': '少前 2 · 默认外观', 'dorm': '少前 2 · 宿舍', 'dorm-no-bag': '少前 2 · 宿舍（无背包）'}.get(
-                    outfit, '少前 2 · 外观 ' + outfit.removeprefix('outfit-'))
+                stem = SKIN.sub('', name.removesuffix('Avatar'))
+                identity = DOLL.fullmatch(stem) or DORM_CONTAINER.fullmatch(stem)
+                display_name = identity[1] if identity else re.sub(r'^[cC]_', '', stem).replace('_', ' ')
+                item = roster.setdefault(character, {'characterId': character, 'displayName': DISPLAY_NAMES.get(key, display_name), 'outfits': []})
+                label = outfit_label(outfit, name)
                 item['outfits'].append([outfit, label])
                 report.append({'characterId': character, 'outfitId': outfit,
                                'source': source.name if isinstance(source, Path) else source['Archive'] + '::' + source['Entry'],
-                               'bytes': destination.stat().st_size, 'actions': titles})
+                               'label': label, 'bytes': destination.stat().st_size, 'actions': titles})
                 if len(report) % 20 == 0:
                     print(f'{len(report)} outfits staged', flush=True)
                 break

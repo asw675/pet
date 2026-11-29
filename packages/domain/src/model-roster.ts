@@ -366,20 +366,6 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-aelg-chaos",
-    "displayName": "AELG Chaos",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5701868,
-        "sha256": "bee96405c72106f8e364985f94aa7c989991b8d1f5f03c495a1b549dc45d5fe7"
-      }
-    ]
-  },
-  {
     "characterId": "gf2-aelg-cocoon",
     "displayName": "AELG Cocoon",
     "defaultOutfitId": "default",
@@ -422,128 +408,100 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-aelg-juno",
-    "displayName": "AELG Juno",
+    "characterId": "gf2-agent",
+    "displayName": "Agent",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 7230348,
-        "sha256": "d2b6a9b4690d9766aba187a0f6124e923c93d28ec925d97598425fce2697070d"
+        "bytes": 8308688,
+        "sha256": "bd2c0090f5e7f4477dd53ccac1a375065de64f4f31a34539313eb90941d01a41"
       }
     ]
   },
   {
-    "characterId": "gf2-apron",
-    "displayName": "Apron",
+    "characterId": "gf2-alva",
+    "displayName": "Alva",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 248964,
-        "sha256": "20ede8339d2fb57217583da476542017a9bb318cf3c9b1479585d1863eff879b"
+        "bytes": 6845960,
+        "sha256": "b3a87e7b363e67d2e95fc1421497b5501b6002073d912c7188c250e39b709b7b"
+      },
+      {
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
+        "source": "girls-frontline-2",
+        "bytes": 8791588,
+        "sha256": "2800363fae49f96f8806cf83d5de6e1c61c070ea7456fc91eda21f9c1fbe16dc"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 6430412,
+        "sha256": "a492c4e841fbbcd8c8ad5310260f73a168d5ff95d6f115328e48c90e79a96d57"
       }
     ]
   },
   {
-    "characterId": "gf2-bolidao-drweeding",
-    "displayName": "Bolidao DrWeeding",
+    "characterId": "gf2-asteria",
+    "displayName": "Asteria",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 936760,
-        "sha256": "66157ddae78784415afb6cd06f04e562cdb1ed14c08ff22f285bd9fd4f971235"
+        "bytes": 18697492,
+        "sha256": "0ded253a205236df20eb62bca5fa830d8c9c4ec986b7217d72eceb734835a762"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 8721584,
+        "sha256": "894b7ae3f1e3400cfe52e1999c9e218a8fb2de05a526adcdddf8fa8568a45ba6"
       }
     ]
   },
   {
-    "characterId": "gf2-bolidao-hackergurad",
-    "displayName": "Bolidao HackerGurad",
+    "characterId": "gf2-basti",
+    "displayName": "Basti",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1454480,
-        "sha256": "08ebb65dc6ab42607217a3a2387addfb56a602321f19dedd5d63a36c34c69971"
+        "bytes": 7767180,
+        "sha256": "61221a7ce8409c223cb57c6330f291791d84799a29e3c3c0d88a1de978582680"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 7133456,
+        "sha256": "fe4b3ed7b296cf1c282d6b63e8e03172230ae182c328faca72af62ae758ef12d"
       }
     ]
   },
   {
-    "characterId": "gf2-bolidao-phantomcannon-poison",
-    "displayName": "Bolidao PhantomCannon Poison",
+    "characterId": "gf2-biyoca",
+    "displayName": "Biyoca",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1249060,
-        "sha256": "88881b25c3b2a398ff3d18766233ef591eebe198b68f3805c1c42ed97083406e"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-bolidao-phantomcannon-water",
-    "displayName": "Bolidao PhantomCannon Water",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1249056,
-        "sha256": "785a40948156c2e1643010d09b7a7a06b5ada402b16d435113545538362da506"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-bolidao-proffertilizer",
-    "displayName": "Bolidao ProfFertilizer",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1147364,
-        "sha256": "0db4b51a02ea2de1c94fb5ba68997d0233a23070252a2936f1fc63a0fce7299f"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-bolidao-reclamationexpertphantom",
-    "displayName": "Bolidao ReclamationExpertPhantom",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 3829744,
-        "sha256": "8e948a9e217cf28f77e27df5667f1cd28d571f931d144f004067757f20a3eaa2"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-bolidao-schsmoke",
-    "displayName": "Bolidao SCHSmoke",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1031912,
-        "sha256": "97a69c02cf5ac101cdd38d9ea2c22058c1f41337051adaf357038d9dac415726"
+        "bytes": 7246736,
+        "sha256": "93a3f9df3b98ee356a47e65c0458cbc1129151ef52797244480ff2da7553c801"
       }
     ]
   },
@@ -562,16 +520,37 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-bolidao-tttargeting",
-    "displayName": "Bolidao TtTargeting",
+    "characterId": "gf2-cecilia",
+    "displayName": "Cecilia",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1849380,
-        "sha256": "ae8a18875a9854695f960ea8a0d4ada802066be6aa40d6c18f3a826e0151f126"
+        "bytes": 8596760,
+        "sha256": "d51656a2cb832467d8e91b38c63290074bcf100b088cbc12953ede840ba77a9e"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-centaureissi",
+    "displayName": "Centaureissi",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 6964888,
+        "sha256": "ae704125f449344dadbd13d3e158a120816699ab6a8b9cdc9b69ba7510cd7fcd"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 11469168,
+        "sha256": "a77d980ef776ccaaef2e893b7f6680888d574aae05f57d290a71abfa7f25e370"
       }
     ]
   },
@@ -618,10 +597,38 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
+    "characterId": "gf2-charolic",
+    "displayName": "Charolic",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 7832556,
+        "sha256": "053a7d917bf33cf25191038d2184ddb5d343d0d30d75df7372014e772f986277"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 5925204,
+        "sha256": "df6af78cc3ac681557009d254c90a05b73558f1c05f87f0340810f5cd93c4753"
+      }
+    ]
+  },
+  {
     "characterId": "gf2-cheeta",
     "displayName": "Cheeta",
-    "defaultOutfitId": "outfit-01",
+    "defaultOutfitId": "default",
     "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 4797260,
+        "sha256": "157d89ff93659d7c60c3104adede798fdaa06739f3580d9ed1e8fbd0f52527f6"
+      },
       {
         "outfitId": "outfit-01",
         "label": "少前 2 · 外观 01",
@@ -632,16 +639,65 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
+    "characterId": "gf2-cheyanne",
+    "displayName": "Cheyanne",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 13077132,
+        "sha256": "2da1992c44fa70a04228ef73a80d4f4cf8c12d63c1a1cf3afc2eca258d8d0333"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 6880736,
+        "sha256": "b9bc86851e3338002d14279590d7832151c7a41be0034adb4f9d47d1056e1777"
+      }
+    ]
+  },
+  {
     "characterId": "gf2-clukay",
     "displayName": "可露凯",
-    "defaultOutfitId": "outfit-01",
+    "defaultOutfitId": "default",
     "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 9384688,
+        "sha256": "34e52b21a652b9ac2b628296161e2abe7b594b87417dfb40ec490465d45daa87"
+      },
       {
         "outfitId": "outfit-01",
         "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
         "bytes": 8268396,
         "sha256": "2b2f855a35f23e430012dbaf9a268798743c2ae604e304dd71dcd63e85e26342"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-colphne",
+    "displayName": "寇尔芙",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 9271004,
+        "sha256": "21c7ac57311f3a51cd012e0e44f458031e26adfdd28dd630f382a9e7526a0d0a"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 4751040,
+        "sha256": "95db8caf572c348538c55351b061bcd9da26436361df0a31e4168354a3cf70f7"
       }
     ]
   },
@@ -659,21 +715,21 @@ export const modelRoster: readonly ModelCharacter[] = [
       },
       {
         "outfitId": "outfit-01",
-        "label": "少前 2 · 外观 01",
+        "label": "少前 2 · 宿舍 01",
         "source": "girls-frontline-2",
         "bytes": 6363960,
         "sha256": "ac01a36a3022dbcf0e2b6784e4c8b2862d65951dca1aecdf7fabd412ce6a3beb"
       },
       {
         "outfitId": "outfit-02",
-        "label": "少前 2 · 外观 02",
+        "label": "少前 2 · 宿舍 02",
         "source": "girls-frontline-2",
         "bytes": 4533120,
         "sha256": "e4693eb94d3c001291ad2d0f3f91ced34a8c29a3bf8ebe526b27d63e7d441200"
       },
       {
         "outfitId": "outfit-03",
-        "label": "少前 2 · 外观 03",
+        "label": "少前 2 · 宿舍 03",
         "source": "girls-frontline-2",
         "bytes": 6064208,
         "sha256": "f619b69a57c6a51fa21267b640e16c0668eb2c60760ae01d9132a4cacdbda8de"
@@ -694,21 +750,21 @@ export const modelRoster: readonly ModelCharacter[] = [
       },
       {
         "outfitId": "outfit-01",
-        "label": "少前 2 · 外观 01",
+        "label": "少前 2 · 宿舍 01",
         "source": "girls-frontline-2",
         "bytes": 5805512,
         "sha256": "7f4edf2baa0c9af4a5071e62d9fab25d7300542bff0e7bcb2b1374c258fdbe95"
       },
       {
         "outfitId": "outfit-02",
-        "label": "少前 2 · 外观 02",
+        "label": "少前 2 · 宿舍 02",
         "source": "girls-frontline-2",
         "bytes": 4371860,
         "sha256": "2edcea7383c3e35fb35393768a84b1771723de4df8fc4d8ffa8a415780bee94b"
       },
       {
         "outfitId": "outfit-03",
-        "label": "少前 2 · 外观 03",
+        "label": "少前 2 · 宿舍 03",
         "source": "girls-frontline-2",
         "bytes": 5296008,
         "sha256": "114ac964baaa3fccf7f2e12e147ac161b096f7fcd0b5152079c795f4a9f38d49"
@@ -722,21 +778,21 @@ export const modelRoster: readonly ModelCharacter[] = [
     "outfits": [
       {
         "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "label": "少前 2 · 宿舍",
         "source": "girls-frontline-2",
         "bytes": 5159804,
         "sha256": "be2b4ceb043b403288c370b7f66c20cd591a6497dc3c45b8a151f1bcf478123d"
       },
       {
         "outfitId": "outfit-02",
-        "label": "少前 2 · 外观 02",
+        "label": "少前 2 · 宿舍 02",
         "source": "girls-frontline-2",
         "bytes": 4349204,
         "sha256": "d3d89b114309ce9c2b364f64f316332aa9329a3c613bad981125f7572b7a3157"
       },
       {
         "outfitId": "outfit-03",
-        "label": "少前 2 · 外观 03",
+        "label": "少前 2 · 宿舍 03",
         "source": "girls-frontline-2",
         "bytes": 5313228,
         "sha256": "49696766957f7207be4c1b7e31675040e5dc62fff9e901c2912d1459b27c9a38"
@@ -758,394 +814,86 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-dinergate-commendcenter",
-    "displayName": "Dinergate commendCenter",
+    "characterId": "gf2-destroyer",
+    "displayName": "Destroyer",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 853960,
-        "sha256": "748c9927a0b3d5deb8566da190c0b01fd39def1929884c11babfbd57328c5fff"
+        "bytes": 12364880,
+        "sha256": "c75332f0b5bbb1cfee166bf177a778e0d3340a46613ffa837368112d995ed8e9"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 6705728,
+        "sha256": "66a1b759d4d454952a5828d4d6af7f77c4133d163195fd4691dc44691b780ec3"
       }
     ]
   },
   {
-    "characterId": "gf2-eberbird",
-    "displayName": "EberBird",
+    "characterId": "gf2-dusevnyj",
+    "displayName": "Dusevnyj",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3582388,
-        "sha256": "f8bc3f0b1ef996d90a17dfda1e5e0ebb76d0b08fe9e5220eb26fcd521425fb83"
+        "bytes": 8210236,
+        "sha256": "e8ece09fe11c806595150a3b3d793e6216fd3d665161ea8942954d126f6b10fc"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 7642948,
+        "sha256": "dc89f6552326670af403778ebe6737fa1c9ea673d6952ec474e3cbb9331507a6"
       }
     ]
   },
   {
-    "characterId": "gf2-eberevents",
-    "displayName": "EberEvents",
+    "characterId": "gf2-faelynn",
+    "displayName": "Faelynn",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 4396504,
-        "sha256": "f40fc9fbb8ddd52de0af627e40748a150435943be7e39bbb66d0a42886b22a2f"
+        "bytes": 9222680,
+        "sha256": "8cd08ab6ad16920f2bb70fa19e72a24f86b47fae641202e86d74b5db01a376a0"
+      },
+      {
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
+        "source": "girls-frontline-2",
+        "bytes": 11311104,
+        "sha256": "65bfd897893f5b85486f8b973d9209b1311702524a654de7dc324ebe9163b957"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 15201104,
+        "sha256": "ef0be4e4d86ff3c3ee2789cda8d3308a058adbb2df17bd8a4d3b0f7025f2c9d9"
       }
     ]
   },
   {
-    "characterId": "gf2-eberpig",
-    "displayName": "EberPig",
+    "characterId": "gf2-faye",
+    "displayName": "Faye",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3543740,
-        "sha256": "bebe5320bead3f739a6d42fe1349393c2d3bb6eb5c9e4dda716f590d7a9c6445"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-eberrhino",
-    "displayName": "EberRhino",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 3532632,
-        "sha256": "2d29fae5728d259bd142c2e936dd3ad7f4654dade8f9ce6c809438e1ff07f407"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-arrowthornelite",
-    "displayName": "Elid ArrowThornElite",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2230020,
-        "sha256": "39d3ff542b9a326c19273a5f28a7a3f22c7134ff616b41fad74fe4c815bd255a"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-atrocitythorn-doomcryst",
-    "displayName": "ELID AtrocityThorn Doomcryst",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2239668,
-        "sha256": "933f9d5d6cf3a2e8a6813712a77a622461fcb875f68d328b356d407223e5d9b9"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-bat",
-    "displayName": "ELID Bat",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1792100,
-        "sha256": "c8a6b6f19816c5115daa9e430023a72a497dc57bad2f8ffc7a271a8f38c84db4"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-bombbug",
-    "displayName": "Elid BombBug",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1409368,
-        "sha256": "f489ea8db214359447edb43d606a51ccca6f11dbf7b4abcd2cfa4ac8c6b0f84d"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crocodeer",
-    "displayName": "Elid Crocodeer",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1879084,
-        "sha256": "07da11614d9f3baac5c56b1a44938525bc522611be38628bab06b53b64c7775b"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crocodeer-corrosion",
-    "displayName": "Elid Crocodeer Corrosion",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1458412,
-        "sha256": "45f6be31746076b9da6735897541b7053220a03604f6539f68ca38ca295d8d27"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crocodeer-water",
-    "displayName": "Elid Crocodeer Water",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1420940,
-        "sha256": "8c2007e62596cc61847bd58ae73a79006ef3bc88cbe5af58660cf6c2b7815e3e"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crocodeerpoison",
-    "displayName": "Elid CrocodeerPoison",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1415248,
-        "sha256": "ba3905ce8fce1ac05f0f1c2e2ee0475339fa18d74100b37fa2f3eef569dd814b"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crustacean01",
-    "displayName": "ELID Crustacean01",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2323868,
-        "sha256": "d3802d2d1359e18c584607bfae70f1eecd63b44dcecc5fbab7ceca50a676ca5c"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-crustacean02",
-    "displayName": "ELID Crustacean02",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5305296,
-        "sha256": "6d877c88091544b5d2b6227512810eb4ef8956c23359aa5b6568105b86badf7e"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-elitebutterfly",
-    "displayName": "ELID EliteButterfly",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 614652,
-        "sha256": "0cba1c9652c62d60f723f968008a0b8be21bbf005c5c0a5ff1c823f7f512cdb3"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-hammerthorn",
-    "displayName": "Elid HammerThorn",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1302392,
-        "sha256": "bd51cf5b4c2429e3442aba2de48f121bd278aa57667dbc9c8eb23b28f5350eb7"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-hemotentacular",
-    "displayName": "ELID Hemotentacular",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 7433924,
-        "sha256": "045cd654bdd0139747c1dd7113fdaf3e705ac1aced4274ce5b9735a95af65a04"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-nemertea",
-    "displayName": "Elid Nemertea",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2179708,
-        "sha256": "552dc49aeae9eccfa97261ff1edf634808ed7d410aab87e07698ab78e61fa8bd"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-obshare",
-    "displayName": "Elid Obshare",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1789080,
-        "sha256": "901cac4fde411bed00c23e10f40f3ea0c4d3d744747cf47e61e3ca517fd7ebd2"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-pitsardelite-slg-root",
-    "displayName": "Elid PitsardElite slg root",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1200292,
-        "sha256": "82568e7965b916753c9d465efe72e36543af85bccca1696e735c86ef893db303"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-scophinxmoths",
-    "displayName": "Elid ScophinxMoths",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1806196,
-        "sha256": "1b373e42fb24b2fa4e4aad89e05cadc77ac649b789c4fc142d33345b8f7cb056"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-sheepshead-dinosaur",
-    "displayName": "ELID Sheepshead Dinosaur",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5688616,
-        "sha256": "2240eb42823c329ab1440b3750dd48056623434c63b5ee49e0fadf63ec071a45"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-spider",
-    "displayName": "Elid Spider",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2250876,
-        "sha256": "5e5985856d4921d3e2688409835d5737afe532c9490515f78e3f3112cf00a0b0"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-spider-little",
-    "displayName": "Elid Spider Little",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1654764,
-        "sha256": "76a5fc2f6dd34355df9ae73987a211da6e1701825ca49b1edf1439f25c6ef66c"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-elid-variantbeasteel",
-    "displayName": "ELID VariantBeasteel",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 3184168,
-        "sha256": "ac232ebf9bfec514daf5966dbf1fd0e9f468dc91a2b3661d42c815e16da84915"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-executionsquad01",
-    "displayName": "ExecutionSquad01",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1964628,
-        "sha256": "f1c48b427c678f12dd7233b77761a052e93b41b922718b0c818055a515ce20e4"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-berserker",
-    "displayName": "FB Berserker",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5085160,
-        "sha256": "24892e907e862517ce9ec675b68ac2e0f48fe077d664104066906af5f67fdb8e"
+        "bytes": 8400492,
+        "sha256": "f946a3d39bc4c490ae2003a41af692cca5c81006062174db98fda02220178d44"
       }
     ]
   },
@@ -1178,282 +926,100 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-fb-feibangzy",
-    "displayName": "FB FeiBangZY",
+    "characterId": "gf2-florence",
+    "displayName": "Florence",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 796076,
-        "sha256": "67c118ce1888e89d625cb75ce096001a8c787ee53c71d4e9155734a46117da1b"
+        "bytes": 11964560,
+        "sha256": "8820f1927dede96171e72d250f83be2e07173425fa53200b1bae30736df63999"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 10242540,
+        "sha256": "26830ec97956bad7f40f413edc2c32390007be86313506a239e566d7e8b7a330"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 5977296,
+        "sha256": "cb6ec24d8501e0358fd58eb33fea6487dd38ea93ffa28d87e7ef166848b8b857"
       }
     ]
   },
   {
-    "characterId": "gf2-fb-feibangzyelite",
-    "displayName": "FB FeiBangZYElite",
+    "characterId": "gf2-groza",
+    "displayName": "Groza",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1419952,
-        "sha256": "acd788d6ebb8de1c17a2f0a4f6347ee904565c757e7c87dd95e457a3b39dd7df"
+        "bytes": 7585196,
+        "sha256": "7666819e3a413793bc3f92471ff4203c9cb731cd1d8f1d7c2ca56819363be628"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 9350344,
+        "sha256": "a4529bbf852bec32bb48a911d67b948b9263cba053f98217dbd91bf5f43c31ac"
+      },
+      {
+        "outfitId": "outfit-05",
+        "label": "少前 2 · 外观 05",
+        "source": "girls-frontline-2",
+        "bytes": 6297476,
+        "sha256": "fc140ff01c4a5ede843bbd5cad8d8b70d1012a1a5a40aec0542419b0cd885d74"
       }
     ]
   },
   {
-    "characterId": "gf2-fb-feibangzyelitel",
-    "displayName": "FB FeiBangZYEliteL",
+    "characterId": "gf2-harpsy",
+    "displayName": "Harpsy",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1098232,
-        "sha256": "0077ad530c9b20a0ea4153efcc1c7da6c83de822163939a4f84a38b895f6a2ff"
+        "bytes": 7987172,
+        "sha256": "0f059534745e57c439c5de4b077eeed0edca7fc5583ee3224714bd5caa71530b"
       }
     ]
   },
   {
-    "characterId": "gf2-fb-felade-electric",
-    "displayName": "FB Felade Electric",
+    "characterId": "gf2-helen",
+    "displayName": "Helen",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 911880,
-        "sha256": "127e664a2cd936e99655b3554e3b44f423878c5d46c0e6245c2710a37abe2f50"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-felaskju-fire",
-    "displayName": "FB Felaskju Fire",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 6775408,
+        "sha256": "1cbc23f374cd17735197d18da501b767e57b074477bf88c9ea99982acbd06972"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
-        "bytes": 908024,
-        "sha256": "5b054110ce6e0c4be19ea9eaddb7d3765e7d8157b4c02da669ae2927fcb561a5"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-guard",
-    "displayName": "FB Guard",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 5949220,
+        "sha256": "8a52d9fd364e7cffc0b6f9d79bbcb4c45302fa7efba8da5341efcbfdb260692a"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
         "source": "girls-frontline-2",
-        "bytes": 2169288,
-        "sha256": "df73206a18fa58e33db6c70ae012a9da5ba4f81446bfcb325f9e85349b0f554a"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-hammer",
-    "displayName": "FB Hammer",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2427448,
-        "sha256": "e6f8fdc63d72e72a42d35b3dbfeea7040d584a087a5b4c609a8f6cb88f29e8f3"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-heal",
-    "displayName": "FB Heal",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1794168,
-        "sha256": "707cdafd78faf84fe4b3561488fa6ebcc681fd136081b04fd82de407442169e8"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-imbiber",
-    "displayName": "FB Imbiber",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2635552,
-        "sha256": "2c9e136959eb89342ce0a562728d2a67327342e8262d5ff9195b5e02ab2d2f17"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-ironside",
-    "displayName": "FB Ironside",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4864620,
-        "sha256": "79d3cccaf78f74773a21741c6b8e5bc6f09b8b258ea0819375ae81e4dcb0e839"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-oljefat",
-    "displayName": "FB Oljefat",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1477580,
-        "sha256": "c02938fec4c792b8f79c1db1e74573c49bde4dfda0ecdc7dcc743741a272aa7d"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-pincer",
-    "displayName": "FB Pincer",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2413808,
-        "sha256": "6cce1be13b4c9374d42dc6ba969fe88bff1c12463ee6f23ecd2306fa091b27e9"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-ravn",
-    "displayName": "FB Ravn",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1347740,
-        "sha256": "67ef4181e957021f41034b14152365f75244289abdc7e4ab1de2cfc6b6a62d61"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-svejk",
-    "displayName": "FB Svejk",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 976124,
-        "sha256": "fd2b2131b276aeb3b114769caeec87a1aed8fc3fb469020b92b83a788981b522"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-svejkelite",
-    "displayName": "FB SvejkElite",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 983344,
-        "sha256": "1b667c64d07cc856bc2f7e1bcf7c2518a61e08e72d7e92ebfa3c66edfe4a37ad"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-targetmachineking",
-    "displayName": "FB TargetMachineKing",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1912412,
-        "sha256": "186c7968f58e153a90a1094e5cfe8797ec3a22ecfe0736b78838ac112bfd31ea"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-targetmachinen1",
-    "displayName": "FB TargetMachineN1",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1820532,
-        "sha256": "6a9a59c25dce43fba7d613367cb05696c42869f3f2381ff169d9aa435273e308"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-targetmachinen2",
-    "displayName": "FB TargetMachineN2",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2103328,
-        "sha256": "944631fcd689ae0ba10b35f97539d2354fb6976160aaedcc4fa3dc06a7d6fc5f"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-fb-tosk",
-    "displayName": "FB Tosk",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1887612,
-        "sha256": "9bcdc2f3c17a3bc64f36086ccda65bdb139fb8bc0998337356411b37fa2597e2"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-florencebear",
-    "displayName": "FlorenceBear",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2390892,
-        "sha256": "fb37aae28dda30021a18d4295534601292c43f56d336e3e8dcadd791057e5063"
+        "bytes": 7754808,
+        "sha256": "0b80a83a8039d35b3feb5e5ebea9e6a8b4b2218cdcb99c3f72f0c0a640b5d323"
       }
     ]
   },
@@ -1464,94 +1030,38 @@ export const modelRoster: readonly ModelCharacter[] = [
     "outfits": [
       {
         "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "label": "少前 2 · 宿舍",
         "source": "girls-frontline-2",
         "bytes": 6044028,
         "sha256": "64e20ee3bb943bef02a743108336885e12ccf360b95d597594604e2794764579"
+      },
+      {
+        "outfitId": "dorm-01",
+        "label": "少前 2 · 宿舍 01（静态）",
+        "source": "girls-frontline-2",
+        "bytes": 5967176,
+        "sha256": "3e4f02f0460f8c3159a79639d42cb26861de7adaff9186fcdf9f713291621852"
       }
     ]
   },
   {
-    "characterId": "gf2-jf-arges",
-    "displayName": "JF Arges",
+    "characterId": "gf2-igla",
+    "displayName": "Igla",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2655076,
-        "sha256": "2e667538966d734c737a51ed7db5686b60d22188d6005a9a38afbab5b540d3dd"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jf-brontes",
-    "displayName": "JF Brontes",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 9637804,
+        "sha256": "22b608005557fe09c9c9b18451d5426236a5e7618078bc6314f8a90988df82df"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
         "source": "girls-frontline-2",
-        "bytes": 2547604,
-        "sha256": "a9e48b83f1e2c48abf6d04e517b33b88c05c97cf78d0f94c10964781e6b587e7"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jf-doe",
-    "displayName": "JF Doe",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2637224,
-        "sha256": "636f01a881e31b4721f4e08fa0b96478f3854ad33beb9a3761b8ed2a25d7ee7e"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jf-hydra",
-    "displayName": "JF Hydra",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2554872,
-        "sha256": "b429784eed01cf74202b2b48bb3a5b8cda4725d57e57a739672104cae91879c5"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jf-paladin",
-    "displayName": "JF Paladin",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 6883716,
-        "sha256": "6221e30f339c083151180590d80839cddb5fb99dd3ab85162bfc53c4b061ece1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jf-steropes",
-    "displayName": "JF Steropes",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2940392,
-        "sha256": "00dd760ab1c988e23c59de8824e81c6f23d3102a9f3f5cfcf42bbdd9eb29a93d"
+        "bytes": 11061800,
+        "sha256": "1c8fe5e508ca7a4d7d8965f5c1e35899bea35162167ac5dd627e86d497f0754b"
       }
     ]
   },
@@ -1570,30 +1080,23 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-jf-typhon",
-    "displayName": "JF Typhon",
+    "characterId": "gf2-jiangyu",
+    "displayName": "Jiangyu",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3492860,
-        "sha256": "6c4537f9fa64557afab0531326c34e29f61fecfd2aa45bf29ab8f68d84461fc4"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jle-mammoth",
-    "displayName": "JLE Mammoth",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 7506360,
+        "sha256": "a7127fce27609154b0aa96cf0a12b947114a4ce022bcde78c51cfe793700e7c5"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
-        "bytes": 5896528,
-        "sha256": "6df0464faab1979ff0595f1980368ca484203dee07c87a3262e62222b04dcafd"
+        "bytes": 6573416,
+        "sha256": "dcee5ff3d618c72960a9d071924de0a6a7f16c7a5ea7ecbde00c81200a08aeef"
       }
     ]
   },
@@ -1612,30 +1115,30 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-jle-needlegalaxy03",
-    "displayName": "JLE NeedleGalaxy03",
+    "characterId": "gf2-koleda",
+    "displayName": "Koleda",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 11243644,
-        "sha256": "3eb6f556a083f307f63d4a97e9640d204cf71fb9376a6f5ea6dc3fa703b78de1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-jle-needlegalaxy03tentacle",
-    "displayName": "JLE NeedleGalaxy03tentacle",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 10490092,
+        "sha256": "4414622512486d71dd7be52afb025b098749b83a9a148c18e5bc75f6fd97b22f"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
         "source": "girls-frontline-2",
-        "bytes": 834124,
-        "sha256": "97caa920a3621ce33d145505888a5506064e5c8e9ae1bb57e978f5683729e295"
+        "bytes": 10069768,
+        "sha256": "cb2fc3c62e05fa4152eabcde5abd0228b2b895a2ec98f6d263353414b8e3cbb2"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 6955076,
+        "sha256": "655d8eac2adc2d0375667e25e097c1ce892beccd0fd00c1efe06ff9b94c7882e"
       }
     ]
   },
@@ -1668,30 +1171,163 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-lindsugar",
-    "displayName": "LindSugar",
+    "characterId": "gf2-lene",
+    "displayName": "Lene",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 299948,
-        "sha256": "498b3e2a440fd0dcf457c6a00c51f6ec359bebd667325193236e9144099c806b"
+        "bytes": 5474172,
+        "sha256": "b3f915cfe382cf386626f354ac31f90221e681095cb2a9b656b6f795d4115512"
       }
     ]
   },
   {
-    "characterId": "gf2-liushih-horse",
-    "displayName": "Liushih Horse",
+    "characterId": "gf2-lenna",
+    "displayName": "莱娜",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3421720,
-        "sha256": "ecbcaea38472264e555dec61080f95be0792e27586e741d8dcddf9bd1d7bd31e"
+        "bytes": 8143036,
+        "sha256": "49816e79b6b75818f2c83d017048ecb003f90b1a0084fc4dc0237877be84a06e"
+      },
+      {
+        "outfitId": "outfit-05",
+        "label": "少前 2 · 外观 05",
+        "source": "girls-frontline-2",
+        "bytes": 6791684,
+        "sha256": "a9e57e5b47624f2f47e69a8207c8a593cb07dc8c920fd410fa81562bfc27b96f"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-leva",
+    "displayName": "Leva",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 10236932,
+        "sha256": "5781f04c21ef001da5e7968cc4dbbdd98ce90a333032f305160034213573a660"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 5886892,
+        "sha256": "1db6901ebd1af25b549b5fbe14fb42dea88f2c8f2ec341d7579ca875176760fb"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-lewis",
+    "displayName": "Lewis",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 7926736,
+        "sha256": "325acda0471b65b7edc60e92b4fca8094e594d28b869393800c7cda9d6371404"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 13429348,
+        "sha256": "ee45e34318134050a3f70c63c499ab06d8bd5cc9e9455d0abd0bd1cb3c690ac4"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 7871672,
+        "sha256": "2c833cb5725d2fa3eb8dfff69f988293b871becd2eabc4a76d7f7f11a45a90f7"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-lind",
+    "displayName": "Lind",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 7083856,
+        "sha256": "7ec84df0462ba645400286f3a044513a035edfd826e589a5c26eb3b9e36d76b7"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 8591592,
+        "sha256": "aceea0d5ab64f5e49e1ec4d3e892fcf32c562dbda721f93129a34c76bb9506f5"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-littara",
+    "displayName": "Littara",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 8936540,
+        "sha256": "772ea9e75c8030433e8ba5ac7dbd7c7b4ef57ba65cb2b434a870a6a20e1d46a5"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-loreley",
+    "displayName": "Loreley",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 7405152,
+        "sha256": "0aa6581de91d19c4f132a66daa2b252f69b6edbbdb97faa263967d334c554103"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 19050020,
+        "sha256": "238a88c94ceb3adbf2fcbbb0111c60d13f362799e54a21af7d061ece17addcb6"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-lotta",
+    "displayName": "Lotta",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 5372916,
+        "sha256": "35354a5ae08a739d087abc63050cbf1770f6ce43316acb06ff71dbe66403771d"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 7424352,
+        "sha256": "0cf6bea223b7843b9bafc9a0ee605158eaf9d570d38c2edbf8662cddf92a4324"
       }
     ]
   },
@@ -1706,6 +1342,13 @@ export const modelRoster: readonly ModelCharacter[] = [
         "source": "girls-frontline-2",
         "bytes": 6233696,
         "sha256": "d7c4c5be01bde7db356e4bc36ccd19a134f1e06017096d79239de0429bed1820"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 7725776,
+        "sha256": "c3c92254e2eab2ea0627a8611c4979d57f8e53fe5d0ad6d4c9caf8e1216fc391"
       }
     ]
   },
@@ -1731,94 +1374,17 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-mecha-guard",
-    "displayName": "Mecha Guard",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4881780,
-        "sha256": "556d5bb58dc6bad149caf0cf01a6b403b5c8a9f61026acd0a7e6eb8f32030e56"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-mecha-melee",
-    "displayName": "Mecha Melee",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4541272,
-        "sha256": "30c697b2a08e001b8a931584a9f98da703d09fbbfb4b7be7912d714f5aa59ec5"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-mecha-supperess",
-    "displayName": "Mecha Supperess",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4298588,
-        "sha256": "8fdb36a08e613b1a56cd3895a6a383430442d74106a79f4ca6d533734405b528"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-mecha-support",
-    "displayName": "Mecha Support",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4819972,
-        "sha256": "f00a8a06b0a63b681b937ef1f35743abe3f654769a4865c58f476bf8bfe14ebb"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-mgdrone",
-    "displayName": "MGDrone",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1813884,
-        "sha256": "e7f0ac52d0d5b793256dec261b886b881be59274dc56215dd30493a7495cf9d2"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-misc-bastion",
-    "displayName": "MISC Bastion",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 178628,
-        "sha256": "bf5a452ec3519fd814f680710f4d5db4b9ed653318c6fc19870445382b960489"
-      }
-    ]
-  },
-  {
     "characterId": "gf2-mishty",
     "displayName": "米什缇",
-    "defaultOutfitId": "outfit-01",
+    "defaultOutfitId": "default",
     "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 5355952,
+        "sha256": "547caf436153c85ade47cbd8c0401d91cb6439bbf4c730e291c7907ecb5ab57e"
+      },
       {
         "outfitId": "outfit-01",
         "label": "少前 2 · 外观 01",
@@ -1829,338 +1395,184 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-missile",
-    "displayName": "Missile",
+    "characterId": "gf2-mityl",
+    "displayName": "Mityl",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1303720,
-        "sha256": "83a60bb3472150dcba9ceb93c33e18b00a75b19cdf8cb55a04ca14b3a5281f49"
+        "bytes": 7093828,
+        "sha256": "a1f661dba5b68b7dc8e54a8817efd556ed555752d3086e85ea2831dd265ab0bc"
+      },
+      {
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
+        "source": "girls-frontline-2",
+        "bytes": 9238880,
+        "sha256": "f01cabcfb513b6d33268d6941ebb9017045f868b916572aa38edb36f05bfce40"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 6099004,
+        "sha256": "d55118e9aa547d32213bfcd607efc9dc435fdd748e939a6089b58c67baa894bc"
       }
     ]
   },
   {
-    "characterId": "gf2-mks-omni-shelldron",
-    "displayName": "MKS Omni Shelldron",
+    "characterId": "gf2-mosinnagant",
+    "displayName": "Mosinnagant",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 49930436,
-        "sha256": "8963f91633b40185b68bf587aa2a0aa34d28e824c446400f0fd687f26bdba2bf"
+        "bytes": 6498456,
+        "sha256": "4d452bec76554e3cd0639e3b5441ce1c0bb806531499a94105dc818f171b2e70"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 9543752,
+        "sha256": "d70aa501971a77d0fd61c7abeb86cff71593c9cbfb611dc0e79d45b7a977fccb"
       }
     ]
   },
   {
-    "characterId": "gf2-mks-omni-shelldron-burn",
-    "displayName": "MKS Omni Shelldron Burn",
+    "characterId": "gf2-nagant",
+    "displayName": "Nagant",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3029540,
-        "sha256": "2a0d113eafaeca0a08f5c4d647e6bc67e7ab40ba8a5791b9e8a0024b00a1c50f"
+        "bytes": 8258364,
+        "sha256": "bc3d8a982fd0b1c1dcb0fcb8899a8f5fb819befc05c1fa379ea0afe573fa940c"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 5471868,
+        "sha256": "8976c3c20cc57ca6a10ec96190dd9ba497faa7efd7d265bb7015b8c94b696a6a"
       }
     ]
   },
   {
-    "characterId": "gf2-mks-omni-shelldron-emp",
-    "displayName": "MKS Omni Shelldron EMP",
+    "characterId": "gf2-nemesis",
+    "displayName": "纳美西丝",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2554796,
-        "sha256": "2a373dbc6bf25cb9a01d12d5812b570be0e8b659c9bbd859267c1654068cb1dd"
+        "bytes": 6031468,
+        "sha256": "40e8c4d6696ece234cc6992883749152d0d6ea223d59f5416ad21a52af0a080f"
+      },
+      {
+        "outfitId": "outfit-04",
+        "label": "少前 2 · 外观 04",
+        "source": "girls-frontline-2",
+        "bytes": 4768164,
+        "sha256": "39af70ed5f72a87304aaf14d82e58d443406e6fb0015b9c17d125a8d0f6520d1"
       }
     ]
   },
   {
-    "characterId": "gf2-mks-omni-shelldron-ice",
-    "displayName": "MKS Omni Shelldron Ice",
+    "characterId": "gf2-nemesisgnosis",
+    "displayName": "NemesisGnosis",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2573304,
-        "sha256": "b1059e8dd69fd85540284f41e006ed1a1489aadee6b66393c6f0572517fe692b"
+        "bytes": 10336244,
+        "sha256": "c3a97e06f26852b630fe79810199d752ddd5373b716bd3e18071dd6ad635f403"
       }
     ]
   },
   {
-    "characterId": "gf2-mop",
-    "displayName": "mop",
+    "characterId": "gf2-nikketa",
+    "displayName": "Nikketa",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2818708,
-        "sha256": "e723aef8558f621ffb0c9027dc980b1468efaceec3651de0bc9c1fda4da54f27"
+        "bytes": 9185408,
+        "sha256": "4fab2e222644e97c400e61370998cd67b8d52da0d7b0f0360840b419e8fca365"
       }
     ]
   },
   {
-    "characterId": "gf2-motorcycle-char-alva",
-    "displayName": "Motorcycle char Alva",
+    "characterId": "gf2-ots14",
+    "displayName": "闪电",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1857280,
-        "sha256": "11074b7d45e34c35d295d7fd24c6c5b702710e9f1d7ba6f3ad8d741f17e47f5c"
+        "bytes": 12233660,
+        "sha256": "96b44e8cc4d61a0ce6eee9fbd39c63d870b16f217c3662a0590dc4a3a90489de"
+      },
+      {
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
+        "source": "girls-frontline-2",
+        "bytes": 8982640,
+        "sha256": "d2af8d6a7ce4923831661ceba4637bb11e8b8035e3fc566acb5d8fc56197eabb"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 15256796,
+        "sha256": "c498daf65547bda85923c3a12b9d0d3469920fc2622329fadbc6dd67180d831f"
       }
     ]
   },
   {
-    "characterId": "gf2-motorcycle-char-leva",
-    "displayName": "Motorcycle char Leva",
+    "characterId": "gf2-peri",
+    "displayName": "Peri",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1874496,
-        "sha256": "eec4db1e95d9f549523cacf4fc89617b3a3019dae6ca07d942783b98f11adeae"
+        "bytes": 9644680,
+        "sha256": "af40863dbd180236f1dd33ccab8d1936735513ac08a3532cc754afe4c4cbe895"
       }
     ]
   },
   {
-    "characterId": "gf2-motorcycle-char-vector",
-    "displayName": "Motorcycle char Vector",
+    "characterId": "gf2-phaetusa",
+    "displayName": "Phaetusa",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 1872964,
-        "sha256": "d7588c7f01a4e5e63654fbdea0d9bb278fe1475758184a98c861ec366cd0be5b"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-bearmodule",
-    "displayName": "NONE BearModule",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 12203628,
+        "sha256": "fe8156f143cedd1cbc963b83738c6f68f4056801baba082b35b5a3b8db6f04ae"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
-        "bytes": 762780,
-        "sha256": "f1cd8ae2800ea154ab4e7093168dedfa2c04d02adbad8fe0bef5d22bdd1b3394"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-disturbmodule",
-    "displayName": "NONE DisturbModule",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 907024,
-        "sha256": "1eed922b992921f19632dafa03f3d912adb8bffca4fe04c1a0a4bcfe027b4ee0"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-gunmodule",
-    "displayName": "NONE GunModule",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 844228,
-        "sha256": "faea83add0997dbf097801538b57162a46f5413dcf774e7162448f2b4a0aa774"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-koshmar",
-    "displayName": "NONE Koshmar",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 6408672,
-        "sha256": "2356922895eb5511208aad0f6c6c3879be3b9e29dc94a4e52d2f7e24cfc26914"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-motordrivenlightning",
-    "displayName": "None MotorDrivenLightning",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1746640,
-        "sha256": "b850d49ff9f540b22039b8be30b61ffc7f2a06c6be8534c7f0769860c4744e7d"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-motordrivenn1",
-    "displayName": "None MotorDrivenN1",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2261112,
-        "sha256": "9d80cde0382a699f0841a3cacdb0e26b9cfa703163650aa5739389f5bf35b185"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-motordrivenn2",
-    "displayName": "None MotorDrivenN2",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1982656,
-        "sha256": "d22f59fdf9b43a4527b5450e190b0ba237d1394ee2f8cb426b5a1a4c8a570f10"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-motordrivenn3",
-    "displayName": "None MotorDrivenN3",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1506700,
-        "sha256": "d75a79224ee528667548677f8bfa2b14273836697fe859bc91ce96302699f651"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-motordrivenn4",
-    "displayName": "None MotorDrivenN4",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1700472,
-        "sha256": "9853ea44293bfa042b634fd41ea14d7dd9698875646ded8186bb3bad49cbf157"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-mrpizza",
-    "displayName": "NONE MrPizza",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 885500,
-        "sha256": "f9ad0e18bf5a1d3b02e39404355a38e3c79e54cc4dce787de7b375e7c6b734cd"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-stressmodule",
-    "displayName": "NONE StressModule",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 931796,
-        "sha256": "4b6fea33eb65bba318a87bd0fae98e658f1d67b2e5ab959c3442eeb8f3e06cf1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-tank",
-    "displayName": "None Tank",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5318876,
-        "sha256": "b146b402601e6caa96393a702b3ffc462c2683a3f67da9d7eb9f9f07ef03a467"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-tankbase",
-    "displayName": "None TankBase",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 6706688,
-        "sha256": "51afa3131b1ad2442491a2acd984f99f53ce7a0994a12a36e236f82e93e1c82f"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-tankevo",
-    "displayName": "None TankEvo",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5057004,
-        "sha256": "7eba8a5b8aba4e1055bd4051df4dbbe22ca5abcc8d7bc3a7be132cdb0edfe5c1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-none-unsearchablegirl",
-    "displayName": "NONE UnsearchableGirl",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4595252,
-        "sha256": "8afca8eee3fa2e97c44b7cef6cb63db7b2235e883615da4c1d310bbfd661cff9"
+        "bytes": 8197336,
+        "sha256": "d5d513e555715aade9f392e5573ccaa0757a9ad61e9d7d644fed72efd048930b"
       }
     ]
   },
@@ -2221,48 +1633,6 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-plds-iris-slg-gun",
-    "displayName": "PLDS Iris slg Gun",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 902924,
-        "sha256": "ec70d318f751ca7de87f8c3db3f9dfd48ddd58072928615396f006af4a106c91"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-plds-jawzahr",
-    "displayName": "PLDS Jawzahr",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 6595328,
-        "sha256": "db2caa5a2372300c753f380308ac2c4439232b0c4e8c0c4edaf331e49814987d"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-plds-jawzahrcomplete",
-    "displayName": "PLDS JawzahrComplete",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 10432740,
-        "sha256": "7ce27a69d2fc85de307a8c4055e5ce26e77a1716f24dfdb906ae9cbd18e1ec42"
-      }
-    ]
-  },
-  {
     "characterId": "gf2-plds-nyto",
     "displayName": "涅托",
     "defaultOutfitId": "default",
@@ -2277,184 +1647,121 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-plds-u015support",
-    "displayName": "PLDS U015Support",
+    "characterId": "gf2-qiuhua",
+    "displayName": "Qiuhua",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2642504,
-        "sha256": "25bd1b9964ddc0ec35a0f963789b2b1a472e3f9af304faa48d5e3589bde1a842"
+        "bytes": 8718792,
+        "sha256": "08d21c42a01f8802f3d1552c4374f3f6c15f0467cf349233cddf8d2a49b26c7d"
       }
     ]
   },
   {
-    "characterId": "gf2-plds-u015support-fire",
-    "displayName": "PLDS U015Support Fire",
+    "characterId": "gf2-sakura",
+    "displayName": "Sakura",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2736540,
-        "sha256": "d138afed3d72f5795235c0da130b92ea716b93117d89b0a4e0e578f2f36cdf87"
+        "bytes": 9478872,
+        "sha256": "682eaa96d649276a06c6e99935d6cfe013b967a44fa9e63f299f8242c0badb2e"
       }
     ]
   },
   {
-    "characterId": "gf2-plds-u023melee",
-    "displayName": "PLDS U023Melee",
+    "characterId": "gf2-sextans",
+    "displayName": "Sextans",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2582700,
-        "sha256": "65cc1a4975b0660d567b4bf791ff9b0ccd2e1e84f0ccee480beab9f755c7e3d1"
+        "bytes": 8579580,
+        "sha256": "6c5b69923754429c29b8ff6911b0b9d315c456683881665440dfdbe0212743c2"
+      },
+      {
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
+        "source": "girls-frontline-2",
+        "bytes": 8632464,
+        "sha256": "e07bdf951958267182e467d036703679eaa80d5c0e8fe3da00945e2aa654bf56"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 13271348,
+        "sha256": "c0bf7846f72d97ce98de7348c99f34c79a7e4c7ab9ac965a6ff71026dec2b3af"
       }
     ]
   },
   {
-    "characterId": "gf2-plds-u023melee-fire",
-    "displayName": "PLDS U023Melee Fire",
+    "characterId": "gf2-sharkry",
+    "displayName": "Sharkry",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2706684,
-        "sha256": "519ce10f21f3a96b909cc4fd0691cd690ce60fdc082e341917208a0c01356504"
+        "bytes": 6966844,
+        "sha256": "eb93c9acd9f5542318ea5017f3b732375d0f318944ee38e46f15dd81efd313e3"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 6915272,
+        "sha256": "a08420d1f4f46370b5bead44e9eb78c5fdad7ef29d015d30078cfc242b5ce6c5"
       }
     ]
   },
   {
-    "characterId": "gf2-plds-u033sniper",
-    "displayName": "PLDS U033Sniper",
-    "defaultOutfitId": "default",
+    "characterId": "gf2-soppo",
+    "displayName": "Soppo",
+    "defaultOutfitId": "outfit-01",
     "outfits": [
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
-        "bytes": 2392492,
-        "sha256": "10469900f1d4e11be47faab11c3f7844cb43af0320f7c4eb40443507267a01f2"
+        "bytes": 13804252,
+        "sha256": "cda8d824563b6929b7ba4aa8552d4fcc4977079ad6965b7c7ed25239a213d944"
       }
     ]
   },
   {
-    "characterId": "gf2-plds-u039sniper",
-    "displayName": "PLDS U039Sniper",
+    "characterId": "gf2-springfield",
+    "displayName": "春田",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 2534516,
-        "sha256": "7fd4658d55b76ff6e815d6bbfbed756d0d21f0b024c81394e6e929e8632e3ac3"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-plds-u047smg",
-    "displayName": "PLDS U047SMG",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 10391844,
+        "sha256": "a0f6a99f1c6ed282d1e0c0004ebbf955db06d0a34618502d666a8978b50387ad"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
         "source": "girls-frontline-2",
-        "bytes": 2610360,
-        "sha256": "2698bfd9e12f75d1e24778359558025aa12a17ea2b42953df6c4a21af2fdfcd1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-plds-unitasion",
-    "displayName": "PLDS UnitasIon",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 8340380,
+        "sha256": "e82400a06f586371b58d163c0214fb30d71f9c1a3719ddac892b7ea888ee6d28"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-03",
+        "label": "少前 2 · 外观 03",
         "source": "girls-frontline-2",
-        "bytes": 2070012,
-        "sha256": "0b6f2a398a66e9b808e32c256cc2065e88a25fa609f1b535d5fa8051decc2a0d"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-plds-unitasionn2",
-    "displayName": "PLDS UnitasIonN2",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2154696,
-        "sha256": "6a06ff0362a8a5b514d61ffec05a8425b7a9eafcf39f1a90cf116b772a34df78"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-robella-megaphone",
-    "displayName": "Robella Megaphone",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 535812,
-        "sha256": "c1aef37878ebb3131a89317870a00ef63c377b904dec59f6bd515129df1719a4"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-sbd-giga-entropy",
-    "displayName": "SBD Giga Entropy",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1755128,
-        "sha256": "c0becb0097b506a2e942288b5ebd0f33a9e5f1dd3212e1a5ed2699e945641e62"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-sfg-blusphere02",
-    "displayName": "SFG Blusphere02",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 9851548,
-        "sha256": "5cafb4e95ef1db11a5719ffab329612d46f34babaefd73af12a4a96f714c01f8"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-sk-mopro-processor",
-    "displayName": "SK Mopro Processor",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 6246044,
-        "sha256": "9d0896347d1a13f8b7724fd3ae70560ac88a5233fb9fb0da49f038949b570c34"
+        "bytes": 7809964,
+        "sha256": "f797fe6f62eb6fb8400ef7b4d93895a83adca944d0196085029b8d421486639d"
       }
     ]
   },
@@ -2473,380 +1780,93 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
-    "characterId": "gf2-tx-aegis-artillery-swap",
-    "displayName": "TX Aegis-Artillery SWAP",
+    "characterId": "gf2-tololo",
+    "displayName": "Tololo",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3191652,
-        "sha256": "bb5bac04963b1920ede554ecb588d10d76aa610b8bc9ee29e30137031ecdfe68"
+        "bytes": 7687748,
+        "sha256": "044d41cdb4bbaa40f8a13e8f8bd22df1d914e6edca8c3f7266da62501a5a0378"
       }
     ]
   },
   {
-    "characterId": "gf2-tx-aegis-edge-swap",
-    "displayName": "TX Aegis-Edge SWAP",
-    "defaultOutfitId": "default",
+    "characterId": "gf2-vector",
+    "displayName": "Vector",
+    "defaultOutfitId": "outfit-02",
     "outfits": [
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
         "source": "girls-frontline-2",
-        "bytes": 3102964,
-        "sha256": "ae6020f3a143e9e2b1eb949fcf5144012341ffba4f6c755587e9ec3df9e67510"
+        "bytes": 3426644,
+        "sha256": "2bd4e6edd49e8ed0a6284b1d78ad43b19336a95fd83038cd351228d75f7b50c3"
       }
     ]
   },
   {
-    "characterId": "gf2-tx-aegis-wall-swap",
-    "displayName": "TX Aegis-Wall SWAP",
+    "characterId": "gf2-vepley",
+    "displayName": "维普蕾",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3665184,
-        "sha256": "0f88ef0f3149564e5d4a4c3a84623f81d439c16e447ab9ae9a32500142647a24"
+        "bytes": 4974480,
+        "sha256": "20416719f3cff66c460b9cb7be531f542802b44410d4058834d84b2fa0640326"
+      },
+      {
+        "outfitId": "outfit-02",
+        "label": "少前 2 · 外观 02",
+        "source": "girls-frontline-2",
+        "bytes": 5623160,
+        "sha256": "cc837477d55b193e3d4564afeb490d4b668f7c205a8e22ce7a149877ba500f25"
       }
     ]
   },
   {
-    "characterId": "gf2-tx-aegisedge",
-    "displayName": "TX AegisEdge",
+    "characterId": "gf2-voymastina",
+    "displayName": "Voymastina",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3053708,
-        "sha256": "eb89aa508c0f625051188c0468558cd9f88fb50a46bf816c35b9289fdfdc2d1b"
+        "bytes": 12994232,
+        "sha256": "17ebc56ec7c53271fd08ee5ad7b20f46e329a5ff3ab2d82f1a86a4c124abbde4"
+      },
+      {
+        "outfitId": "outfit-01",
+        "label": "少前 2 · 外观 01",
+        "source": "girls-frontline-2",
+        "bytes": 7623824,
+        "sha256": "9e92af1df32463f8259660048e41135f3640800c70cee2e80933558fbdb61ab4"
       }
     ]
   },
   {
-    "characterId": "gf2-tx-aegiselectric",
-    "displayName": "TX AegisElectric",
+    "characterId": "gf2-welrod",
+    "displayName": "Welrod",
     "defaultOutfitId": "default",
     "outfits": [
       {
         "outfitId": "default",
         "label": "少前 2 · 默认外观",
         "source": "girls-frontline-2",
-        "bytes": 3492912,
-        "sha256": "42e7aa98a1a2179cb89e7ca89c554ff4767b933f99ce3d87d21fe2bd1f0769da"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegisfrontsight",
-    "displayName": "TX AegisFrontsight",
-    "defaultOutfitId": "default",
-    "outfits": [
+        "bytes": 10416612,
+        "sha256": "9b9c6ffddf1613e2e0dd219ed2727214b038a68d679c994ba6dab5e66f9f307d"
+      },
       {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
+        "outfitId": "dorm",
+        "label": "少前 2 · 宿舍",
         "source": "girls-frontline-2",
-        "bytes": 3338960,
-        "sha256": "61635974048c19c38362d5216817c7677a3163bf934daf36b51777ce260c3d29"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegisfrontsight-break",
-    "displayName": "TX AegisFrontsight break",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2776688,
-        "sha256": "eae47d9bebd57513656f0ce0f067a05929fdfc5576322642f3a003d4afa14ffa"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegisjetpack",
-    "displayName": "TX AegisJetpack",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4684852,
-        "sha256": "1ea7d8fb4361297d84dfdde92a1705ad7e94860769095a8e53c4e7a2bbaa36b6"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegisleah",
-    "displayName": "TX AegisLeah",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 5086540,
-        "sha256": "00b33541871ae80ea41a8793a4fa4fee21d3ae31d0a213587c0c5667cf0d9dc0"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegismelee",
-    "displayName": "TX AegisMelee",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 3369796,
-        "sha256": "e1f202be4805e0be0376a7ab2225d185c43807615969df50b73f25702ab603e9"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegissuppress",
-    "displayName": "TX AegisSuppress",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 3487872,
-        "sha256": "a645c768626df8d5c007fdacbbbc1880ecaa7923f21ba418b7baafc676123b0f"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-aegiswall",
-    "displayName": "TX AegisWall",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 4820376,
-        "sha256": "bf1244d2eccab6d46ee8b4b24002c963d8923e6f58a64a254b5c933f2cccac18"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-dinergate",
-    "displayName": "TX Dinergate",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1026568,
-        "sha256": "2c2d52140a220958d1ababb65b642857d96480865e6657774b4f35dff9542d46"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-flarecerberus",
-    "displayName": "TX FlareCerberus",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1820572,
-        "sha256": "dd0d63871d1341dc50833d3798bdd6f8358b049a1fe387e9f0f9487b3b34ac76"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyat",
-    "displayName": "TX Golyat",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 827136,
-        "sha256": "5292ce8e85b31d2c9eb120bc0c5f17f20d2467694c7c6b8a76116a961b7fa6d5"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyatelectric",
-    "displayName": "TX GolyatElectric",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 735512,
-        "sha256": "fd6bf2a3756fd1289ef27555dfe90494c37f8016776a73d5493d8a5c239d1136"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyatfire",
-    "displayName": "TX GolyatFire",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 870588,
-        "sha256": "369c4942e069fd38415d6503627c0e1b680a2a161a4e281f69b7cc2b78a4729b"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyatice",
-    "displayName": "TX GolyatIce",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 734376,
-        "sha256": "09ef2ea57a3e905ada6eca1bd456f68b7f94fbdc290787be73e3be5cd97ebacc"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyatred",
-    "displayName": "TX GolyatRed",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 975668,
-        "sha256": "d946fa8dbfafc75aaa323d6ab718b4a29eb9a903001aef8783798dbe7bdb23e5"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-golyattankbase",
-    "displayName": "TX GolyatTankBase",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 774644,
-        "sha256": "7fb8d2807c6875750a5efed49b3f41fcf64036622b953e4694675259ae7f22c8"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-guardelite",
-    "displayName": "TX GuardElite",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2783072,
-        "sha256": "1875feafc09d978c07143e563707f2832fb661d028849fb10394f68f0bd6d9d1"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-machinespider",
-    "displayName": "TX MachineSpider",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1221496,
-        "sha256": "e1fce535bda0383c1f5b3d7e579a29eef47328ddddbd535fc90cefa2e68fbf10"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-scout",
-    "displayName": "TX Scout",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 802336,
-        "sha256": "439431d132f6ff84e9b8fd29d37c7d0396c385c5dca024c70185b3154e0d820e"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-scoutelite",
-    "displayName": "TX ScoutElite",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 1060876,
-        "sha256": "95dcccb2b50818a3e678ec31fa2acb4feb9fe44388e9b7c57277a22c270f2667"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-tx-smallgoliath",
-    "displayName": "TX SmallGoliath",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 356300,
-        "sha256": "e427303b269570deb7e3f403106a49b57d486776b7733a2a2f4fe132efb49d98"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-xj-bellator",
-    "displayName": "XJ Bellator",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2139228,
-        "sha256": "453a808d12a4ca8b4a6ee121e7d80064c7e1231e1ac76597729f695b6276e619"
-      }
-    ]
-  },
-  {
-    "characterId": "gf2-xj-bellatorstick",
-    "displayName": "XJ BellatorStick",
-    "defaultOutfitId": "default",
-    "outfits": [
-      {
-        "outfitId": "default",
-        "label": "少前 2 · 默认外观",
-        "source": "girls-frontline-2",
-        "bytes": 2205084,
-        "sha256": "fd862a5b709dd80810c59c1b0384e6c5c2bfaa83abd3b096f90c2fdf9bef7b39"
+        "bytes": 9717532,
+        "sha256": "6cc5376c3ac8050e946594a28f1fa029446e3d5493f12b9b4cede2f43beafb3e"
       }
     ]
   },
@@ -2861,6 +1881,20 @@ export const modelRoster: readonly ModelCharacter[] = [
         "source": "girls-frontline-2",
         "bytes": 6261192,
         "sha256": "09d5ca9856c630de49c57a3dc318467f5d99051d42e89406d3fab96f14ca376b"
+      }
+    ]
+  },
+  {
+    "characterId": "gf2-yoohee",
+    "displayName": "YooHee",
+    "defaultOutfitId": "default",
+    "outfits": [
+      {
+        "outfitId": "default",
+        "label": "少前 2 · 默认外观",
+        "source": "girls-frontline-2",
+        "bytes": 9394112,
+        "sha256": "5573624364b1f1f537b55848574327fe9f5d51d2a5f75a712713a1c1adbd8c14"
       }
     ]
   },

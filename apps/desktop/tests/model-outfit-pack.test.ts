@@ -70,4 +70,17 @@ describe('model library outfit pack', () => {
     const oversized = new ArrayBuffer(modelOutfitByteLimit + 1);
     expect(modelOutfitReadResultSchema.safeParse({ ok: true, data: oversized }).success).toBe(false);
   });
+
+  it.skipIf(!existsSync(new URL('snow-fenny/', library)))('loads the 3D and 2D outfits of one MMD character via the same identity', async () => {
+    const readModelOutfit: PetDesktopBridge['readModelOutfit'] = (characterId, outfitId) =>
+      readLibraryModel(fileURLToPath(library), { characterId, outfitId });
+    const signal = new AbortController().signal;
+    const model = await loadModelOutfitPack({ readModelOutfit }, 'snow-fenny', 'mmd-01', signal);
+    const preview = await loadModelOutfitPack({ readModelOutfit }, 'snow-fenny', 'spine-01', signal);
+    expect(model.manifest.characterId).toBe(preview.manifest.characterId);
+    expect(createGltfActions(model.manifest.actions, 'model').menuMotions).toHaveLength(6);
+    expect(createGltfActions(preview.manifest.actions, 'model').menuMotions).toHaveLength(0);
+    expect(preview.readAsset(preview.manifest.thumbnail)).not.toEqual(model.readAsset(model.manifest.thumbnail));
+    await expect(loadSourceMotions(model)).resolves.toBeUndefined();
+  }, 30_000);
 });

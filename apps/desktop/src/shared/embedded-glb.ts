@@ -1,6 +1,6 @@
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_TEXTURE_PIXELS = 48 * 1024 * 1024;
-const MAX_TEXTURE_COUNT = 20;
+const MAX_TEXTURE_COUNT = 24;
 const dimensions: Readonly<Record<string, number>> = {
   SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16,
 };
@@ -92,7 +92,7 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
     const row = type === 'MAT2' ? 2 : type === 'MAT3' ? 3 : type === 'MAT4' ? 4 : undefined;
     const width = row === undefined ? dimension * componentBytes : Math.ceil(row * componentBytes / 4) * 4 * row;
     scalarCount += count * dimension;
-    requireFormat(scalarCount <= 16_000_000);
+    requireFormat(scalarCount <= 18_000_000);
     if (bufferView !== undefined) {
       requireFormat(integer(bufferView, 0, views.length - 1));
       const layout = views[bufferView]!;

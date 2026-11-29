@@ -2,7 +2,7 @@
 export interface ModelOutfit {
   readonly outfitId: string;
   readonly label: string;
-  readonly source: 'island' | 'dorm3d' | 'wuthering-waves';
+  readonly source: 'island' | 'dorm3d' | 'wuthering-waves' | 'mmd' | 'mmd-spine-preview';
   readonly bytes: number;
   readonly sha256: string;
 }
@@ -82,6 +82,209 @@ export const modelRoster: readonly ModelCharacter[] = [
         "source": "dorm3d",
         "bytes": 22790116,
         "sha256": "e144721ee4c5e1c1c6dd1d4a78e213f64e610eb76ea3ee83e9f229e88fc27e2a"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-baize",
+    "displayName": "白泽",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "白泽",
+        "source": "mmd",
+        "bytes": 3824588,
+        "sha256": "4b955a4126d621b9812a12dd1ecb4702f74d0e4c5769a38538eec1ba54dd46c8"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-brahma",
+    "displayName": "三相·梵天",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "大梵天",
+        "source": "mmd",
+        "bytes": 3787712,
+        "sha256": "a648c1877cae831f31bf7d55344ec506ec23060506e7a481380a6b3135b10b2f"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "小梵天",
+        "source": "mmd",
+        "bytes": 4410200,
+        "sha256": "bdb261f16401a2d10b5f0f76a45387fb88d69c0e50a60d2696607596283eb0a1"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-ek-chuah",
+    "displayName": "埃克什瓦",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "埃克什瓦",
+        "source": "mmd",
+        "bytes": 4225800,
+        "sha256": "2f959db3e862c4653be7038ca3927a4670a1eda0fe0780b61ee8c77dca67c622"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-heimdall",
+    "displayName": "海姆达尔",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "海姆达尔",
+        "source": "mmd",
+        "bytes": 3317548,
+        "sha256": "6df5fb928438547c90d94b8a35f6aa7fcc42799401f9ade4ed1a4e8f17e5a39c"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-horus",
+    "displayName": "荷鲁斯",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "荷鲁斯",
+        "source": "mmd",
+        "bytes": 4332912,
+        "sha256": "abf27c4855c5b1fdab8f2a34e02ed19f66b083e8e872fb28bc42ae509ff0c53c"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-jinwu",
+    "displayName": "金乌",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "金乌旗袍",
+        "source": "mmd",
+        "bytes": 3558500,
+        "sha256": "2015555b5acb643c7a1695ce6d1a36b0a9dfadcf4548b40d8cea836e993ad65f"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-lingguang",
+    "displayName": "陵光",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "陵光-珠绣联动",
+        "source": "mmd",
+        "bytes": 3827992,
+        "sha256": "142c9c34588d084b63e97ab1ac5c5366733da5425f536b959fa4db4b9b9cb769"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-linyu",
+    "displayName": "麟钰",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "麟钰",
+        "source": "mmd",
+        "bytes": 3657268,
+        "sha256": "5fd36bea97164f9727869c661c1839591de9e69118ddf022c55bcc1b22fc92ba"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-osiris",
+    "displayName": "奥西里斯",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "S奥西里斯",
+        "source": "mmd",
+        "bytes": 5554076,
+        "sha256": "14a61bc947bccf9fb1b31d8996893b34e0ff3976a15751c2853d3360ab3ae9cf"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "奥西里斯泉州皮",
+        "source": "mmd",
+        "bytes": 5447768,
+        "sha256": "7a572561936ddccd416b24b71eadc6a5ed64a656de1a74914f09b1ed03ad325c"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-serket",
+    "displayName": "塞尔凯特",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "塞尔凯特",
+        "source": "mmd",
+        "bytes": 4379448,
+        "sha256": "0a117dd4a8ce36f67232b3e834a72b4cc5d42b6aa8738f9886347a3bb43253df"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-skuld",
+    "displayName": "诗蔻蒂",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "诗蔻蒂",
+        "source": "mmd",
+        "bytes": 5579496,
+        "sha256": "56d3a43a10c8278f8a502600d0606d227cddb5a4875af53444261144494f071f"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "诗蔻蒂吸血鬼",
+        "source": "mmd",
+        "bytes": 4446232,
+        "sha256": "fc821d704522692822a919ca292a2b58903ecb60bbf06412ebb09dbbc7955223"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-verthandi",
+    "displayName": "薇儿丹蒂",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "薇儿",
+        "source": "mmd",
+        "bytes": 3073080,
+        "sha256": "804982b57a9f519b64fbe0157a3a14af2478c35a7236df7da520d687164ef684"
+      }
+    ]
+  },
+  {
+    "characterId": "aether-wadjet",
+    "displayName": "瓦吉特",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "瓦吉特",
+        "source": "mmd",
+        "bytes": 4651360,
+        "sha256": "b22021caf56dbb75d975b01a338d77e5910a80e2b9a08b658e3c68a7d77f14ea"
       }
     ]
   },
@@ -1941,6 +2144,293 @@ export const modelRoster: readonly ModelCharacter[] = [
     ]
   },
   {
+    "characterId": "nikke-alice",
+    "displayName": "爱丽丝",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 21314088,
+        "sha256": "e5ca7a4d74015ab6fd55973f2110ab4a271b79fa66fbeba4f84ad2320562de58"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2334204,
+        "sha256": "1dbc3f6fe3fe3d5998cf0f478f7fb3b17e856bd6baca165b4cb255f3c1f4c07c"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-anis",
+    "displayName": "阿妮斯",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 16574972,
+        "sha256": "52a8a3fbca1c7bac8ea3bc381e96390db5bcf0113615490c5719b00ab4af399c"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "星光",
+        "source": "mmd",
+        "bytes": 18195576,
+        "sha256": "98278bc9d3f8d625bbe6eaf35d527182c9adbcb581163881139813803bfe37f2"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2270244,
+        "sha256": "c169c94dce9f432ed5221b37ff507554c151f7a009c426b41fee2d2842618c1e"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-bay",
+    "displayName": "贝伊",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2195612,
+        "sha256": "5e98fc6d17f836796435542999591d170ef8358f8e993b1a0cfc7b1753af9adf"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-diesel",
+    "displayName": "迪塞尔",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "披风",
+        "source": "mmd",
+        "bytes": 24882792,
+        "sha256": "5ccd3c66fe3b0787120bb9bd03bed075e5f111a214305ed5354a5155dde87271"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "无披风",
+        "source": "mmd",
+        "bytes": 18338176,
+        "sha256": "6fc0b0808cc09da9cc69bbe3cce8abfcc46ad72cdca79f1190341d5c28dc011d"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-dorothy",
+    "displayName": "桃乐丝",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 24228220,
+        "sha256": "2c507d2ac513394efeaf8b1a19d5ff8e56f6641a04346fde7f3721222bbbeb55"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 4785932,
+        "sha256": "10354be827ff9fc09f0e47954b02bd4f49342d29d1d0164f75010c9e1adcdc4d"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "夏日 Doro",
+        "source": "mmd",
+        "bytes": 2738572,
+        "sha256": "f4d40ed956d8570a033627ceff0d5394f4e6f414fb7b7ced1550483085876233"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-elegg",
+    "displayName": "伊莱格",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2510288,
+        "sha256": "3edf53cfb512efa3244859a01ac18ac67364629486c0b1b406c08f77c75bb8b3"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-marian",
+    "displayName": "玛丽安",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 15784604,
+        "sha256": "d7dbcb1cf095681bc90732db8741d40a8cfecdd9897f8adeae66d08ba622330e"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "神罚",
+        "source": "mmd",
+        "bytes": 32757960,
+        "sha256": "dbda45915f969b74a2df22275c54b79fb90d175ed44b007217cf89aef30a349d"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-mustang",
+    "displayName": "马士丁",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 37442872,
+        "sha256": "134c57959946c7e981e636be45d1d7b8996e10acc9029c304a62d9e4b57950fb"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-neon",
+    "displayName": "尼恩",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 27516564,
+        "sha256": "4ee607cda02563ea4b9afeb05cabfb58d681594297ddcd39896fba276edc9d23"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2770580,
+        "sha256": "a5b347d7a92973d62bbd25b08d8aad0a4607e05b24b3bf912b4026b3413044f5"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-privaty",
+    "displayName": "普丽瓦蒂",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "不友善的女仆 · Q 版",
+        "source": "mmd",
+        "bytes": 3594812,
+        "sha256": "034a18f7605c00c52c8f2f5f3dca2271dbfc07284daebf0ac61a491eebd34ea7"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-rapi",
+    "displayName": "拉毗",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 22648304,
+        "sha256": "0037d1575ac8adb748f7e0054eebce80f0494a3596c8f151c02f5ad2352018fb"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 1843344,
+        "sha256": "8de4fd06ecc971a8a31a161ddfad5151335f337a2674e1130ee5717655b923b9"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-rapunzel",
+    "displayName": "长发公主",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 37464284,
+        "sha256": "29ec16a14975a2020a31f0a70221eca0a4ede8b15bdf8ab1af1a86168fb61da8"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-red-hood",
+    "displayName": "小红帽",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 1856932,
+        "sha256": "0405e520a19a7607d4f73608598fc71722e53e6ab2dcf672f86623f6e050a083"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-rupee",
+    "displayName": "露菲",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "Q 版",
+        "source": "mmd",
+        "bytes": 2407860,
+        "sha256": "ddf96a70588528d45c900ea1049b5fa6c30841b8afd6547ba20f58d378709515"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-scarlet",
+    "displayName": "红莲",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 34117180,
+        "sha256": "be8ecefae61e32a9d14cdf77f85e5810095004bf84dc92dc96f9ec2a37af3eab"
+      }
+    ]
+  },
+  {
+    "characterId": "nikke-snow-white",
+    "displayName": "白雪公主",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "常规造型",
+        "source": "mmd",
+        "bytes": 51293800,
+        "sha256": "9abf7a3f3aa6ec594653e05e06d4bc916afe2471025a611ab55d562942a397de"
+      }
+    ]
+  },
+  {
     "characterId": "noshiro",
     "displayName": "能代",
     "defaultOutfitId": "dorm-noshoes",
@@ -2000,6 +2490,622 @@ export const modelRoster: readonly ModelCharacter[] = [
         "source": "dorm3d",
         "bytes": 8912228,
         "sha256": "0656ce5031aa769a426c928e73582c3658e15a1a4d40f66d7d5b61a00cd9da9b"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-acacia",
+    "displayName": "安卡希雅",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "安卡希雅-时之重奏",
+        "source": "mmd",
+        "bytes": 5989944,
+        "sha256": "4f88ad51afd011e90aa91531e366bb469f8bf4b98b25b0d1a81880542d110529"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "安卡希雅-叶荫闲趣（权重裙版）",
+        "source": "mmd",
+        "bytes": 5844472,
+        "sha256": "9966561a7f6bef7c6bd45d90461bce9b2416c8d5be0987b481770ebbc8719bbe"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "安卡希雅-叶荫闲趣（物理裙版）",
+        "source": "mmd",
+        "bytes": 5878800,
+        "sha256": "0af74f034627a145b90267785ee71e839e626e19f5a4072eb319fdeed1a38beb"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 缘音回响",
+        "source": "mmd-spine-preview",
+        "bytes": 683664,
+        "sha256": "f87eb0b380598aad2b06f814466adb17e7a6eb1c40db9d754aa803d9167a3925"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 叶荫闲趣",
+        "source": "mmd-spine-preview",
+        "bytes": 449784,
+        "sha256": "2bb8128c72f2fafe6a86b122381cdf6e4f77b09e8d352c7ecb41babd856a8dff"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-bubu",
+    "displayName": "卜卜",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "卜卜-灵鉴 绮恋星灵（白丝版）",
+        "source": "mmd",
+        "bytes": 5932480,
+        "sha256": "78f3c21727efa62a780ad1ccd65a3f83decddac95950fdefdf58066da5166e11"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "卜卜-灵鉴 绮恋星灵（裸足版）",
+        "source": "mmd",
+        "bytes": 6027948,
+        "sha256": "e49653102fc56b538e4a54b8ec3e518c6285beeb224dddef6cbde3ae1cea735b"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "卜卜-畅饮狂欢",
+        "source": "mmd",
+        "bytes": 5145652,
+        "sha256": "7170ec42f1bea00e631dcb4571d391a60be812148157c8dbdaa4e9b2c6b30177"
+      },
+      {
+        "outfitId": "mmd-04",
+        "label": "卜卜-元气愈养",
+        "source": "mmd",
+        "bytes": 5856240,
+        "sha256": "83f2be1cfa23630e77472c8bd9322692034e30b388697d4cc6c590ce4f32aaa3"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 畅饮狂欢",
+        "source": "mmd-spine-preview",
+        "bytes": 509620,
+        "sha256": "bf4b243cac5598c9a6791302d694961ef80c6fbc5fca64c310e76a42213769bd"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 绮恋星灵",
+        "source": "mmd-spine-preview",
+        "bytes": 612152,
+        "sha256": "698bc3d4641b2e0564b80f258d788ecfca651c6bd21d181185bfdc12caf802d8"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-chaoyi",
+    "displayName": "朝翼",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "朝翼-绮锦流韵",
+        "source": "mmd",
+        "bytes": 6240612,
+        "sha256": "b143ba0e7462048260e129f14f29e8504e4a38a66ebee2ac26bc6a42702593bf"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-chenxing",
+    "displayName": "辰星",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "辰星-琼弦 柔倚身畔",
+        "source": "mmd",
+        "bytes": 4217680,
+        "sha256": "ab1c6ac4455d51aa269481d9dc3ae9352e562c57e394bf517ad978e073c2b11c"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 欣描红妆",
+        "source": "mmd-spine-preview",
+        "bytes": 816080,
+        "sha256": "48a10f3c80e9c56785704936d1b1017e16391c3039384b6edf07c6f87a3941aa"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-cherino",
+    "displayName": "克罗瑞娜",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "克罗瑞娜-皎月幽祈",
+        "source": "mmd",
+        "bytes": 5802228,
+        "sha256": "173c9f7c2bd28427681b09f662b66607f838827a688668c2c7d4676791bb75be"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "克罗瑞娜-皎月幽祈（变身后形态）",
+        "source": "mmd",
+        "bytes": 6862880,
+        "sha256": "210c20d99835db780dc133747176b15b3fb691dc2ea5a16e75c2b6866dac0c4d"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 皎月幽祈（差分）",
+        "source": "mmd-spine-preview",
+        "bytes": 596960,
+        "sha256": "2d13993d0b3f79cdd9873ac0ab585138d39959562241edf88fd05ddf1e9639aa"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 皎月幽祈",
+        "source": "mmd-spine-preview",
+        "bytes": 591732,
+        "sha256": "757e3353e95a05b4cd82ec29e13e8b05413d857f671c903baa324a7bdbc4cb5e"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-enigma",
+    "displayName": "琴诺",
+    "defaultOutfitId": "spine-01",
+    "outfits": [
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 清荷雅弈",
+        "source": "mmd-spine-preview",
+        "bytes": 547236,
+        "sha256": "8c05aaed076ceed5ad48c02ab9cf22a310117456ce6df0eae0a6f025f9e84e77"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-fenny",
+    "displayName": "芬妮",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "芬妮-辉耀",
+        "source": "mmd",
+        "bytes": 5154656,
+        "sha256": "87df7092cb99d99f4914de6e152629b64808cdac73363d731cc990fad99e226e"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "辉耀-绽于恋时",
+        "source": "mmd",
+        "bytes": 7669348,
+        "sha256": "031bb07f8b2aa86a4bf79aea7e79499178cb7c8e504d1857255c6f5ef51e3ad0"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "芬妮-澄意 夕晖蜜约",
+        "source": "mmd",
+        "bytes": 6566084,
+        "sha256": "c9b46a4f597b7c5ef975910a8da1598152e4dd2831c511abfbae549fec1f8a90"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 夕晖蜜约",
+        "source": "mmd-spine-preview",
+        "bytes": 605724,
+        "sha256": "82e4a9c98685ad2159a5ab18d2c57124f0ca6b0d2cc074108b2d68a1a590ddf0"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 颂夜欢歌",
+        "source": "mmd-spine-preview",
+        "bytes": 632760,
+        "sha256": "ecb7dd1fca2c2a4c4086b800c24ca743d190ec70533264dbf4617b8e02cfb4e8"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-fritia",
+    "displayName": "芙提雅",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "芙提雅-炬芯 国主驾到",
+        "source": "mmd",
+        "bytes": 5238932,
+        "sha256": "e4f5a8c3e119d831f1e313d36f96524ba4aa954e0c9059b7328b6db63461d69c"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-haru",
+    "displayName": "晴",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "晴-霆光 剑意逍遥",
+        "source": "mmd",
+        "bytes": 6501372,
+        "sha256": "1ce9a63a3175b19bcb49633a24a29747bd5fec5471064c4386f98b7f69a49691"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "晴-霆光 清光虔愿（白丝版）",
+        "source": "mmd",
+        "bytes": 6904944,
+        "sha256": "9b5ecc61641c13b95e867dca5c0f9e69f1edddce59c23befe9b891e8349f8f8d"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "晴-霆光 清光虔愿（光腿版）",
+        "source": "mmd",
+        "bytes": 6528676,
+        "sha256": "974f4ab363224be41562e785211088478244021f9a8a54a8bd8a4eeff7404afc"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 清光虔愿",
+        "source": "mmd-spine-preview",
+        "bytes": 671792,
+        "sha256": "c5f5a06f4b319d9a61fbfd7dee9a925e724c030e6f94eb955c80a9e30db5dedd"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-ichal",
+    "displayName": "伊切尔",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "伊切尔-绒绒漫步",
+        "source": "mmd",
+        "bytes": 6993960,
+        "sha256": "898e1510741227c5598d7edcb7f175c38d16dc6fa7c0e8f7559489be41fa96e7"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-jixiang",
+    "displayName": "悸响",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "悸响-轻罗曼舞",
+        "source": "mmd",
+        "bytes": 6313688,
+        "sha256": "42587079d137205ab0d150f6d144554bc77f48eadfff6aef3f8a34f2fd3ed6f1"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-katya",
+    "displayName": "凯茜娅",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "凯茜娅-狂诗 花间蝶踪",
+        "source": "mmd",
+        "bytes": 6777528,
+        "sha256": "5c751b3ac50b6a6d8f553cd35196f7cbb583597c301729c1818c74be8ba71f29"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "狂诗-星抚恋音",
+        "source": "mmd",
+        "bytes": 8164596,
+        "sha256": "8d7a3013b72476014fe6b5ea91f7ed0a885ddc85bde0bd3d8d0cb67a9bdc53eb"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 星抚恋音",
+        "source": "mmd-spine-preview",
+        "bytes": 678300,
+        "sha256": "1c74c23acead604a6605fef61a9b32812a9301e7e695f41e4bc76f2d724f2928"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 花间蝶踪",
+        "source": "mmd-spine-preview",
+        "bytes": 596400,
+        "sha256": "13b5379c80ca55fec428d1a64318caddcb33571ae88c60aa3f3eafee50895768"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-lanfeng",
+    "displayName": "澜风",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "澜风-秘密侍奉",
+        "source": "mmd",
+        "bytes": 5184960,
+        "sha256": "2a5af0b2d2fe231ecd8cf329cdbd3c28cecadee1ee875f163f64ee7ee367f20d"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-lyfe",
+    "displayName": "里芙",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "里芙-无限之视",
+        "source": "mmd",
+        "bytes": 6415580,
+        "sha256": "ef6192c2c8181dc0e41598961ee2daddedc11b37119f36d0c0fc08648e66d578"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "里芙-归航一心",
+        "source": "mmd",
+        "bytes": 4634976,
+        "sha256": "7be2390323863765e383721cfa44e1699534af381271f5125399ca41b7715b18"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "无限之视-爱意凝晶",
+        "source": "mmd",
+        "bytes": 8174100,
+        "sha256": "1e09046541279b5362452eef94c70bd927da83939d4ef939f09a5cace89c0a7b"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-marian",
+    "displayName": "茉莉安",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "雨燕-绯染夜幕",
+        "source": "mmd",
+        "bytes": 4249660,
+        "sha256": "3247c629dbde6fb8e6abfaf7f8754bde144de438876d2b8ceb2ff528e4e01a0d"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "茉莉安-霄鹰 纯白恋羽",
+        "source": "mmd",
+        "bytes": 9626400,
+        "sha256": "ea58605821c9be882b601a7637e677118ab019c1f401fbb122a490d31f858581"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 纯白恋羽",
+        "source": "mmd-spine-preview",
+        "bytes": 785904,
+        "sha256": "da5366d79f24d641bbeb5f3a5eba6d363db754cd14790fd01e3d805c566804ac"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-mauxir",
+    "displayName": "猫汐尔",
+    "defaultOutfitId": "spine-01",
+    "outfits": [
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 喵语祈念",
+        "source": "mmd-spine-preview",
+        "bytes": 673504,
+        "sha256": "f929b69018f39e13ec3fc315346e5fc36224692d83d0807c92f59676e38e3426"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-mia",
+    "displayName": "米娅",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "米娅-星彩",
+        "source": "mmd",
+        "bytes": 6458360,
+        "sha256": "5736a13eae8ff20e2fbcd25fe2ef79e1eaaccd3fc04a6f114b89bd2fdb224df3"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "米娅-星彩 暗空魅影",
+        "source": "mmd",
+        "bytes": 5324932,
+        "sha256": "7607130204f2d7fb7282cda11447d93c3df70de6039c926257c3ac04cc44d0fb"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "米娅-星彩 暗空魅影（大招形态）",
+        "source": "mmd",
+        "bytes": 5398792,
+        "sha256": "f20c58e893797df0d5554df00f915620c7cfb71fe4f341c2430b42561d69e326"
+      },
+      {
+        "outfitId": "mmd-04",
+        "label": "米娅-星彩 祥云徜戏",
+        "source": "mmd",
+        "bytes": 6531052,
+        "sha256": "fedb506a94c7558d4ae4fe7a5145254080a4ef82d8eb5de949705b939ca4ded6"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 暗空魅影",
+        "source": "mmd-spine-preview",
+        "bytes": 679940,
+        "sha256": "4c204789132d1cdc49319bdc7e1db09571d17456885287104049fd5444e4d30e"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 祥云徜戏",
+        "source": "mmd-spine-preview",
+        "bytes": 797672,
+        "sha256": "decb77ad6ac7b7411852570ab46934ed7e3e507165c4aae7c1b8dcc1a8b707cf"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-nerya",
+    "displayName": "奈莉德",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "奈莉德-冥河代理人 热沙激浪",
+        "source": "mmd",
+        "bytes": 5438248,
+        "sha256": "00e00ebd3f5dcc66a00f61dc1418d01f3fc8b166a909dfa5017159540cbe47b5"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "奈莉德 游闲心舒",
+        "source": "mmd",
+        "bytes": 5873168,
+        "sha256": "2e6cc2e924b38d5ed4cf1ffe94db3d94d864befef1c1236e647ab50e21ecf1c0"
+      },
+      {
+        "outfitId": "mmd-03",
+        "label": "奈莉德-晨曦统令",
+        "source": "mmd",
+        "bytes": 5776064,
+        "sha256": "9576f88ad565f351a9454caa793b055d4f54ad416ea1d89400e46907cb1177fb"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 热沙激浪",
+        "source": "mmd-spine-preview",
+        "bytes": 580100,
+        "sha256": "6308e0402f9c0f5d7de712d490bdcd48fa3b5117b6fe40b6e964f47025ea7842"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-siris",
+    "displayName": "瑟瑞斯",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "瑟瑞斯-悠游 碧波浮游",
+        "source": "mmd",
+        "bytes": 5999148,
+        "sha256": "68425c74b212f5697494cf592796db754dd7cd1051f37f3995f24f20fa7c8f2f"
+      },
+      {
+        "outfitId": "mmd-02",
+        "label": "瑟瑞斯-悠游 霄倾君怀",
+        "source": "mmd",
+        "bytes": 6714252,
+        "sha256": "9a2ad8ef661e03ff203c2b79f48dd89d432c24f3ebc28c4ce4ba6ed1a491541b"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 碧波浮游",
+        "source": "mmd-spine-preview",
+        "bytes": 807868,
+        "sha256": "b029f1d41cd8e515549e4c64d4af97d94c7a9446c6ee39bc45c01d54a08aa431"
+      },
+      {
+        "outfitId": "spine-02",
+        "label": "Q 版静态 · 霄倾君怀",
+        "source": "mmd-spine-preview",
+        "bytes": 788180,
+        "sha256": "38f447d2f6d99f8711723cad2abdd37e59ca3693d9197aa60690f144d5e5e902"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-tess",
+    "displayName": "苔丝",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "绮幻-恋如花舞",
+        "source": "mmd",
+        "bytes": 8132412,
+        "sha256": "a4083fe742ef86059160b0e4e78f82c106285f2765e3838a68e4c0db0aa5482a"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 恋如花舞",
+        "source": "mmd-spine-preview",
+        "bytes": 731432,
+        "sha256": "9b943dcd291fc70901f2f08e94c7aa26554e5f008e744491425c0360f8edb4d8"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-vidya",
+    "displayName": "薇蒂雅",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "薇蒂雅-天鹅座 海境鲛梦",
+        "source": "mmd",
+        "bytes": 5654380,
+        "sha256": "d220e974433a21ad7801fc46cabafb18e8b5930b71be8cedbd844c957d9d1699"
+      },
+      {
+        "outfitId": "spine-01",
+        "label": "Q 版静态 · 海境鲛梦",
+        "source": "mmd-spine-preview",
+        "bytes": 600212,
+        "sha256": "a15669c6329fefda8651e34f8fdc529b0da87661c944687c2e9f81e81c6985fb"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-yao",
+    "displayName": "肴",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "肴-夜天光 暖雾凝眸",
+        "source": "mmd",
+        "bytes": 5047800,
+        "sha256": "f9065c9d0e4d6fc64081f55d6cba3a4edbf7c2ca8ec5d77db592c6b0833b489f"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-youshao",
+    "displayName": "幽潮",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "幽潮-甜蜜困扰",
+        "source": "mmd",
+        "bytes": 6077792,
+        "sha256": "75721330b88cd2b96f60cab98e0f6e76b7307b6bf78b5ef4886108905cd1b9e0"
+      }
+    ]
+  },
+  {
+    "characterId": "snow-yunjing",
+    "displayName": "胧嫣",
+    "defaultOutfitId": "mmd-01",
+    "outfits": [
+      {
+        "outfitId": "mmd-01",
+        "label": "胧嫣-瑞狐 珠光曳影",
+        "source": "mmd",
+        "bytes": 8601308,
+        "sha256": "0d658ee0136bad557b5f78b2b05d1592e4f537ac89f87d54782e23534c9cd865"
       }
     ]
   },

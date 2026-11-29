@@ -1,0 +1,372 @@
+[
+  {
+    "characterId": "snow-ichal", "displayName": "伊切尔",
+    "outfits": [
+      ["mmd-01", "伊切尔-绒绒漫步", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】伊切尔-绒绒漫步/伊切尔-绒绒漫步.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-lyfe", "displayName": "里芙",
+    "outfits": [
+      ["mmd-01", "里芙-无限之视", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】里芙-无限之视/里芙-无限之视.pmx"],
+      ["mmd-02", "里芙-归航一心", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】里芙-归航一心/里芙-归航一心.pmx"],
+      ["mmd-03", "无限之视-爱意凝晶", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】无限之视-爱意凝晶/无限之视-爱意凝晶.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-fenny", "displayName": "芬妮",
+    "outfits": [
+      ["mmd-01", "芬妮-辉耀", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】芬妮-辉耀/芬妮-辉耀.pmx"],
+      ["mmd-02", "辉耀-绽于恋时", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】辉耀-绽于恋时/辉耀-绽于恋时.pmx"],
+      ["mmd-03", "芬妮-澄意 夕晖蜜约", "尘白禁区/芬妮-澄意 夕晖蜜约/芬妮-澄意 夕晖蜜约.pmx"],
+      ["spine-01", "Q 版静态 · 夕晖蜜约", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/Q版spine/芬妮-澄意 夕晖蜜约/芬妮-澄意 夕晖蜜约_拆分（改.psd"],
+      ["spine-02", "Q 版静态 · 颂夜欢歌", "尘白禁区/芬妮-澄意 颂夜欢歌 （Spine）/芬妮-澄意 颂夜欢歌_拆分.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-chenxing", "displayName": "辰星",
+    "outfits": [
+      ["mmd-01", "辰星-琼弦 柔倚身畔", "尘白禁区/辰星-琼弦 柔倚身畔/辰星-琼弦 柔倚身畔.pmx"],
+      ["spine-01", "Q 版静态 · 欣描红妆", "尘白禁区/辰星-琼弦 欣描红妆 （Spine）/辰星-琼弦 欣描红妆/辰星-琼弦 欣描红妆-拆分(改.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-cherino", "displayName": "克罗瑞娜",
+    "outfits": [
+      ["mmd-01", "克罗瑞娜-皎月幽祈", "尘白禁区/克罗瑞娜-皎月幽祈/克罗瑞娜-皎月幽祈.pmx"],
+      ["mmd-02", "克罗瑞娜-皎月幽祈（变身后形态）", "尘白禁区/克罗瑞娜-皎月幽祈/克罗瑞娜-皎月幽祈（变身后形态）.pmx"],
+      ["spine-01", "Q 版静态 · 皎月幽祈（差分）", "尘白禁区/克罗瑞娜-绯月 皎月幽祈 （Spine）/克罗瑞娜-绯月 皎月幽祈/克罗瑞娜 皎月幽祈_拆分-差分.psd"],
+      ["spine-02", "Q 版静态 · 皎月幽祈", "尘白禁区/克罗瑞娜-绯月 皎月幽祈 （Spine）/克罗瑞娜-绯月 皎月幽祈/克罗瑞娜 皎月幽祈_拆分.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-katya", "displayName": "凯茜娅",
+    "outfits": [
+      ["mmd-01", "凯茜娅-狂诗 花间蝶踪", "尘白禁区/凯茜娅-狂诗 花间蝶踪/凯茜娅-狂诗 花间蝶踪.pmx"],
+      ["mmd-02", "狂诗-星抚恋音", "尘白禁区/合题诗篇 官方活动附件/【尘白禁区】狂诗-星抚恋音/狂诗-星抚恋音.pmx"],
+      ["spine-01", "Q 版静态 · 星抚恋音", "尘白禁区/凯茜娅-狂诗 星抚恋音 （Spine）/凯茜娅-狂诗 星抚恋音/凯茜娅-狂诗 星抚恋音.psd"],
+      ["spine-02", "Q 版静态 · 花间蝶踪", "尘白禁区/凯茜娅-狂诗 花间蝶踪 （Spine）/凯茜娅-狂诗 花间蝶踪.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-bubu", "displayName": "卜卜",
+    "outfits": [
+      ["mmd-01", "卜卜-灵鉴 绮恋星灵（白丝版）", "尘白禁区/卜卜-灵鉴 绮恋星灵/卜卜-灵鉴 绮恋星灵（白丝版）.pmx"],
+      ["mmd-02", "卜卜-灵鉴 绮恋星灵（裸足版）", "尘白禁区/卜卜-灵鉴 绮恋星灵/卜卜-灵鉴 绮恋星灵（裸足版）.pmx"],
+      ["mmd-03", "卜卜-畅饮狂欢", "尘白禁区/合题诗篇 官方活动附件/【尘白禁区】卜卜 畅饮狂欢/卜卜-畅饮狂欢.pmx"],
+      ["mmd-04", "卜卜-元气愈养", "尘白禁区/渊沉曙色 官方活动附件/【尘白禁区】卜卜-元气愈养/卜卜-元气愈养.pmx"],
+      ["spine-01", "Q 版静态 · 畅饮狂欢", "尘白禁区/卜卜-小天师 畅饮狂欢 （Spine）/卜卜-小天师 畅饮狂欢/卜卜 畅饮狂欢_拆分(改.psd"],
+      ["spine-02", "Q 版静态 · 绮恋星灵", "尘白禁区/卜卜-灵鉴 绮恋星灵 （Spine）/卜卜-灵鉴 绮恋星灵_拆分.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-haru", "displayName": "晴",
+    "outfits": [
+      ["mmd-01", "晴-霆光 剑意逍遥", "尘白禁区/晴-霆光 剑意逍遥/晴-霆光 剑意逍遥.pmx"],
+      ["mmd-02", "晴-霆光 清光虔愿（白丝版）", "尘白禁区/晴-霆光 清光虔愿/晴-霆光 清光虔愿（白丝版）.pmx"],
+      ["mmd-03", "晴-霆光 清光虔愿（光腿版）", "尘白禁区/晴-霆光 清光虔愿/晴-霆光 清光虔愿（光腿版）.pmx"],
+      ["spine-01", "Q 版静态 · 清光虔愿", "尘白禁区/晴-霆光 清光虔愿 （Spine）/晴-霆光 清光虔愿（修.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-nerya", "displayName": "奈莉德",
+    "outfits": [
+      ["mmd-01", "奈莉德-冥河代理人 热沙激浪", "尘白禁区/奈莉德-冥河代理人 热沙激浪/奈莉德-冥河代理人 热沙激浪.pmx"],
+      ["mmd-02", "奈莉德 游闲心舒", "尘白禁区/奈莉德-冥河代理人 游闲心舒/奈莉德 游闲心舒.pmx"],
+      ["mmd-03", "奈莉德-晨曦统令", "尘白禁区/渊沉曙色 官方活动附件/【尘白禁区】奈莉德-晨曦统令/奈莉德-晨曦统令.pmx"],
+      ["spine-01", "Q 版静态 · 热沙激浪", "尘白禁区/奈莉德-冥河代理人 热沙激浪 （Spine）/奈莉德-冥河代理人 热沙激浪_拆分（改.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-acacia", "displayName": "安卡希雅",
+    "outfits": [
+      ["mmd-01", "安卡希雅-时之重奏", "尘白禁区/安卡希雅-时之重奏/安卡希雅-时之重奏.pmx"],
+      ["mmd-02", "安卡希雅-叶荫闲趣（权重裙版）", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/MMD模型/【尘白禁区】安卡希雅-[不予显示] 叶荫闲趣/安卡希雅-叶荫闲趣（权重裙版）.pmx"],
+      ["mmd-03", "安卡希雅-叶荫闲趣（物理裙版）", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/MMD模型/【尘白禁区】安卡希雅-[不予显示] 叶荫闲趣/安卡希雅-叶荫闲趣（物理裙版）.pmx"],
+      ["spine-01", "Q 版静态 · 缘音回响", "尘白禁区/安卡希雅-时之重奏 缘音回响 （Spine）/安卡希雅-时之重奏 缘音回响.psd"],
+      ["spine-02", "Q 版静态 · 叶荫闲趣", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/Q版spine/安卡希雅-[不予显示] 叶荫闲趣/安卡希雅-叶荫闲趣_拆解_r（改.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-yao", "displayName": "肴",
+    "outfits": [
+      ["mmd-01", "肴-夜天光 暖雾凝眸", "尘白禁区/肴-夜天光 暖雾凝眸/肴-夜天光 暖雾凝眸.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-siris", "displayName": "瑟瑞斯",
+    "outfits": [
+      ["mmd-01", "瑟瑞斯-悠游 碧波浮游", "尘白禁区/瑟瑞斯-悠游 碧波浮游/瑟瑞斯-悠游 碧波浮游.pmx"],
+      ["mmd-02", "瑟瑞斯-悠游 霄倾君怀", "尘白禁区/瑟瑞斯-悠游 霄倾君怀/瑟瑞斯-悠游 霄倾君怀.pmx"],
+      ["spine-01", "Q 版静态 · 碧波浮游", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/Q版spine/瑟瑞斯-悠游 碧波浮游/瑟瑞斯-悠游 碧波浮游_拆分(改.psd"],
+      ["spine-02", "Q 版静态 · 霄倾君怀", "尘白禁区/瑟瑞斯-悠游 霄倾君怀 （Spine）/瑟瑞斯-悠游 霄倾君怀.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-vidya", "displayName": "薇蒂雅",
+    "outfits": [
+      ["mmd-01", "薇蒂雅-天鹅座 海境鲛梦", "尘白禁区/薇蒂雅-天鹅座 海境鲛梦/薇蒂雅-天鹅座 海境鲛梦.pmx"],
+      ["spine-01", "Q 版静态 · 海境鲛梦", "尘白禁区/灿海假日 官方活动附件/尘白禁区-【灿海假日】素材下载 9月23日/Q版spine/薇蒂雅-天鹅座 海境鲛梦/薇蒂雅-天鹅座 海境鲛梦_拆分（改.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-mia", "displayName": "米娅",
+    "outfits": [
+      ["mmd-01", "米娅-星彩", "尘白禁区/米娅-星彩/米娅-星彩.pmx"],
+      ["mmd-02", "米娅-星彩 暗空魅影", "尘白禁区/米娅-星彩 暗空魅影/米娅-星彩 暗空魅影.pmx"],
+      ["mmd-03", "米娅-星彩 暗空魅影（大招形态）", "尘白禁区/米娅-星彩 暗空魅影/米娅-星彩 暗空魅影（大招形态）.pmx"],
+      ["mmd-04", "米娅-星彩 祥云徜戏", "尘白禁区/米娅-星彩 祥云徜戏/米娅-星彩 祥云徜戏.pmx"],
+      ["spine-01", "Q 版静态 · 暗空魅影", "尘白禁区/米娅-星彩 暗空魅影 （Spine）/米娅-星彩 暗空魅影_拆分(修.psd"],
+      ["spine-02", "Q 版静态 · 祥云徜戏", "尘白禁区/米娅-星彩 祥云徜戏 （Spine）/米娅-星彩 祥云徜戏.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-mauxir", "displayName": "猫汐尔",
+    "outfits": [
+      ["spine-01", "Q 版静态 · 喵语祈念", "尘白禁区/猫汐尔-莲驱 喵语祈念 （Spine）/猫汐尔-莲驱 喵语祈念_拆分.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-enigma", "displayName": "琴诺",
+    "outfits": [
+      ["spine-01", "Q 版静态 · 清荷雅弈", "尘白禁区/琴诺-悖谬 清荷雅弈 （Spine）/琴诺&莫尔索-悖谬 清荷雅弈.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-tess", "displayName": "苔丝",
+    "outfits": [
+      ["mmd-01", "绮幻-恋如花舞", "尘白禁区/合题诗篇 官方活动附件/【尘白禁区】绮幻-恋如花舞/绮幻-恋如花舞.pmx"],
+      ["spine-01", "Q 版静态 · 恋如花舞", "尘白禁区/苔丝-绮幻 恋如花舞 （Spine）/苔丝-绮幻 恋如花舞/苔丝-绮幻 恋如花舞.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-marian", "displayName": "茉莉安",
+    "outfits": [
+      ["mmd-01", "雨燕-绯染夜幕", "尘白禁区/2.0 空都演绎 官方活动模型 2024-07-23/【尘白禁区】雨燕-绯染夜幕/雨燕-绯染夜幕.pmx"],
+      ["mmd-02", "茉莉安-霄鹰 纯白恋羽", "尘白禁区/茉莉安-霄鹰 纯白恋羽/茉莉安-霄鹰 纯白恋羽.pmx"],
+      ["spine-01", "Q 版静态 · 纯白恋羽", "尘白禁区/茉莉安-霄鹰 纯白恋羽 （Spine）/茉莉安-霄鹰 纯白恋羽.psd"]
+    ]
+  },
+  {
+    "characterId": "snow-fritia", "displayName": "芙提雅",
+    "outfits": [
+      ["mmd-01", "芙提雅-炬芯 国主驾到", "尘白禁区/芙提雅-炬芯 国主驾到/芙提雅-炬芯 国主驾到.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-yunjing", "displayName": "胧嫣",
+    "outfits": [
+      ["mmd-01", "胧嫣-瑞狐 珠光曳影", "尘白禁区/胧嫣-瑞狐 珠光曳影/胧嫣-瑞狐 珠光曳影.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-youshao", "displayName": "幽潮",
+    "outfits": [
+      ["mmd-01", "幽潮-甜蜜困扰", "尘白禁区/幽潮-甜蜜困扰/幽潮-甜蜜困扰.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-jixiang", "displayName": "悸响",
+    "outfits": [
+      ["mmd-01", "悸响-轻罗曼舞", "尘白禁区/悸响-轻罗曼舞/悸响-轻罗曼舞.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-lanfeng", "displayName": "澜风",
+    "outfits": [
+      ["mmd-01", "澜风-秘密侍奉", "尘白禁区/合题诗篇 官方活动附件/【尘白禁区】澜风-秘密侍奉/澜风-秘密侍奉.pmx"]
+    ]
+  },
+  {
+    "characterId": "snow-chaoyi", "displayName": "朝翼",
+    "outfits": [
+      ["mmd-01", "朝翼-绮锦流韵", "尘白禁区/渊沉曙色 官方活动附件/【尘白禁区】朝翼-绮锦流韵/朝翼-绮锦流韵.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-baize", "displayName": "白泽",
+    "outfits": [
+      ["mmd-01", "白泽", "深空之眼/Baize_白澤/白泽4.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-ek-chuah", "displayName": "埃克什瓦",
+    "outfits": [
+      ["mmd-01", "埃克什瓦", "深空之眼/Ek Chuah_エクチュアフ/埃克什瓦/埃克什瓦.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-jinwu", "displayName": "金乌",
+    "outfits": [
+      ["mmd-01", "金乌旗袍", "深空之眼/Golden Sparrow_金雀釵/金乌旗袍1.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-heimdall", "displayName": "海姆达尔",
+    "outfits": [
+      ["mmd-01", "海姆达尔", "深空之眼/Heimdall_ヘイムダル/海姆达尔1.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-horus", "displayName": "荷鲁斯",
+    "outfits": [
+      ["mmd-01", "荷鲁斯", "深空之眼/Horus_ホルス/深空之眼—荷鲁斯/荷鲁斯3.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-brahma", "displayName": "三相·梵天",
+    "outfits": [
+      ["mmd-01", "大梵天", "深空之眼/Intimate Playmate_無双の相棒/三相·梵天「无间玩伴」/大梵天2.0/大梵天4.0.pmx"],
+      ["mmd-02", "小梵天", "深空之眼/Intimate Playmate_無双の相棒/三相·梵天「无间玩伴」/小梵天/小梵天4.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-linyu", "displayName": "麟钰",
+    "outfits": [
+      ["mmd-01", "麟钰", "深空之眼/Linyu_麟鈺/麟钰2.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-skuld", "displayName": "诗蔻蒂",
+    "outfits": [
+      ["mmd-01", "诗蔻蒂", "深空之眼/Skuld_スクルド/诗蔻蒂3.0.pmx"],
+      ["mmd-02", "诗蔻蒂吸血鬼", "深空之眼/Nocturnal Evermore_エヴァーナイト/诗蔻蒂永夜眷恋/诗蔻蒂吸血鬼1.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-osiris", "displayName": "奥西里斯",
+    "outfits": [
+      ["mmd-01", "S奥西里斯", "深空之眼/Soulfeather - Osiris_バーンドフェザー・オシリス/S奥西里斯/S奥西里斯/S奥西里斯3.0.pmx"],
+      ["mmd-02", "奥西里斯泉州皮", "深空之眼/Scarlet Bloom_舞い降りし赤き華/奥西里斯泉州皮2.0/奥西里斯泉州皮1.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-serket", "displayName": "塞尔凯特",
+    "outfits": [
+      ["mmd-01", "塞尔凯特", "深空之眼/Serket_セルケト/塞尔凯特2.0/塞尔凯特3.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-lingguang", "displayName": "陵光",
+    "outfits": [
+      ["mmd-01", "陵光-珠绣联动", "深空之眼/Spring Whispers_春衣を試み/陵光-珠绣联动3.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-verthandi", "displayName": "薇儿丹蒂",
+    "outfits": [
+      ["mmd-01", "薇儿", "深空之眼/To the Future Us_未来のわたしたちへ/薇儿1.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "aether-wadjet", "displayName": "瓦吉特",
+    "outfits": [
+      ["mmd-01", "瓦吉特", "深空之眼/Wadjet_ワジット/瓦吉特2.0.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-alice", "displayName": "爱丽丝",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/Nikke-Alice/alice-Apose.pmx"],
+      ["mmd-02", "Q 版", "胜利女神-妮姬/Alice_SD_MMD/Alice/Alice.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-anis", "displayName": "阿妮斯",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/Nikke-Anis/Anis-Apose.pmx"],
+      ["mmd-02", "星光", "胜利女神-妮姬/Anis_Star/Anis：Star/Anis：Star MMD/anis3.pmx"],
+      ["mmd-03", "Q 版", "胜利女神-妮姬/Anis_SD_MMD/Anis/Anis.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-bay", "displayName": "贝伊",
+    "outfits": [
+      ["mmd-01", "Q 版", "胜利女神-妮姬/Bay_SD_MMD/Bay/Bay.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-dorothy", "displayName": "桃乐丝",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Dorothy/dorothy_mmd.pmx"],
+      ["mmd-02", "Q 版", "胜利女神-妮姬/Dorothy_SD_MMD/Dorothy/Dorothy.pmx"],
+      ["mmd-03", "夏日 Doro", "胜利女神-妮姬/DORO_MMD/NIKKE-SUMMERDORO/Doro.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-elegg", "displayName": "伊莱格",
+    "outfits": [
+      ["mmd-01", "Q 版", "胜利女神-妮姬/Elegg_SD_MMD/Elegg/Elegg.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-neon", "displayName": "尼恩",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Neon_mmd/Neon_mmd.pmx"],
+      ["mmd-02", "Q 版", "胜利女神-妮姬/Neon_SD_MMD/Neon/Neon.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-diesel", "displayName": "迪塞尔",
+    "outfits": [
+      ["mmd-01", "披风", "胜利女神-妮姬/Nikke-Diesel/Nikke-Diesel/DIESEL-with-cloak.pmx"],
+      ["mmd-02", "无披风", "胜利女神-妮姬/Nikke-Diesel/Nikke-Diesel/DIESEL-without-cloak.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-scarlet", "displayName": "红莲",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Hongryeon/Hongryeon-mmd.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-marian", "displayName": "玛丽安",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/Nikke-Marian/Marian_Apose.pmx"],
+      ["mmd-02", "神罚", "胜利女神-妮姬/NIKKE-Modernia/modernia_mmd.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-mustang", "displayName": "马士丁",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Mustang_mmd/mustang_mmd.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-rapi", "displayName": "拉毗",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/Nikke-Rapi/nikke.pmx"],
+      ["mmd-02", "Q 版", "胜利女神-妮姬/Rapi_SD_MMD/Rapi/Rapi.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-rapunzel", "displayName": "长发公主",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Rapunzel/Rapunzel_mmd.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-snow-white", "displayName": "白雪公主",
+    "outfits": [
+      ["mmd-01", "常规造型", "胜利女神-妮姬/NIKKE-Snowwhite_mmd/Sonwwhite_mmd.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-privaty", "displayName": "普丽瓦蒂",
+    "outfits": [
+      ["mmd-01", "不友善的女仆 · Q 版", "胜利女神-妮姬/PrivatyUM_SD_MMD/PrivatyUM/PrivatyUM.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-red-hood", "displayName": "小红帽",
+    "outfits": [
+      ["mmd-01", "Q 版", "胜利女神-妮姬/RedHood_SD_MMD/RedHood/RedHood.pmx"]
+    ]
+  },
+  {
+    "characterId": "nikke-rupee", "displayName": "露菲",
+    "outfits": [
+      ["mmd-01", "Q 版", "胜利女神-妮姬/Rupee_SD_MMD/Rupee/Rupee.pmx"]
+    ]
+  }
+]

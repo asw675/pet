@@ -14,7 +14,7 @@ const definition = (id: string) => {
 
 describe('the identity-based model roster', () => {
   it('lists one Aegir with both variants and a distinct second starter', () => {
-    expect(CHARACTER_CATALOG_VERSION).toBe(5);
+    expect(CHARACTER_CATALOG_VERSION).toBe(6);
     expect(CHARACTER_CATALOG.filter(c => c.characterId.startsWith('aegir')).map(c => [c.characterId, c.displayName, c.basePower]))
       .toEqual([['aegir','埃吉尔',30]]);
     expect([...STARTER_CHARACTER_IDS].sort()).toEqual(starters);

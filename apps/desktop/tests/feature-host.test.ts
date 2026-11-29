@@ -341,6 +341,41 @@ describe('actual Main feature IPC and lifecycle (mocked Electron)', () => {
     }
   });
 
+  it('confirms a batch once and reports successful and failed moves separately', async () => {
+    const resourcesPath = await mkdtemp(join(tmpdir(), 'mock-pet-batch-delete-'));
+    const previous = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
+    Object.defineProperty(process, 'resourcesPath', { configurable: true, value: resourcesPath });
+    const first = { characterId: 'jinxi', outfitId: 'wuwa-10011' };
+    const second = { characterId: 'jinxi', outfitId: 'wuwa-20011' };
+    electronMock.trash.mockReset()
+      .mockImplementationOnce((path: string) => rename(path, join(resourcesPath, 'recycled.glb')))
+      .mockRejectedValueOnce(new Error('recycle unavailable'));
+    try {
+      for (const outfit of [first, second]) {
+        const directory = join(resourcesPath, 'model-library', outfit.characterId, outfit.outfitId);
+        await mkdir(directory, { recursive: true });
+        await writeFile(join(directory, 'model.glb'), 'local');
+      }
+      f.cc.focus();
+      const channel = DESKTOP_IPC.modelLibraryDeleteBatch;
+      expect(await f.call(channel, [first, first])).toEqual({ ok: false, code: 'INVALID_REQUEST' });
+      expect(await f.call(channel, [first, { ...second, outfitId: 'unknown' }])).toEqual({ ok: false, code: 'NOT_FOUND' });
+      expect(electronMock.prompt).not.toHaveBeenCalled();
+      expect(await f.call(channel, [first, second])).toMatchObject({
+        ok: true, removed: [first], failed: [{ outfit: second, code: 'STORAGE_ERROR' }],
+        state: { revision: 1, missing: expect.arrayContaining([first]) },
+      });
+      expect(electronMock.prompt).toHaveBeenCalledOnce();
+      expect(electronMock.trash).toHaveBeenCalledTimes(2);
+      expect(f.cc.webContents.sent.filter((item: { channel: string }) => item.channel === DESKTOP_IPC.modelLibraryChanged)).toHaveLength(1);
+    } finally {
+      electronMock.trash.mockReset();
+      if (previous) Object.defineProperty(process, 'resourcesPath', previous);
+      else Reflect.deleteProperty(process, 'resourcesPath');
+      await rm(resourcesPath, { recursive: true, force: true });
+    }
+  });
+
   it('skips a missing outfit when cycling and rejects explicitly choosing it', async () => {
     const resourcesPath = await mkdtemp(join(tmpdir(), 'mock-pet-cycle-'));
     const previous = Object.getOwnPropertyDescriptor(process, 'resourcesPath');

@@ -44,6 +44,12 @@ const alternativeJoints: Partial<Record<string, readonly string[]>> = {
   Neck: ['MidNeckA01', 'LeftGeneralNeckA01'],
   Spine1: ['Spine', 'MidSpineA02', 'MidSpineA01', 'LeftGeneralSpineA01'],
 };
+const girlsFrontlineJoints: Readonly<Record<string, string>> = {
+  Head: 'Head_M', Neck: 'Neck_M', Spine1: 'Spine1_M',
+  'L UpperArm': 'Shoulder_L', 'R UpperArm': 'Shoulder_R', 'L Forearm': 'Elbow_L', 'R Forearm': 'Elbow_R',
+  'R Hand': 'Wrist_R', 'L Thigh': 'Hip_L', 'R Thigh': 'Hip_R', 'L Calf': 'Knee_L', 'R Calf': 'Knee_R',
+  'L Toe0': 'Toes_L', 'R Toe0': 'Toes_R', 'L Foot': 'Ankle_L', 'R Foot': 'Ankle_R',
+};
 
 function armDrop(shoulder: Object3D | undefined, elbow: Object3D | undefined): number {
   if (!shoulder || !elbow) return 0;
@@ -52,7 +58,7 @@ function armDrop(shoulder: Object3D | undefined, elbow: Object3D | undefined): n
 }
 
 /** Uses named rig joints when available, with avatar-wide motion for unrigged exports. */
-export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): GltfAvatar {
+export function prepareGltfAvatar(model: Group, { idleDetails = false, girlsFrontline2 = false } = {}): GltfAvatar {
   const avatar = new Group();
   const pivot = new Group();
   const oriented = new Group();
@@ -77,6 +83,9 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false } = {}): G
       const match = nodes.get(key(label));
       if (match && !(match instanceof Mesh)) return match;
     }
+    const alias = girlsFrontline2 && girlsFrontlineJoints[name];
+    const match = alias ? nodes.get(key(alias)) : undefined;
+    if (match && !(match instanceof Mesh)) return match;
     return undefined;
   };
   const worldPoint = (name: string) => node(name)?.getWorldPosition(new Vector3());

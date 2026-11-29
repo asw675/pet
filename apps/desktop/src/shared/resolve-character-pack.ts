@@ -20,6 +20,8 @@ export interface ResolvePackOptions {
   appVersion: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Only the application's integrity-pinned model library opts in. */
+  bundledAnimations?: boolean;
   /** Test/platform injection; default is Web Crypto SHA-256. */
   digest?: (bytes: Uint8Array) => Promise<string>;
 }
@@ -63,7 +65,7 @@ interface ResolvedVariantBase {
 export type ResolvedPackVariant =
   | (ResolvedVariantBase & { readonly renderer: 'sprite'; readonly atlas: SpriteAtlas })
   | (ResolvedVariantBase & { readonly renderer: 'static' })
-  | { readonly renderer: 'gltf'; readonly id: string; readonly entry: string }
+  | { readonly renderer: 'gltf'; readonly id: string; readonly entry: string; readonly bundledAnimations?: true }
   | { readonly renderer: 'cubism'; readonly id: string; readonly entry: string; readonly model: CubismModelSettings;
     readonly textures: readonly { readonly path: string; readonly size: PackImageSize }[] };
 
@@ -282,9 +284,10 @@ export async function resolvePack(
       } else if (variant.renderer === 'gltf') {
         const data = verified.get(variant.entry);
         if (!data) fail('INVALID_GLTF');
-        try { validateEmbeddedGlb(data); }
+        try { validateEmbeddedGlb(data, options.bundledAnimations); }
         catch { fail('INVALID_GLTF'); }
-        variants.push({ renderer: 'gltf', id: variant.id, entry: variant.entry });
+        variants.push({ renderer: 'gltf', id: variant.id, entry: variant.entry,
+          ...(options.bundledAnimations ? { bundledAnimations: true } : {}) });
       } else if (variant.renderer === 'cubism') {
         const jsonBytes = verified.get(variant.entry);
         if (!jsonBytes) fail('INVALID_CUBISM');

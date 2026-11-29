@@ -72,7 +72,7 @@ export async function loadModelOutfitPack(
       if (!response.ok) throw new Error('Outfit model unavailable');
       return new Uint8Array(response.data);
     },
-  }, { characterId, packVersion, appVersion, signal });
+  }, { characterId, packVersion, appVersion, signal, bundledAnimations: outfit.source === 'girls-frontline-2' });
   if (outfit.source !== 'island' && outfit.source !== 'dorm3d') return pack;
   const controllers: Readonly<Record<string, string>> = outfit.source === 'island' ? islandControllers : dormControllers;
   const family = controllers[characterId + '/' + outfit.outfitId];

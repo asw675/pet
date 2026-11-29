@@ -1,0 +1,1776 @@
+[
+  {
+    "characterId": "gf2-aelg-chaos",
+    "displayName": "AELG Chaos",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-aelg-cocoon",
+    "displayName": "AELG Cocoon",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-aelg-cocoonphase2",
+    "displayName": "AELG CocoonPhase2",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-aelg-cordyceps",
+    "displayName": "AELG Cordyceps",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-aelg-juno",
+    "displayName": "AELG Juno",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-apron",
+    "displayName": "Apron",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-drweeding",
+    "displayName": "Bolidao DrWeeding",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-hackergurad",
+    "displayName": "Bolidao HackerGurad",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-phantomcannon-poison",
+    "displayName": "Bolidao PhantomCannon Poison",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-phantomcannon-water",
+    "displayName": "Bolidao PhantomCannon Water",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-proffertilizer",
+    "displayName": "Bolidao ProfFertilizer",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-reclamationexpertphantom",
+    "displayName": "Bolidao ReclamationExpertPhantom",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-schsmoke",
+    "displayName": "Bolidao SCHSmoke",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-strangedoll",
+    "displayName": "Bolidao StrangeDoll",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-bolidao-tttargeting",
+    "displayName": "Bolidao TtTargeting",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-cf-darture-default",
+    "displayName": "CF Darture default",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-cf-losesextans",
+    "displayName": "CF LoseSextans",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-cf-sextans",
+    "displayName": "CF Sextans",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-cheeta",
+    "displayName": "Cheeta",
+    "outfits": [
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-clukay",
+    "displayName": "可露凯",
+    "outfits": [
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-commanderfemale",
+    "displayName": "指挥官（女）",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ],
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ],
+      [
+        "outfit-02",
+        "少前 2 · 外观 02"
+      ],
+      [
+        "outfit-03",
+        "少前 2 · 外观 03"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-commandermale",
+    "displayName": "指挥官（男）",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ],
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ],
+      [
+        "outfit-02",
+        "少前 2 · 外观 02"
+      ],
+      [
+        "outfit-03",
+        "少前 2 · 外观 03"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-commanderneutral",
+    "displayName": "指挥官（中性）",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ],
+      [
+        "outfit-02",
+        "少前 2 · 外观 02"
+      ],
+      [
+        "outfit-03",
+        "少前 2 · 外观 03"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-daiyan",
+    "displayName": "黛烟",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-dinergate-commendcenter",
+    "displayName": "Dinergate commendCenter",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-eberbird",
+    "displayName": "EberBird",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-eberevents",
+    "displayName": "EberEvents",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-eberpig",
+    "displayName": "EberPig",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-eberrhino",
+    "displayName": "EberRhino",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-arrowthornelite",
+    "displayName": "Elid ArrowThornElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-atrocitythorn-doomcryst",
+    "displayName": "ELID AtrocityThorn Doomcryst",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-bat",
+    "displayName": "ELID Bat",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-bombbug",
+    "displayName": "Elid BombBug",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crocodeer",
+    "displayName": "Elid Crocodeer",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crocodeer-corrosion",
+    "displayName": "Elid Crocodeer Corrosion",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crocodeer-water",
+    "displayName": "Elid Crocodeer Water",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crocodeerpoison",
+    "displayName": "Elid CrocodeerPoison",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crustacean01",
+    "displayName": "ELID Crustacean01",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-crustacean02",
+    "displayName": "ELID Crustacean02",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-elitebutterfly",
+    "displayName": "ELID EliteButterfly",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-hammerthorn",
+    "displayName": "Elid HammerThorn",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-hemotentacular",
+    "displayName": "ELID Hemotentacular",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-nemertea",
+    "displayName": "Elid Nemertea",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-obshare",
+    "displayName": "Elid Obshare",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-pitsardelite-slg-root",
+    "displayName": "Elid PitsardElite slg root",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-scophinxmoths",
+    "displayName": "Elid ScophinxMoths",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-sheepshead-dinosaur",
+    "displayName": "ELID Sheepshead Dinosaur",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-spider",
+    "displayName": "Elid Spider",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-spider-little",
+    "displayName": "Elid Spider Little",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-elid-variantbeasteel",
+    "displayName": "ELID VariantBeasteel",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-executionsquad01",
+    "displayName": "ExecutionSquad01",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-berserker",
+    "displayName": "FB Berserker",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-commander",
+    "displayName": "FB Commander",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-commanderelite",
+    "displayName": "FB CommanderElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-feibangzy",
+    "displayName": "FB FeiBangZY",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-feibangzyelite",
+    "displayName": "FB FeiBangZYElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-feibangzyelitel",
+    "displayName": "FB FeiBangZYEliteL",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-felade-electric",
+    "displayName": "FB Felade Electric",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-felaskju-fire",
+    "displayName": "FB Felaskju Fire",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-guard",
+    "displayName": "FB Guard",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-hammer",
+    "displayName": "FB Hammer",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-heal",
+    "displayName": "FB Heal",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-imbiber",
+    "displayName": "FB Imbiber",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-ironside",
+    "displayName": "FB Ironside",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-oljefat",
+    "displayName": "FB Oljefat",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-pincer",
+    "displayName": "FB Pincer",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-ravn",
+    "displayName": "FB Ravn",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-svejk",
+    "displayName": "FB Svejk",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-svejkelite",
+    "displayName": "FB SvejkElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-targetmachineking",
+    "displayName": "FB TargetMachineKing",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-targetmachinen1",
+    "displayName": "FB TargetMachineN1",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-targetmachinen2",
+    "displayName": "FB TargetMachineN2",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-fb-tosk",
+    "displayName": "FB Tosk",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-florencebear",
+    "displayName": "FlorenceBear",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-helena",
+    "displayName": "Helena",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-arges",
+    "displayName": "JF Arges",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-brontes",
+    "displayName": "JF Brontes",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-doe",
+    "displayName": "JF Doe",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-hydra",
+    "displayName": "JF Hydra",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-paladin",
+    "displayName": "JF Paladin",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-steropes",
+    "displayName": "JF Steropes",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-surveyingteam",
+    "displayName": "JF SurveyingTeam",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jf-typhon",
+    "displayName": "JF Typhon",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jle-mammoth",
+    "displayName": "JLE Mammoth",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jle-needlegalaxy01",
+    "displayName": "JLE NeedleGalaxy01",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jle-needlegalaxy03",
+    "displayName": "JLE NeedleGalaxy03",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-jle-needlegalaxy03tentacle",
+    "displayName": "JLE NeedleGalaxy03tentacle",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-kuro",
+    "displayName": "卡萝",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ],
+      [
+        "dorm",
+        "少前 2 · 宿舍"
+      ],
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-lindsugar",
+    "displayName": "LindSugar",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-liushih-horse",
+    "displayName": "Liushih Horse",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-macqiato",
+    "displayName": "Macqiato",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mayling",
+    "displayName": "美玲",
+    "outfits": [
+      [
+        "dorm",
+        "少前 2 · 宿舍"
+      ],
+      [
+        "dorm-no-bag",
+        "少前 2 · 宿舍（无背包）"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mecha-guard",
+    "displayName": "Mecha Guard",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mecha-melee",
+    "displayName": "Mecha Melee",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mecha-supperess",
+    "displayName": "Mecha Supperess",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mecha-support",
+    "displayName": "Mecha Support",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mgdrone",
+    "displayName": "MGDrone",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-misc-bastion",
+    "displayName": "MISC Bastion",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mishty",
+    "displayName": "米什缇",
+    "outfits": [
+      [
+        "outfit-01",
+        "少前 2 · 外观 01"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-missile",
+    "displayName": "Missile",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mks-omni-shelldron",
+    "displayName": "MKS Omni Shelldron",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mks-omni-shelldron-burn",
+    "displayName": "MKS Omni Shelldron Burn",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mks-omni-shelldron-emp",
+    "displayName": "MKS Omni Shelldron EMP",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mks-omni-shelldron-ice",
+    "displayName": "MKS Omni Shelldron Ice",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-mop",
+    "displayName": "mop",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-motorcycle-char-alva",
+    "displayName": "Motorcycle char Alva",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-motorcycle-char-leva",
+    "displayName": "Motorcycle char Leva",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-motorcycle-char-vector",
+    "displayName": "Motorcycle char Vector",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-bearmodule",
+    "displayName": "NONE BearModule",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-disturbmodule",
+    "displayName": "NONE DisturbModule",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-gunmodule",
+    "displayName": "NONE GunModule",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-koshmar",
+    "displayName": "NONE Koshmar",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-motordrivenlightning",
+    "displayName": "None MotorDrivenLightning",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-motordrivenn1",
+    "displayName": "None MotorDrivenN1",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-motordrivenn2",
+    "displayName": "None MotorDrivenN2",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-motordrivenn3",
+    "displayName": "None MotorDrivenN3",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-motordrivenn4",
+    "displayName": "None MotorDrivenN4",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-mrpizza",
+    "displayName": "NONE MrPizza",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-stressmodule",
+    "displayName": "NONE StressModule",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-tank",
+    "displayName": "None Tank",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-tankbase",
+    "displayName": "None TankBase",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-tankevo",
+    "displayName": "None TankEvo",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-none-unsearchablegirl",
+    "displayName": "NONE UnsearchableGirl",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-ateraxis",
+    "displayName": "PLDS Ateraxis",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-ateraxisfusion",
+    "displayName": "PLDS AteraxisFusion",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-chiloveig",
+    "displayName": "PLDS Chiloveig",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-iris",
+    "displayName": "PLDS Iris",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-iris-slg-gun",
+    "displayName": "PLDS Iris slg Gun",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-jawzahr",
+    "displayName": "PLDS Jawzahr",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-jawzahrcomplete",
+    "displayName": "PLDS JawzahrComplete",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-nyto",
+    "displayName": "涅托",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u015support",
+    "displayName": "PLDS U015Support",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u015support-fire",
+    "displayName": "PLDS U015Support Fire",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u023melee",
+    "displayName": "PLDS U023Melee",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u023melee-fire",
+    "displayName": "PLDS U023Melee Fire",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u033sniper",
+    "displayName": "PLDS U033Sniper",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u039sniper",
+    "displayName": "PLDS U039Sniper",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-u047smg",
+    "displayName": "PLDS U047SMG",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-unitasion",
+    "displayName": "PLDS UnitasIon",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-plds-unitasionn2",
+    "displayName": "PLDS UnitasIonN2",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-robella-megaphone",
+    "displayName": "Robella Megaphone",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-sbd-giga-entropy",
+    "displayName": "SBD Giga Entropy",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-sfg-blusphere02",
+    "displayName": "SFG Blusphere02",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-sk-mopro-processor",
+    "displayName": "SK Mopro Processor",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-suomi",
+    "displayName": "索米",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegis-artillery-swap",
+    "displayName": "TX Aegis-Artillery SWAP",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegis-edge-swap",
+    "displayName": "TX Aegis-Edge SWAP",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegis-wall-swap",
+    "displayName": "TX Aegis-Wall SWAP",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegisedge",
+    "displayName": "TX AegisEdge",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegiselectric",
+    "displayName": "TX AegisElectric",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegisfrontsight",
+    "displayName": "TX AegisFrontsight",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegisfrontsight-break",
+    "displayName": "TX AegisFrontsight break",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegisjetpack",
+    "displayName": "TX AegisJetpack",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegisleah",
+    "displayName": "TX AegisLeah",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegismelee",
+    "displayName": "TX AegisMelee",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegissuppress",
+    "displayName": "TX AegisSuppress",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-aegiswall",
+    "displayName": "TX AegisWall",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-dinergate",
+    "displayName": "TX Dinergate",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-flarecerberus",
+    "displayName": "TX FlareCerberus",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyat",
+    "displayName": "TX Golyat",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyatelectric",
+    "displayName": "TX GolyatElectric",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyatfire",
+    "displayName": "TX GolyatFire",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyatice",
+    "displayName": "TX GolyatIce",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyatred",
+    "displayName": "TX GolyatRed",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-golyattankbase",
+    "displayName": "TX GolyatTankBase",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-guardelite",
+    "displayName": "TX GuardElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-machinespider",
+    "displayName": "TX MachineSpider",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-scout",
+    "displayName": "TX Scout",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-scoutelite",
+    "displayName": "TX ScoutElite",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-tx-smallgoliath",
+    "displayName": "TX SmallGoliath",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-xj-bellator",
+    "displayName": "XJ Bellator",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-xj-bellatorstick",
+    "displayName": "XJ BellatorStick",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  },
+  {
+    "characterId": "gf2-xj-niter",
+    "displayName": "XJ Niter",
+    "outfits": [
+      [
+        "default",
+        "少前 2 · 默认外观"
+      ]
+    ]
+  }
+]

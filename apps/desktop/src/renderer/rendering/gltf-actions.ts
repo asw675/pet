@@ -2,6 +2,7 @@ import type { CharacterPackManifest } from '@pet-desktop/contracts';
 import { ActionController, type AnimationClip } from './action-controller';
 import type { SourceMotionOption } from './adaptive-renderer-host';
 import type { SourceMotionPlayer } from './source-motions';
+import type { EmbeddedMotions } from './gltf-embedded-motions';
 
 /** Explicitly enabled by a model pack. The ID is the menu request and the name
  * is the clip played on the model's own rig. */
@@ -45,7 +46,7 @@ interface BorrowedMotionLibrary {
 
 export function createGltfActions(manifestActions: CharacterPackManifest['actions'], variantId: string,
   source?: SourceMotionPlayer, borrowed?: BorrowedMotionLibrary,
-  capabilities?: { gestures: ReadonlySet<string>; expressions: ReadonlySet<string> }) {
+  capabilities?: { gestures: ReadonlySet<string>; expressions: ReadonlySet<string> }, embedded?: EmbeddedMotions) {
   const actions: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [semantic, variants] of Object.entries(manifestActions)) {
     const clip = variants[variantId];
@@ -55,6 +56,11 @@ export function createGltfActions(manifestActions: CharacterPackManifest['action
   actions.wake ??= 'wake';
   const clips = { ...motionClips };
   const menuMotions: SourceMotionOption[] = [];
+  for (const [id, clip] of embedded?.clips ?? []) {
+    actions[id] = id;
+    clips[id] = { frames: [{ durationMs: Math.ceil(clip.duration * 1000) }] };
+    menuMotions.push({ id, name: clip.name, label: clip.name.replace(/^c_/iu, '').replaceAll('_', ' ') });
+  }
   if (source) {
     for (const [id, motion] of source.motions) {
       clips[id] = { frames: [{ durationMs: Math.ceil(motion.duration * 1000) }] };

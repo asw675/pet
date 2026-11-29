@@ -18,6 +18,19 @@ export const modelLibraryDeleteResultSchema = z.discriminatedUnion('ok', [
 ]);
 export type ModelLibraryDeleteResult = z.infer<typeof modelLibraryDeleteResultSchema>;
 
+export const modelLibraryBatchRequestSchema = z.array(modelOutfitRequestSchema).min(1).max(4096)
+  .refine(outfits => new Set(outfits.map(({ characterId, outfitId }) => characterId + '/' + outfitId)).size === outfits.length);
+const deleteFailure = modelLibraryDeleteResultSchema.options[1];
+export const modelLibraryBatchResultSchema = z.discriminatedUnion('ok', [
+  z.strictObject({
+    ok: z.literal(true), state: modelLibraryStateSchema,
+    removed: z.array(modelOutfitRequestSchema).max(4096),
+    failed: z.array(z.strictObject({ outfit: modelOutfitRequestSchema, code: deleteFailure.shape.code })).max(4096),
+  }),
+  deleteFailure,
+]);
+export type ModelLibraryBatchResult = z.infer<typeof modelLibraryBatchResultSchema>;
+
 const modelBytes = z.custom<ArrayBuffer>((value) => Object.prototype.toString.call(value) === '[object ArrayBuffer]'
   && (value as ArrayBuffer).byteLength > 0 && (value as ArrayBuffer).byteLength <= modelOutfitByteLimit);
 

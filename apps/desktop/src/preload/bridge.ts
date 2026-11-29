@@ -9,7 +9,7 @@ import type {
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import { characterPackChangedSchema, characterPackRequestSchema, characterPackResultMatches, characterPackResultSchema } from '../shared/character-pack-ipc';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
-import { modelLibraryDeleteResultSchema, modelLibraryStateSchema, modelOutfitReadResultSchema, modelOutfitRequestSchema,
+import { modelLibraryBatchRequestSchema, modelLibraryBatchResultSchema, modelLibraryDeleteResultSchema, modelLibraryStateSchema, modelOutfitReadResultSchema, modelOutfitRequestSchema,
   type ModelLibraryState, type ModelOutfitRequest, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
 import { chatStreamEventSchema } from '@pet-desktop/contracts/ai';
 import { aiIntentSchema,aiResultMatches,aiResultSchema,credentialSaveSchema,credentialRevokeSchema } from '../shared/ai-ipc';
@@ -44,7 +44,7 @@ import { diagnosticsExportResultSchema } from '../shared/diagnostics-ipc';
 import type { DiagnosticsExportResult } from '../shared/diagnostics-ipc';
 
 type InvokeChannel = typeof DESKTOP_IPC.characterPackRequest | typeof DESKTOP_IPC.modelOutfitRead | typeof DESKTOP_IPC.hostRequest | typeof DESKTOP_IPC.request | typeof DESKTOP_IPC.getStatus
-  | typeof DESKTOP_IPC.modelLibraryState | typeof DESKTOP_IPC.modelLibraryDelete
+  | typeof DESKTOP_IPC.modelLibraryState | typeof DESKTOP_IPC.modelLibraryDelete | typeof DESKTOP_IPC.modelLibraryDeleteBatch
   | typeof DESKTOP_IPC.openControlCenter | typeof DESKTOP_IPC.petInteractive | typeof DESKTOP_IPC.petDrag | typeof DESKTOP_IPC.changePetScale
   | typeof DESKTOP_IPC.petVisualReady | typeof DESKTOP_IPC.aiRequest | typeof DESKTOP_IPC.credentialSave | typeof DESKTOP_IPC.credentialRevoke
   | typeof DESKTOP_IPC.voiceRequest | typeof DESKTOP_IPC.micAuthorize | typeof DESKTOP_IPC.micRequest | typeof DESKTOP_IPC.micRevoke
@@ -324,6 +324,14 @@ export function createControlCenterBridge(ipc: DesktopIpcPort, requestId = newRe
       if (args.length !== 1 || !request) return { ok: false, code: 'INVALID_REQUEST' } as const;
       try {
         return parse(modelLibraryDeleteResultSchema, await ipc.invoke(DESKTOP_IPC.modelLibraryDelete, request))
+          ?? { ok: false, code: 'STORAGE_ERROR' } as const;
+      } catch { return { ok: false, code: 'STORAGE_ERROR' } as const; }
+    },
+    async deleteModelOutfits(...args: [outfits: readonly ModelOutfitRequest[]]) {
+      const request = parse(modelLibraryBatchRequestSchema, args[0]);
+      if (args.length !== 1 || !request) return { ok: false, code: 'INVALID_REQUEST' } as const;
+      try {
+        return parse(modelLibraryBatchResultSchema, await ipc.invoke(DESKTOP_IPC.modelLibraryDeleteBatch, request))
           ?? { ok: false, code: 'STORAGE_ERROR' } as const;
       } catch { return { ok: false, code: 'STORAGE_ERROR' } as const; }
     },

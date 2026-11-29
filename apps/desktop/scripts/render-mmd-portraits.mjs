@@ -7,11 +7,14 @@ import { Box3, Matrix3, Vector3 } from 'three';
 import { createServer } from 'vite';
 
 const desktop = fileURLToPath(new URL('..', import.meta.url));
-const config = JSON.parse(readFileSync(join(desktop, 'scripts/mmd-library-identities.json'), 'utf8'));
+const girlsFrontline2 = process.argv.includes('--girls-frontline-2');
+const identityFile = girlsFrontline2 ? 'girls-frontline-2-identities.json' : 'mmd-library-identities.json';
+const config = JSON.parse(readFileSync(join(desktop, 'scripts', identityFile), 'utf8'));
 const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const width = 224;
 const height = 328;
 const refresh = process.argv.includes('--refresh');
+const validateOnly = process.argv.includes('--validate-only');
 
 function paeth(a, b, c) {
   const p = a + b - c;
@@ -97,7 +100,8 @@ function drawAvatar(avatar) {
       positions[4 * i] = (point.x - center.x) * scale + width / 2;
       positions[4 * i + 1] = (center.y - point.y) * scale + height / 2;
       positions[4 * i + 2] = point.z;
-      point.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
+      if (normal) point.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
+      else point.set(0, 0, 1);
       positions[4 * i + 3] = material.isMeshBasicMaterial ? 1 : .87 + .13 * Math.max(0, point.dot(light));
     }
     const tint = material.color.toArray();
@@ -118,7 +122,7 @@ function drawAvatar(avatar) {
         const z = s * positions[4*a+2] + t * positions[4*b+2] + u * positions[4*c+2];
         if (z < depth[pixel]) continue;
         let sample = 0;
-        if (texture) {
+        if (texture && uv) {
           const projX = s * uv.getX(a) + t * uv.getX(b) + u * uv.getX(c);
           const projY = s * uv.getY(a) + t * uv.getY(b) + u * uv.getY(c);
           sample = (Math.floor((projY - Math.floor(projY)) * texture.height) * texture.width
@@ -145,22 +149,35 @@ const server = await createServer({ root: desktop, configFile: false, envDir: fa
 try {
   const { loadGltfAsset } = await server.ssrLoadModule('/src/renderer/rendering/gltf-asset.ts');
   const { prepareGltfAvatar } = await server.ssrLoadModule('/src/renderer/rendering/gltf-animation.ts');
+  const { EmbeddedMotions } = await server.ssrLoadModule('/src/renderer/rendering/gltf-embedded-motions.ts');
   const { validateEmbeddedGlb } = await server.ssrLoadModule('/src/shared/embedded-glb.ts');
   const { signal } = new AbortController();
   for (const { characterId, outfits } of config) {
     for (const [id] of outfits) {
       const bytes = new Uint8Array(readFileSync(join(desktop, 'model-library', characterId, id, 'model.glb')));
-      validateEmbeddedGlb(bytes);
+      try { validateEmbeddedGlb(bytes, girlsFrontline2); }
+      catch (error) { console.error(characterId + '/' + id, error.stack); process.exitCode = 1; continue; }
       const target = join(desktop, 'src/renderer/asset-packs/model-portraits', characterId, id + '.png');
-      if (id.startsWith('spine-') || (!refresh && existsSync(target))) continue;
-      const model = await loadGltfAsset(bytes.buffer, signal);
+      if (validateOnly || id.startsWith('spine-') || (!refresh && existsSync(target))) continue;
+      let model;
+      let motion;
       try {
-        const avatar = prepareGltfAvatar(model.model);
+        model = await loadGltfAsset(bytes.buffer, signal);
+        const avatar = prepareGltfAvatar(model.model, { girlsFrontline2 });
+        if (girlsFrontline2) {
+          avatar.animate({ seconds: 0, dt: 0, lookX: 0, lookY: 0, base: 'idle', still: true, mouth: 0 });
+          motion = new EmbeddedMotions(model.model, model.animations);
+          if (motion.idle) motion.pose(motion.idle, .4, true);
+        }
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, drawAvatar(avatar.avatar));
         console.log(characterId + '/' + id);
+      } catch (error) {
+        console.error(characterId + '/' + id, error.stack);
+        process.exitCode = 1;
       } finally {
-        model.dispose();
+        motion?.dispose();
+        model?.dispose();
       }
     }
   }

@@ -8,7 +8,7 @@ import { verifyMigrationBackup } from '../src/migration-backup.ts';
 import { MIGRATION_001, MIGRATION_002, MIGRATION_003, MIGRATION_004, MIGRATION_006, SQLiteRepository, SCHEMA_VERSION } from '../src/sqlite-repository.ts';
 import { advanceTrip, createTripCheckpoint, createTripSnapshot, DEMO_ROUTE } from '@pet-desktop/domain';
 import { findBuiltinCg } from '@pet-desktop/domain/cg-catalog';
-import { CHARACTER_CATALOG_VERSION, findCharacterDefinition } from '@pet-desktop/domain/character-catalog';
+import { CHARACTER_CATALOG_VERSION, MAX_OWNED_PETS, findCharacterDefinition } from '@pet-desktop/domain/character-catalog';
 import { modelRoster } from '@pet-desktop/domain/model-roster';
 import { HOME_RULES, advanceHomeState } from '@pet-desktop/domain/home-simulation';
 import { ITEM_CATALOG_VERSION } from '@pet-desktop/domain/item-catalog';
@@ -165,7 +165,7 @@ describe.skipIf(!supported)('unified character outfits over real SQLite', () => 
       .toBe('wuwa-10011');
   });
 
-  it('can claim exactly one companion for every model-library character in a fresh save', () => {
+  it('lists the full model library and can claim companions up to the save capacity', () => {
     const f = fixture();
     let instance = f.open();
     const initial = instance.service.getSnapshot();
@@ -173,19 +173,23 @@ describe.skipIf(!supported)('unified character outfits over real SQLite', () => 
     let current = initial;
     for (const { characterId } of modelRoster) {
       if (initialIds.has(characterId)) continue;
+      if (current.pets.length >= MAX_OWNED_PETS) break;
       current = expectSuccess(f.request(instance.service, f.command('PET_ACQUIRE',
         { characterId, catalogVersion: CHARACTER_CATALOG_VERSION }, undefined, current.revision)));
     }
     const expected = new Map(modelRoster.map(character => [character.characterId, character.defaultOutfitId]));
     expect(current.walletCoins).toBe(initial.walletCoins);
-    expect(current.pets).toHaveLength(expected.size);
-    expect(new Map(current.pets.map(pet => [pet.characterId, pet.outfitId]))).toEqual(expected);
+    expect(current.pets).toHaveLength(Math.min(expected.size, MAX_OWNED_PETS));
+    for (const pet of current.pets) expect(pet.outfitId).toBe(expected.get(pet.characterId));
     instance.close();
     instance = f.open();
     const result = instance.service.handleRequest({ schemaVersion: 1, requestId: 'all-catalog', method: 'characters/list', payload: {} });
     expect(result.ok).toBe(true);
     expect(result.characters.rows).toHaveLength(expected.size);
-    expect(result.characters.rows.every(row => row.availability === 'ALREADY_OWNED' && row.instances.length === 1)).toBe(true);
+    expect(result.characters.rows.filter(row => row.availability === 'ALREADY_OWNED' && row.instances.length === 1))
+      .toHaveLength(current.pets.length);
+    expect(result.characters.rows.filter(row => !row.instances.length && row.availability === 'CAPACITY_REACHED'))
+      .toHaveLength(expected.size - current.pets.length);
   });
 
   it('merges the desktop roles, preserves immutable history, and keeps the selected outfit on restart', () => {

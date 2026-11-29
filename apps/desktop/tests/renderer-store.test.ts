@@ -52,6 +52,7 @@ function testBridge() {
     getModelLibraryState: vi.fn<ControlCenterBridge['getModelLibraryState']>(),
     subscribeModelLibraryChanged: vi.fn<ControlCenterBridge['subscribeModelLibraryChanged']>(),
     deleteModelOutfit: vi.fn<ControlCenterBridge['deleteModelOutfit']>(),
+    deleteModelOutfits: vi.fn<ControlCenterBridge['deleteModelOutfits']>(),
     listCharacterPacks: vi.fn<ControlCenterBridge['listCharacterPacks']>(),
     importCharacterPack: vi.fn<ControlCenterBridge['importCharacterPack']>(),
     activateCharacterPack: vi.fn<ControlCenterBridge['activateCharacterPack']>(),

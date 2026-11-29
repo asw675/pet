@@ -61,7 +61,7 @@ export const characterCatalogPageSchema = z.strictObject({
   catalogVersion: characterCatalogVersionSchema,
   settledTrips: nonnegative,
   walletCoins: nonnegative,
-  rows: z.array(characterCatalogRowSchema).max(activePetLimit),
+  rows: z.array(characterCatalogRowSchema).max(1024),
 }).superRefine((page, ctx) => {
   const characters = new Set<string>();
   const pets = new Set<string>();

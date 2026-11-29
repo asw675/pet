@@ -43,14 +43,15 @@ function checkTextureTransform(value: unknown): void {
 
 /** The renderer accepts core glTF 2 models with one embedded binary buffer and
  * embedded PNGs, including sparse morph accessors and built-in UV transforms. */
-export function validateEmbeddedGlb(bytes: Uint8Array): void {
+export function validateEmbeddedGlb(bytes: Uint8Array, bundledAnimations = false): void {
+  const accessorLimit = bundledAnimations ? 8192 : 2048;
   requireFormat(bytes.byteLength >= 32);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   requireFormat(view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2
     && view.getUint32(8, true) === bytes.byteLength);
   const jsonSize = view.getUint32(12, true);
   const binaryHeader = 20 + jsonSize;
-  requireFormat(integer(jsonSize, 4, MAX_JSON_BYTES) && jsonSize % 4 === 0
+  requireFormat(integer(jsonSize, 4, bundledAnimations ? 2 * MAX_JSON_BYTES : MAX_JSON_BYTES) && jsonSize % 4 === 0
     && binaryHeader + 8 <= bytes.byteLength && view.getUint32(16, true) === 0x4e4f534a);
   const binStart = binaryHeader + 8;
   const binLength = view.getUint32(binaryHeader, true);
@@ -75,7 +76,7 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
   const buffer = object(items(root.buffers, 1, 1)[0]);
   requireFormat(integer(buffer.byteLength, Math.max(1, binLength - 3), binLength));
   const bufferLength = buffer.byteLength;
-  const views = items(root.bufferViews, 1, 2048).map(entry => {
+  const views = items(root.bufferViews, 1, accessorLimit).map(entry => {
     const { buffer, byteOffset = 0, byteLength, byteStride } = object(entry);
     requireFormat(buffer === 0 && integer(byteOffset, 0, bufferLength)
       && integer(byteLength, 1, bufferLength - byteOffset)
@@ -83,7 +84,8 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
     return { byteOffset, byteLength, byteStride: byteStride as number | undefined };
   });
   let scalarCount = 0;
-  for (const entry of items(root.accessors, 1, 2048)) {
+  const accessors = items(root.accessors, 1, accessorLimit).map(object);
+  for (const entry of accessors) {
     const { bufferView, byteOffset = 0, count, type, componentType, sparse } = object(entry);
     requireFormat(integer(count, 1, 1_000_000) && typeof type === 'string' && Object.hasOwn(dimensions, type)
       && typeof componentType === 'number' && Object.hasOwn(components, componentType));
@@ -177,5 +179,27 @@ export function validateEmbeddedGlb(bytes: Uint8Array): void {
     }
   }
   items(root.skins ?? [], 0, 32);
-  items(root.animations ?? [], 0, 64);
+  const animations = items(root.animations ?? [], 0, 64);
+  if (bundledAnimations) {
+    for (const animation of animations) {
+      const { channels, name, samplers } = object(animation);
+      requireFormat(typeof name === 'string' && name.length > 0 && name.length <= 256);
+      const tracks = items(samplers, 1, 3072).map(object);
+      const targets = new Set<string>();
+      for (const channel of items(channels, 1, tracks.length).map(object)) {
+        const { path, node } = object(channel.target);
+        requireFormat(integer(node, 0, nodes.length - 1) && integer(channel.sampler, 0, tracks.length - 1)
+          && (path === 'translation' || path === 'rotation' || path === 'scale') && !Object.hasOwn(nodes[node]!, 'matrix'));
+        const id = node + '/' + path;
+        requireFormat(!targets.has(id));
+        targets.add(id);
+        const { input, output, interpolation } = tracks[channel.sampler]!;
+        requireFormat(integer(input, 0, accessors.length - 1) && integer(output, 0, accessors.length - 1)
+          && (interpolation === 'LINEAR' || interpolation === undefined));
+        const time = accessors[input]!, values = accessors[output]!;
+        requireFormat(time.componentType === 5126 && values.componentType === 5126 && time.type === 'SCALAR'
+          && values.type === (path === 'rotation' ? 'VEC4' : 'VEC3') && time.count === values.count);
+      }
+    }
+  }
 }

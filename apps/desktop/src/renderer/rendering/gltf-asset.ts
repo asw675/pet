@@ -2,7 +2,7 @@ import {
   ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter,
   LoadingManager, Mesh, MeshBasicMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
   NearestMipmapNearestFilter, RepeatWrapping, SkinnedMesh, Texture,
-  Object3D, type BufferGeometry, type Group, type Material, type Skeleton,
+  Object3D, type AnimationClip, type BufferGeometry, type Group, type Material, type Skeleton,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mapSourceJoints } from './source-motions';
@@ -61,6 +61,7 @@ function disposeModel(model: Group): void {
 
 export interface GltfAsset {
   readonly model: Group;
+  readonly animations: readonly AnimationClip[];
   readonly sourceJoints: ReturnType<typeof mapSourceJoints>;
   readonly parts: ReturnType<typeof collectModelParts>;
   dispose(): void;
@@ -171,7 +172,7 @@ export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): P
         if (instance instanceof Object3D && index !== undefined) instances.set(index, instance);
       }
       const sourceJoints = mapSourceJoints(gltf.parser.json.nodes ?? [], instances);
-      return { model, sourceJoints, parts, dispose };
+      return { model, animations: gltf.animations, sourceJoints, parts, dispose };
     });
     const aborted = new Promise<never>((_resolve, reject) => {
       cancel = () => reject(signal.reason);

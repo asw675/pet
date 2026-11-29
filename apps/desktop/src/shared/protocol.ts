@@ -4,7 +4,7 @@ import type { ActiveTravelIpcResult, AppBridge, AppSnapshot, CharactersIpcResult
   TravelCatalogIpcResult, TravelPreviewIpcResult, TravelReportsIpcResult, EventsIpcResult } from '@pet-desktop/contracts';
 import type { EventListQuery } from '@pet-desktop/contracts/events';
 import type { CharacterPackChanged, CharacterPackResult } from './character-pack-ipc';
-import type { ModelLibraryDeleteResult, ModelLibraryState, ModelOutfitReadResult, ModelOutfitRequest } from './model-outfit-ipc';
+import type { ModelLibraryBatchResult, ModelLibraryDeleteResult, ModelLibraryState, ModelOutfitReadResult, ModelOutfitRequest } from './model-outfit-ipc';
 import type { DiagnosticsExportResult } from './diagnostics-ipc';
 import type { TripPreparationPayload, TravelReportsQuery } from '@pet-desktop/contracts/travel';
 import { featureInputSchema, featureOutputSchema } from './feature-protocol';
@@ -26,6 +26,7 @@ export const DESKTOP_IPC = Object.freeze({
   modelLibraryState: 'pet-desktop:model-library-state:v1',
   modelLibraryChanged: 'pet-desktop:model-library-changed:v1',
   modelLibraryDelete: 'pet-desktop:model-library-delete:v1',
+  modelLibraryDeleteBatch: 'pet-desktop:model-library-delete-batch:v1',
   hostRequest: 'pet-desktop:host-settings:v1',
   hostRenderPreferences: 'pet-desktop:host-render-preferences:v1',
   request: 'pet-desktop:request:v1',
@@ -105,6 +106,7 @@ export interface ControlCenterBridge extends DesktopBridgeBase {
   subscribeTravelMapRequested(listener: (petId: string) => void): () => void;
   listCharacterPacks(): Promise<CharacterPackResult>;
   deleteModelOutfit(outfit: ModelOutfitRequest): Promise<ModelLibraryDeleteResult>;
+  deleteModelOutfits(outfits: readonly ModelOutfitRequest[]): Promise<ModelLibraryBatchResult>;
   importCharacterPack(): Promise<CharacterPackResult>;
   activateCharacterPack(change: CharacterPackChanged): Promise<CharacterPackResult>;
   getHostSettings(): Promise<HostSettingsResult>;

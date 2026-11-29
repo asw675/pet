@@ -7,6 +7,7 @@ import { backingStoreSize, calculateModelGeometry, hitTestModel, modelToCss } fr
 import { prepareGltfAvatar, type GltfAvatar } from './gltf-animation';
 import { loadGltfAsset, type GltfAsset } from './gltf-asset';
 import { createGltfActions, motionLengths } from './gltf-actions';
+import { EmbeddedMotions } from './gltf-embedded-motions';
 import { loadBorrowedMotions } from './borrowed-motions';
 import { loadSourceMotions, mapSourceFace, SourceMotionPlayer } from './source-motions';
 import { IdleMotion } from './idle-motion';
@@ -22,6 +23,7 @@ interface Active {
   readonly menuMotions: readonly SourceMotionOption[];
   readonly source?: SourceMotionPlayer;
   readonly borrowed?: SourceMotionPlayer;
+  readonly embedded?: EmbeddedMotions;
 }
 
 function hasVisiblePixels(gl: WebGL2RenderingContext, width: number, height: number): boolean {
@@ -138,15 +140,19 @@ export class GltfRenderer implements VisualRenderer {
       const [data, borrowedLibrary] = await Promise.all([sourceData, borrowedData]);
       load.signal.throwIfAborted();
       if (this.pending !== load || this.destroyed || this.lost) throw new Error('GLB load was superseded');
-      const model = prepareGltfAvatar(asset.model, { idleDetails: pack.manifest.characterId === 'jinxi' });
+      const model = prepareGltfAvatar(asset.model, {
+        idleDetails: pack.manifest.characterId === 'jinxi', girlsFrontline2: variant.bundledAnimations === true,
+      });
       const source = data ? new SourceMotionPlayer(data.data, asset.sourceJoints, data.preferBunny, mapSourceFace(asset.model)) : undefined;
       const borrowed = borrowedLibrary
         ? { player: new SourceMotionPlayer(borrowedLibrary.data, asset.sourceJoints, false), options: borrowedLibrary.options }
         : undefined;
-      const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed, model);
+      const embedded = variant.bundledAnimations && asset.animations.length
+        ? new EmbeddedMotions(asset.model, asset.animations) : undefined;
+      const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed, model, embedded);
       actions.setPaused(this.paused || this.profile.reducedMotion);
       this.active = { pack, variant, model, asset, actions, menuMotions,
-        ...(source ? { source } : {}), ...(borrowed ? { borrowed: borrowed.player } : {}) };
+        ...(source ? { source } : {}), ...(borrowed ? { borrowed: borrowed.player } : {}), ...(embedded ? { embedded } : {}) };
       this.scene.add(model.avatar);
       this.time = 0;
       this.idleMotion.reset();
@@ -277,6 +283,7 @@ export class GltfRenderer implements VisualRenderer {
     if (!asset) return;
     this.scene.remove(asset.model.avatar);
     asset.actions.destroy();
+    asset.embedded?.dispose();
     asset.asset.dispose();
   }
   private geometry() {
@@ -312,20 +319,28 @@ export class GltfRenderer implements VisualRenderer {
     const faceAction = override && source?.motions.get(override.clipId)?.faceOnly ? override : undefined;
     const expression = override?.semanticId.startsWith('expression.') ? override : undefined;
     const bodyAction = faceAction || expression ? undefined : override;
+    const embeddedKey = bodyAction && active.embedded?.clips.has(bodyAction.clipId) ? bodyAction.clipId : undefined;
     const borrowedKey = bodyAction?.clipId.startsWith('borrowed.') ? 'source.' + bodyAction.clipId.slice('borrowed.'.length) : undefined;
     const sourceKey = borrowedKey ? undefined : source?.motionFor(bodyAction?.semanticId ?? this.base);
     source?.restore();
     active.borrowed?.restore();
+    active.embedded?.restore();
     active.model.animate({ seconds: this.time, dt, lookX: this.look.x * geometry.facing, lookY: this.look.y,
-      base: sourceKey ? 'idle' : bodyAction && !bodyAction.clipId.startsWith('tap.') ? bodyAction.clipId : this.base,
+      base: sourceKey || embeddedKey ? 'idle' : bodyAction && !bodyAction.clipId.startsWith('tap.') ? bodyAction.clipId : this.base,
       still: this.profile.reducedMotion,
       mouth: !this.paused && this.mouth && this.time < this.mouthUntil ? this.mouth.open : 0,
-      ...(bodyAction && !sourceKey && !borrowedKey
+      ...(bodyAction && !sourceKey && !borrowedKey && !embeddedKey
         ? { action: { name: bodyAction.clipId, progress: bodyAction.elapsedInFrameMs / (motionLengths[bodyAction.clipId] ?? 1) } }
         : {}),
       ...(expression ? { expression: { name: expression.clipId,
         progress: expression.elapsedInFrameMs / (motionLengths[expression.clipId] ?? 1) } } : {}),
     });
+    if (!this.profile.reducedMotion && active.embedded) {
+      if (embeddedKey && bodyAction) active.embedded.pose(embeddedKey, bodyAction.elapsedInFrameMs / 1000);
+      else if (!bodyAction && this.base === 'idle' && active.embedded.idle) {
+        active.embedded.pose(active.embedded.idle, this.time - this.baseSince, true);
+      }
+    }
     if (!this.profile.reducedMotion && borrowedKey && bodyAction && active.borrowed) {
       poseRequestedMotion(active.borrowed, borrowedKey, bodyAction.elapsedInFrameMs);
     }

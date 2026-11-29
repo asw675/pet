@@ -10,7 +10,8 @@ import { hostShortcutIds } from '@pet-desktop/contracts/host-shortcuts';
 import { inspectVoiceAudio } from '@pet-desktop/contracts/voice';
 import { version as appVersion } from '../../package.json';
 import { characterPackRequestSchema } from '../shared/character-pack-ipc';
-import { modelOutfitRequestSchema, type ModelLibraryDeleteResult, type ModelOutfitReadResult } from '../shared/model-outfit-ipc';
+import { modelLibraryBatchRequestSchema, modelOutfitRequestSchema, type ModelLibraryBatchResult, type ModelLibraryDeleteResult,
+  type ModelOutfitReadResult, type ModelOutfitRequest } from '../shared/model-outfit-ipc';
 import { availableOutfit, availableOutfits, libraryCharacters, libraryKey, missingModelKeys } from '../shared/model-library-selection';
 import { LocalModelLibrary, readLibraryModel } from './model-library';
 import type { CharacterPackChanged, CharacterPackResult } from '../shared/character-pack-ipc';
@@ -335,6 +336,7 @@ export class DesktopHost {
       return args.length === 0 && authorizeSender(record?.binding, sender) ? this.localModelLibrary().state() : null;
     });
     ipcMain.handle(DESKTOP_IPC.modelLibraryDelete, (event, ...args: unknown[]) => this.handleModelDelete(event, args));
+    ipcMain.handle(DESKTOP_IPC.modelLibraryDeleteBatch, (event, ...args: unknown[]) => this.handleModelDeleteBatch(event, args));
     ipcMain.handle(DESKTOP_IPC.request, (event, ...args: unknown[]) => {
       const { record, sender } = this.senderOf(event);
       const activePetRevision = record !== undefined && this.isActivePet(record) && record.window.isVisible()
@@ -489,28 +491,54 @@ export class DesktopHost {
   private async handleModelDelete(event: IpcMainInvokeEvent, args: unknown[]): Promise<ModelLibraryDeleteResult> {
     const parsed = modelOutfitRequestSchema.safeParse(args[0]);
     if (args.length !== 1 || !parsed.success) return { ok: false, code: 'INVALID_REQUEST' };
+    const result = await this.confirmModelDeletion(event, [parsed.data]);
+    if (!result.ok) return result;
+    const failure = result.failed[0];
+    return failure ? { ok: false, code: failure.code } : { ok: true, state: result.state };
+  }
+
+  private async handleModelDeleteBatch(event: IpcMainInvokeEvent, args: unknown[]): Promise<ModelLibraryBatchResult> {
+    const parsed = modelLibraryBatchRequestSchema.safeParse(args[0]);
+    if (args.length !== 1 || !parsed.success) return { ok: false, code: 'INVALID_REQUEST' };
+    return this.confirmModelDeletion(event, parsed.data);
+  }
+
+  private async confirmModelDeletion(event: IpcMainInvokeEvent, outfits: ModelOutfitRequest[]): Promise<ModelLibraryBatchResult> {
     const stamp = this.authorizedFeature(event, true);
     if (!stamp || !app.isPackaged) return { ok: false, code: 'FORBIDDEN' };
-    const { characterId, outfitId } = parsed.data;
-    const character = libraryCharacters.get(characterId);
-    const outfit = character?.outfits.find(candidate => candidate.outfitId === outfitId);
-    if (!character || !outfit) return { ok: false, code: 'NOT_FOUND' };
+    const labels: string[] = [];
+    for (const { characterId, outfitId } of outfits) {
+      const character = libraryCharacters.get(characterId);
+      const outfit = character?.outfits.find(candidate => candidate.outfitId === outfitId);
+      if (!character || !outfit) return { ok: false, code: 'NOT_FOUND' };
+      labels.push(character.displayName + ' · ' + outfit.label);
+    }
     if (this.nativePrompt || this.changingCharacterPack || this.backupInProgress || this.voiceOwner || this.micLease) {
       return { ok: false, code: 'BUSY' };
     }
     this.nativePrompt = true;
     try {
+      const names = labels.length > 1 ? labels.slice(0, 6).join('\n') + (labels.length > 6 ? '\n…' : '') + '\n\n' : '';
       const { response } = await dialog.showMessageBox(stamp.record.window, {
-        type: 'warning', title: '删除本地模型', message: '删除「' + character.displayName + ' · ' + outfit.label + '」？',
-        detail: '模型文件将移到系统回收站。若删除当前外观，桌宠会切到下一套可用外观。全部外观删除后会显示占位形象。',
+        type: 'warning', title: '删除本地模型',
+        message: labels.length === 1 ? '删除「' + labels[0] + '」？' : '删除所选的 ' + labels.length + ' 套模型？',
+        detail: names + '模型文件将移到系统回收站。若删除当前外观，桌宠会切到下一套可用外观。全部外观删除后会显示占位形象。',
         buttons: ['取消', '移到回收站'], cancelId: 0, defaultId: 0, noLink: true,
       });
       if (response !== 1) return { ok: false, code: 'CANCELLED' };
-      const result = await this.localModelLibrary().delete(parsed.data, () => this.recheckFeature(event, stamp));
-      if (result.ok) {
-        for (const record of this.windows.values()) this.send(record, DESKTOP_IPC.modelLibraryChanged, result.state);
+      const library = this.localModelLibrary();
+      const removed: ModelOutfitRequest[] = [];
+      const failed: Extract<ModelLibraryBatchResult, { ok: true }>['failed'] = [];
+      for (const outfit of outfits) {
+        const result = await library.delete(outfit, () => this.recheckFeature(event, stamp));
+        if (result.ok) removed.push(outfit);
+        else failed.push({ outfit, code: result.code });
       }
-      return result;
+      const state = await library.state();
+      if (removed.length) {
+        for (const record of this.windows.values()) this.send(record, DESKTOP_IPC.modelLibraryChanged, state);
+      }
+      return { ok: true, state, removed, failed };
     } catch { return { ok: false, code: 'STORAGE_ERROR' }; }
     finally { this.nativePrompt = false; }
   }

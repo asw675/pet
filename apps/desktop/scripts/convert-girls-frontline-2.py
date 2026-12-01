@@ -38,9 +38,15 @@ PEOPLE_WITH_UNUSUAL_GEOMETRY = {
     'fb-commander', 'fb-commanderelite', 'jf-surveyingteam', 'jle-needlegalaxy01',
     'plds-ateraxis', 'plds-ateraxisfusion', 'xj-niter',
 }
+# These complete prefab variants also retain the original motion bindings.
+PREFERRED_PREFABS = {
+    ('cheeta', 'outfit-01'): '43022_01--e65263637abc.glb',
+    ('leva', 'outfit-02'): '43034_01--83e2501e3b7c.glb',
+}
 PART = re.compile(r"(?:^|_)(?:arm|head|tentacle|leg|weapon|axe|blade|cannon|flag|shield|"
                   r"plush|led|emitter|accessory|bag|bandaid|shadow|lollipop|suitcase|bracelet|boomerang)(?:_|$)", re.I)
 EXTRA_LOD = re.compile(r"_lod(?:m\d+|[1-9]\d*)(?:_|$)", re.I)
+FOOT_JOINT = re.compile(r"^(?:Ankle|Toes|Foot)_([LR])$", re.I)
 DISPLAY_NAMES = {
     'mayling': '美玲', 'plds-nyto': '涅托', 'kuro': '卡萝', 'mishty': '米什缇',
     'suomi': '索米', 'daiyan': '黛烟', 'clukay': '可露凯', 'qiongjiu': '琼玖',
@@ -69,6 +75,178 @@ def scene_nodes(document):
 
 def has_complete_body(names):
     return all(any(pattern.search(name) for name in names) for pattern in COMPONENTS.values())
+
+
+def foot_vertices(document, buffer, indices):
+    """Count rendered vertices linked to each foot, by renderer."""
+    nodes = document['nodes']
+    dtypes = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
+
+    def vectors(index):
+        accessor = document['accessors'][index]
+        view = document['bufferViews'][accessor['bufferView']]
+        dtype = np.dtype(dtypes[accessor['componentType']])
+        offset = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        return np.ndarray((accessor['count'], 4), dtype=dtype, buffer=buffer, offset=offset,
+                          strides=(view.get('byteStride', dtype.itemsize * 4), dtype.itemsize))
+
+    for index in indices:
+        node = nodes[index]
+        if 'mesh' not in node or 'skin' not in node:
+            continue
+        joints = document['skins'][node['skin']]['joints']
+        bone_sides = {index: match[1].upper() for index, joint in enumerate(joints)
+                      if (match := FOOT_JOINT.fullmatch(nodes[joint].get('name', '')))}
+        if not bone_sides:
+            continue
+        summary = {'L': 0, 'R': 0}
+        for primitive in document['meshes'][node['mesh']]['primitives']:
+            attributes = primitive['attributes']
+            if 'JOINTS_0' not in attributes or 'WEIGHTS_0' not in attributes:
+                continue
+            vertex_joints, weights = vectors(attributes['JOINTS_0']), vectors(attributes['WEIGHTS_0'])
+            threshold = .18 if weights.dtype.kind == 'f' else .18 * np.iinfo(weights.dtype).max
+            for side in summary:
+                foot = [i for i, own in bone_sides.items() if own == side]
+                summary[side] += int(np.count_nonzero((np.isin(vertex_joints, foot) * weights).sum(axis=1) > threshold))
+        yield index, summary
+
+
+def foot_coverage(document, buffer):
+    sides = {match[1].upper() for n in document['nodes'] if (match := FOOT_JOINT.fullmatch(n.get('name', '')))}
+    if sides != {'L', 'R'}:
+        return None
+    summary = dict.fromkeys(sides, 0)
+    for _, counts in foot_vertices(document, buffer, range(len(document['nodes']))):
+        for side, count in counts.items():
+            summary[side] += count
+    return summary
+
+
+def complete_footwear(document, buffer, selection, actor, outfit):
+    """Select original footwear variants attached to the same actor skeleton."""
+    rig, selected = selection
+    present = {'L': 0, 'R': 0}
+    for _, counts in foot_vertices(document, buffer, selected):
+        for side, count in counts.items():
+            present[side] += count
+    if min(present.values()) >= 8:
+        return selection
+
+    nodes = document['nodes']
+    parents = {child: i for i, node in enumerate(nodes) for child in node.get('children', [])}
+    def in_rig(joint):
+        while joint != rig and joint in parents:
+            joint = parents[joint]
+        return joint == rig
+
+    candidates = {}
+    for index, node in enumerate(nodes):
+        match = ACTOR_PART.fullmatch(node.get('name', ''))
+        if not match or 'mesh' not in node or 'skin' not in node or slug(match['actor']) != actor:
+            continue
+        variant = 'dorm' if match['dorm'] else 'outfit-' + match['outfit'] if match['outfit'] else 'default'
+        joints = document['skins'][node['skin']]['joints']
+        if variant == outfit and joints and all(in_rig(joint) for joint in joints):
+            candidates[index] = match
+    def slot(match):
+        return re.sub(r'_(?:fight|dorm)$', '', match['part'].lower())
+    swaps = {}
+    for index, counts in foot_vertices(document, buffer, candidates):
+        if min(counts.values()) < 8 and max(counts.values()) < 20:
+            continue
+        match = candidates[index]
+        rank = (int(match['lod']), bool(match['medium']), -min(counts.values()), -sum(counts.values()), index)
+        group = slot(match)
+        if group not in swaps or rank < swaps[group]:
+            swaps[group] = rank
+    if not swaps:
+        return selection
+    keep = {i for i in selected if i not in candidates or slot(candidates[i]) not in swaps}
+    return rig, keep | {rank[-1] for rank in swaps.values()}
+
+
+def restore_foot_mesh(model, binder, parts, selection):
+    """Use the same garment's standalone LOD when the prefab lacks the complete submesh."""
+    _, selected = selection
+    source, output = model.document, model.output
+    paths_by_root = binder.hierarchy_paths(source)
+
+    def bind_matrices(document, buffer, skin):
+        accessor = document['accessors'][skin['inverseBindMatrices']]
+        view = document['bufferViews'][accessor['bufferView']]
+        return np.ndarray((accessor['count'], 16), dtype='<f4', buffer=buffer,
+                          offset=view.get('byteOffset', 0) + accessor.get('byteOffset', 0),
+                          strides=(view.get('byteStride', 64), 4))
+
+    known = {}
+    for skin in source.get('skins', []):
+        if 'inverseBindMatrices' in skin:
+            for index, matrix in zip(skin['joints'], bind_matrices(source, model.data, skin), strict=True):
+                if index in model.visible:
+                    known[index] = matrix
+
+    for index in sorted(selected):
+        original = model.nodes[index]
+        match = ACTOR_PART.fullmatch(original.get('name', ''))
+        if not match or not COMPONENTS['torso'].search(match['part']):
+            continue
+        out_node = output['nodes'][model.maps['nodes'][index]]
+        if any(n is not out_node and (n.get('mesh') == out_node['mesh'] or n.get('skin') == out_node['skin'])
+               for n in output['nodes']):
+            continue
+        old_mesh = output['meshes'][out_node['mesh']]
+        if len(old_mesh['primitives']) < 2:
+            continue
+        material_ids = [primitive.get('material') for primitive in old_mesh['primitives']]
+        if any(i is None for i in material_ids):
+            continue
+        textures = {output['materials'][i].get('pbrMetallicRoughness', {}).get('baseColorTexture', {}).get('index')
+                    for i in material_ids}
+        if len(textures) != 1 or None in textures:
+            continue
+
+        prefix = original['name'][:match.start('medium')].lower()
+        candidates = [row for name, rows in parts.items() if re.fullmatch(re.escape(prefix) + r'm?\d+(?:_(?:fight|dorm))?', name)
+                      for row in rows]
+        for _, _, path in sorted(candidates, reverse=True):
+            document, buffer = binder.glb_parts(path)
+            renderer = next((i for i, node in enumerate(document['nodes']) if 'mesh' in node and 'skin' in node), None)
+            if renderer is None:
+                continue
+            node = document['nodes'][renderer]
+            mesh, skin = document['meshes'][node['mesh']], document['skins'][node['skin']]
+            if len(mesh['primitives']) != len(material_ids) or 'inverseBindMatrices' not in skin:
+                continue
+            hashes = [document['nodes'][j].get('extras', {}).get('unityBoneNameHash') for j in skin['joints']]
+            if not all(hashes):
+                continue
+            root = next((root for root, paths in paths_by_root.items()
+                         if root in model.visible and all(paths.get(h) in model.visible for h in hashes)), None)
+            if root is None:
+                continue
+            joints = [paths_by_root[root][h] for h in hashes]
+            verified = [(known[j], matrix) for j, matrix in zip(joints, bind_matrices(document, buffer, skin), strict=True) if j in known]
+            if len(verified) < .8 * len(joints) or any(not np.allclose(a, b, atol=.002, rtol=.002) for a, b in verified):
+                continue
+            for raw, joint in zip(skin['joints'], joints, strict=True):
+                document['nodes'][raw]['name'] = model.nodes[joint]['name']
+            counts = dict(foot_vertices(document, buffer, [renderer])).get(renderer)
+            if not counts or min(counts.values()) < 8:
+                continue
+            for primitive in mesh['primitives']:
+                primitive.pop('material', None)
+            part = Model(path, model.model, document, buffer, model.texture_edge, collect_scene=False)
+            part.output, part.buffer = output, model.buffer
+            replacement = part.copy('meshes', node['mesh'])
+            for primitive, material in zip(output['meshes'][replacement]['primitives'], material_ids, strict=True):
+                primitive['material'] = material
+            output['meshes'][out_node['mesh']] = output['meshes'].pop()
+            output['skins'][out_node['skin']] = {
+                'joints': [model.maps['nodes'][j] for j in joints],
+                'inverseBindMatrices': part.copy('accessors', skin['inverseBindMatrices']),
+            }
+            return
 
 
 def embedded_characters(document):
@@ -634,6 +812,7 @@ def main():
     parser.add_argument('--texture-edge', type=int, default=640)
     parser.add_argument('--max-actions', type=int, default=16)
     parser.add_argument('--character', action='append', help='Stage only the requested canonical GF2 IDs')
+    parser.add_argument('--outfit', action='append', help='Stage only the requested character/outfit IDs')
     args = parser.parse_args()
     models, actions = args.models.resolve(), args.actions.resolve()
     sys.path.insert(0, str(args.binder.resolve()))
@@ -648,7 +827,11 @@ def main():
         character = 'gf2-' + key
         if args.character and character not in args.character:
             continue
-        ordered = sorted(groups.get((key, outfit), []), key=lambda entry: entry[:5], reverse=True)
+        if args.outfit and character + '/' + outfit not in args.outfit:
+            continue
+        preferred = PREFERRED_PREFABS.get((key, outfit))
+        ordered = sorted(groups.get((key, outfit), []),
+                         key=lambda entry: (entry[4].name == preferred, *entry[:5]), reverse=True)
         direct = [(name, path, selection) for priority, _, _, name, path, selection in ordered if priority >= 3]
         embedded = [(name, path, selection) for priority, _, _, name, path, selection in ordered if priority < 3]
         avatars_to_try = [(row['Name'], row, None) for row in avatars.get((key, outfit), [])]
@@ -656,12 +839,20 @@ def main():
             try:
                 if isinstance(source, Path):
                     document, data = binder.glb_parts(source)
+                    if selection:
+                        selection = complete_footwear(document, data, selection, key, outfit)
                     model = Model(source, models, document, data, args.texture_edge, selection=selection)
                     if key not in PEOPLE_WITH_UNUSUAL_GEOMETRY and not model.has_textured_body():
                         raise ValueError('Scene lacks a complete textured character')
                 else:
                     model = assembled_avatar(models, actions, parts, textures, binder, source, args.texture_edge)
                     document = model.document
+                feet = foot_coverage(model.output, model.buffer)
+                if selection and feet and min(feet.values()) < 8:
+                    restore_foot_mesh(model, binder, parts, selection)
+                    feet = foot_coverage(model.output, model.buffer)
+                if key not in PEOPLE_WITH_UNUSUAL_GEOMETRY and feet and min(feet.values()) < 8:
+                    raise ValueError('Source outfit lacks rendered foot geometry')
                 for animation in document.get('animations', []):
                     tracks = ((channel['target'].get('node'), channel['target']['path'],
                                model.values(animation['samplers'][channel['sampler']]['input']).reshape(-1),

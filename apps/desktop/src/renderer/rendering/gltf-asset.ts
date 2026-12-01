@@ -67,20 +67,39 @@ export interface GltfAsset {
   dispose(): void;
 }
 
-/** Painted face and eye tones already include their shading in the original MMD textures. */
-function usePaintedFace(model: Group): void {
+const gf2Iris = /(?:^|_)eyenew$/iu;
+const gf2EyePass = /(?:^|_)eyenew(?:add|mul)(?:_|$)/iu;
+
+/** Use painted colours and omit unsupported shader passes when the original iris is present. */
+export function usePaintedFace(model: Group, girlsFrontline2 = false): void {
   const replacements = new Map<MeshStandardMaterial, MeshBasicMaterial>();
+  let hasIris = false;
+  if (girlsFrontline2) model.traverse(object => {
+    if (object instanceof Mesh && object.material instanceof MeshStandardMaterial
+      && object.material.map && gf2Iris.test(object.material.name)) hasIris = true;
+  });
   model.traverse(object => {
     if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return;
     const source = object.material;
-    if (source.userData.mmdFace !== true || !source.map) return;
+    if (hasIris && gf2EyePass.test(source.name)) {
+      object.visible = false;
+      return;
+    }
+    if (girlsFrontline2 && /(?:^|_)glass_ubertrans$/iu.test(source.name)) {
+      source.transparent = true;
+      source.depthWrite = false;
+      source.opacity = Math.min(source.opacity, 0.35);
+    }
+    const iris = girlsFrontline2 && gf2Iris.test(source.name);
+    const painted = iris || (girlsFrontline2 && /(?:^|_)(?:face|eyelash)uber$/iu.test(source.name));
+    if ((!painted && source.userData.mmdFace !== true) || !source.map) return;
     let material = replacements.get(source);
     if (!material) {
       material = new MeshBasicMaterial({ name: source.name, map: source.map, color: source.color,
         opacity: source.opacity, transparent: source.transparent, alphaTest: source.alphaTest,
         alphaMap: source.alphaMap, side: source.side, depthTest: source.depthTest, depthWrite: source.depthWrite,
-        vertexColors: source.vertexColors, toneMapped: false, polygonOffset: source.polygonOffset,
-        polygonOffsetFactor: source.polygonOffsetFactor, polygonOffsetUnits: source.polygonOffsetUnits });
+        vertexColors: source.vertexColors, toneMapped: false, polygonOffset: iris || source.polygonOffset,
+        polygonOffsetFactor: iris ? -1 : source.polygonOffsetFactor, polygonOffsetUnits: iris ? -2 : source.polygonOffsetUnits });
       material.userData = source.userData;
       replacements.set(source, material);
     }
@@ -90,7 +109,7 @@ function usePaintedFace(model: Group): void {
 }
 
 /** Decode verified, self-contained GLB data in the renderer without loading any URL. */
-export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): Promise<GltfAsset> {
+export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal, girlsFrontline2 = false): Promise<GltfAsset> {
   signal.throwIfAborted();
   const manager = new LoadingManager();
   manager.setURLModifier(() => { throw new Error('GLB external resources are disabled'); });
@@ -161,11 +180,11 @@ export async function loadGltfAsset(buffer: ArrayBuffer, signal: AbortSignal): P
         throw new Error('GLB loading was aborted');
       }
       model = gltf.scene;
+      usePaintedFace(model, girlsFrontline2);
       const parts = collectModelParts(model, mesh => {
         const association = gltf.parser.associations.get(mesh);
         return gltf.parser.json.meshes?.[association?.meshes ?? -1]?.primitives?.[association?.primitives ?? -1]?.material;
       });
-      usePaintedFace(model);
       const instances = new Map<number, Object3D>();
       for (const [instance, association] of gltf.parser.associations) {
         const index = (association as { nodes?: number }).nodes;

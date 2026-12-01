@@ -57,6 +57,7 @@ export class GltfRenderer implements VisualRenderer {
   private lost = false;
   private frame = false;
   private firstFrame = false;
+  private framingLift = 0;
   private paused = false;
   private viewport = { w: 0, h: 0 };
   private dpr = 1;
@@ -136,7 +137,7 @@ export class GltfRenderer implements VisualRenderer {
     try {
       const sourceData = loadSourceMotions(pack).catch(() => undefined);
       const borrowedData = loadBorrowedMotions(pack).catch(() => undefined);
-      asset = await loadGltfAsset(bytes.buffer, load.signal);
+      asset = await loadGltfAsset(bytes.buffer, load.signal, variant.bundledAnimations === true);
       const [data, borrowedLibrary] = await Promise.all([sourceData, borrowedData]);
       load.signal.throwIfAborted();
       if (this.pending !== load || this.destroyed || this.lost) throw new Error('GLB load was superseded');
@@ -148,7 +149,7 @@ export class GltfRenderer implements VisualRenderer {
         ? { player: new SourceMotionPlayer(borrowedLibrary.data, asset.sourceJoints, false), options: borrowedLibrary.options }
         : undefined;
       const embedded = variant.bundledAnimations && asset.animations.length
-        ? new EmbeddedMotions(asset.model, asset.animations) : undefined;
+        ? new EmbeddedMotions(asset.model, asset.animations, model.idleFits) : undefined;
       const { actions, menuMotions } = createGltfActions(pack.manifest.actions, variant.id, source, borrowed, model, embedded);
       actions.setPaused(this.paused || this.profile.reducedMotion);
       this.active = { pack, variant, model, asset, actions, menuMotions,
@@ -245,7 +246,7 @@ export class GltfRenderer implements VisualRenderer {
   }
   hitTest(x: number, y: number) {
     return this.active && this.frame
-      ? hitTestModel(this.geometry(), { x, y }, this.active.pack.manifest.hitRegions) : null;
+      ? hitTestModel(this.geometry(), { x, y: y + this.framingLift }, this.active.pack.manifest.hitRegions) : null;
   }
   destroy(): void {
     if (this.destroyed) return;
@@ -306,8 +307,10 @@ export class GltfRenderer implements VisualRenderer {
     this.camera.top = viewport.h / 2;
     this.camera.bottom = -viewport.h / 2;
     this.camera.updateProjectionMatrix();
-    const feet = modelToCss(geometry, { x: logicalSize.w * 0.5, y: logicalSize.h * 0.965 });
-    const scale = geometry.scale * Math.min(0.86 * logicalSize.w / active.model.width, 0.92 * logicalSize.h / active.model.height);
+    const girlsFrontline2 = active.variant.bundledAnimations === true;
+    const feet = modelToCss(geometry, { x: logicalSize.w * 0.5, y: logicalSize.h * (girlsFrontline2 ? 0.93 : 0.965) });
+    const scale = geometry.scale * Math.min(0.86 * logicalSize.w / active.model.width,
+      (girlsFrontline2 ? 0.82 : 0.92) * logicalSize.h / active.model.height);
     const avatar = active.model.avatar;
     avatar.scale.set(scale * geometry.facing, scale, scale);
     avatar.position.set(feet.x - viewport.w / 2, viewport.h / 2 - feet.y, 0);
@@ -354,6 +357,9 @@ export class GltfRenderer implements VisualRenderer {
       }
       if (faceAction) poseRequestedMotion(source, faceAction.clipId, faceAction.elapsedInFrameMs);
     }
+    const ground = active.model.footFloor();
+    this.framingLift = ground === undefined ? 0 : Math.min(viewport.h * 0.18, Math.max(0, -viewport.h * 0.475 - ground));
+    avatar.position.y += this.framingLift;
     gpu.render(this.scene, this.camera);
     if (!this.firstFrame) {
       if (!hasVisiblePixels(context, size.w, size.h)) throw new Error('GLB drew no visible pixels');

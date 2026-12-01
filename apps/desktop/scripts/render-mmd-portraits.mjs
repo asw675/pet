@@ -88,7 +88,7 @@ function drawAvatar(avatar) {
   const depth = new Float32Array(width * height).fill(-Infinity);
   const point = new Vector3();
   avatar.traverse(mesh => {
-    if (!mesh.isMesh || !mesh.geometry.index) return;
+    if (!mesh.isMesh || !mesh.visible || !mesh.geometry.index) return;
     const { attributes, index } = mesh.geometry;
     const { material } = mesh;
     const texture = material.map?.image;
@@ -162,11 +162,11 @@ try {
       let model;
       let motion;
       try {
-        model = await loadGltfAsset(bytes.buffer, signal);
+        model = await loadGltfAsset(bytes.buffer, signal, girlsFrontline2);
         const avatar = prepareGltfAvatar(model.model, { girlsFrontline2 });
         if (girlsFrontline2) {
           avatar.animate({ seconds: 0, dt: 0, lookX: 0, lookY: 0, base: 'idle', still: true, mouth: 0 });
-          motion = new EmbeddedMotions(model.model, model.animations);
+          motion = new EmbeddedMotions(model.model, model.animations, avatar.idleFits);
           if (motion.idle) motion.pose(motion.idle, .4, true);
         }
         mkdirSync(dirname(target), { recursive: true });

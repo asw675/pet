@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Texture, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadGltfAsset } from '../src/renderer/rendering/gltf-asset';
+import { loadGltfAsset, usePaintedFace } from '../src/renderer/rendering/gltf-asset';
 import { prepareGltfAvatar } from '../src/renderer/rendering/gltf-animation';
 
 const idle = { seconds: 0, dt: 0, lookX: 0, lookY: 0, mouth: 0, base: 'idle', still: false };
@@ -28,6 +28,45 @@ function mockPngDecoder() {
 }
 
 describe('embedded GLB avatar', () => {
+  it('preserves the original GF2 iris and hides only its unsupported eye passes', () => {
+    const source = new Group();
+    const geometry = new BoxGeometry();
+    const map = new Texture();
+    const material = (name: string) => new MeshStandardMaterial({ name, map });
+    const core = new Mesh(geometry, material('c_Test_L_eyenew'));
+    const shade = new Mesh(geometry, material('c_Test_eyenewmul'));
+    const shine = new Mesh(geometry, material('c_Test_eyenewadd'));
+    const glasses = new Mesh(geometry, material('c_Test_glass_ubertrans'));
+    source.add(core, shade, shine, glasses);
+    usePaintedFace(source, true);
+    expect(core.material).toBeInstanceOf(MeshBasicMaterial);
+    expect(core.material.map).toBe(map);
+    expect(shade.visible).toBe(false);
+    expect(shine.visible).toBe(false);
+    expect(glasses.material).toMatchObject({ transparent: true, opacity: .35, depthWrite: false });
+
+    const overlayOnly = new Group();
+    const accessory = new Mesh(geometry, material('c_Test_eyenewadd'));
+    overlayOnly.add(accessory);
+    usePaintedFace(overlayOnly, true);
+    expect(accessory.visible).toBe(true);
+  });
+
+  it('tracks a GF2 sole relative to the fitted floor and rejects idle poses outside the frame', () => {
+    const source = new Group();
+    const body = new Mesh(new BoxGeometry(1, 2, 1));
+    body.position.y = 1;
+    const foot = new Object3D();
+    foot.name = 'Toes_L';
+    foot.position.y = .08;
+    source.add(body, foot);
+    const rig = prepareGltfAvatar(source, { girlsFrontline2: true });
+    expect(rig.footFloor()).toBeCloseTo(0);
+    expect(rig.idleFits()).toBe(true);
+    source.position.y = -.45;
+    expect(rig.footFloor()).toBeCloseTo(-.45);
+    expect(rig.idleFits()).toBe(false);
+  });
   it('fits and animates an export with no humanoid rig', () => {
     const source = new Group();
     const geometry = new BoxGeometry(1, 2, 1);

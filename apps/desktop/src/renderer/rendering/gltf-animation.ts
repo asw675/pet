@@ -19,6 +19,8 @@ export interface GltfAvatar {
   readonly gestures: ReadonlySet<string>;
   readonly expressions: ReadonlySet<string>;
   animate(frame: GltfAnimationFrame): void;
+  footFloor(): number | undefined;
+  idleFits(): boolean;
 }
 
 interface RestJoint {
@@ -256,7 +258,23 @@ export function prepareGltfAvatar(model: Group, { idleDetails = false, girlsFron
   if (![size.x, size.y, size.z, center.x, center.y, center.z].every(Number.isFinite)
     || size.x <= 0 || size.y <= 0 || size.z < 0 || size.length() > 1e4) throw new Error('Invalid GLB model bounds');
   height = size.y;
+  const footPoints = girlsFrontline2 ? ['L Toe0', 'R Toe0', 'L Foot', 'R Foot']
+    .map(name => node(name)).filter((joint): joint is Object3D => joint !== undefined) : [];
+  const point = new Vector3();
+  const lowestFoot = () => Math.min(...footPoints.map(joint => joint.getWorldPosition(point).y));
+  const soleOffset = lowestFoot() - bounds.min.y;
+  const posedBounds = new Box3();
   // Translate in stage coordinates outside the rotated source so the bottom of the model is the pivot.
   oriented.position.set(-center.x, -bounds.min.y, -center.z);
-  return { avatar, width: size.x, height: size.y, gestures, expressions, animate };
+  return {
+    avatar, width: size.x, height: size.y, gestures, expressions, animate,
+    footFloor: () => footPoints.length && soleOffset >= -0.03 * height && soleOffset < 0.16 * height
+      ? lowestFoot() - Math.max(0, soleOffset) * avatar.scale.y : undefined,
+    idleFits: () => {
+      avatar.updateMatrixWorld(true);
+      posedBounds.setFromObject(oriented, true);
+      return posedBounds.min.y >= -0.075 * height && posedBounds.max.y <= 1.12 * height
+        && Math.max(-posedBounds.min.x, posedBounds.max.x) <= 0.77 * size.x;
+    },
+  };
 }

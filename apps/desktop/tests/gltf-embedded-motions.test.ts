@@ -31,3 +31,20 @@ test('exposes and plays the selected original clip and restores the current desk
   embedded.dispose();
   actions.destroy();
 });
+
+test('keeps out-of-frame and cloth-only clips manually selectable without choosing them as standing idle', () => {
+  const root = new Group();
+  const bone = new Object3D();
+  bone.name = 'hips';
+  root.add(bone);
+  const clip = (name: string, y: number) => new AnimationClip(name, 1, [
+    new VectorKeyframeTrack('hips.position', [0, 1], [0, y, 0, 0, y, 0]),
+  ]);
+  const motions = new EmbeddedMotions(root, [
+    clip('c_Test_Cloth_Idle', 0), clip('c_Test_Idle', -1), clip('c_Test_slg_Idle_01', 0),
+  ], () => bone.position.y >= -.1);
+  expect(motions.idle).toBe('gltf.2');
+  expect(motions.clips.size).toBe(3);
+  expect(bone.position.y).toBe(0);
+  motions.dispose();
+});
